@@ -1,0 +1,15 @@
+# Windows
+Thumbs.db
+Desktop.ini
+
+# macOS
+.DS_Store
+
+# Packaging output and local scratch
+*.zip
+*.bak
+*.orig
+__pycache__/
+
+# Editor settings
+.vscode/

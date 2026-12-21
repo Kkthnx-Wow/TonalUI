@@ -1,0 +1,915 @@
+local Fake = require("fake")
+
+local function start(options)
+	options = options or {}
+	options.keys = options.keys or { ACTIONBUTTON1 = { "1" }, ACTIONBUTTON2 = { "2", "SHIFT-MOUSEWHEELUP" }, MULTIACTIONBAR1BUTTON3 = { "CTRL-NUMPAD4" } }
+	options.saved = options.set and { version = 1, profiles = { Default = options.set } }
+	local client = Fake.new(options)
+	local T = client:loadAll()
+	client:event("PLAYER_LOGIN")
+	return T, client
+end
+
+local function noErrors(client) equal(client.errors[1], nil, "errors") end
+local function slot(T, bar, i) return T.Bars.Kit:GetSlot(T.Bars.List[bar].buttons[i]) end
+local function spell(changes)
+	local a = { icon = 136243 }
+	for k, v in pairs(changes or {}) do a[k] = v end
+	return a
+end
+
+test("bars 1 to 3 show the same slots as the game's bars", function()
+	local T, client = start()
+	equal(#T.Bars.List, 5)
+	equal(slot(T, 1, 1), 1)
+	equal(slot(T, 2, 1), 61)
+	equal(slot(T, 3, 12), 60)
+	noErrors(client)
+end)
+
+test("bar 1 turns the page with pages, forms and vehicles, also in combat", function()
+	local T, client = start()
+	client.combat = true
+	client.form = 1
+	client:drive()
+	equal(slot(T, 1, 1), 73)
+	client.page = 2
+	client:drive()
+	equal(slot(T, 1, 1), 13, "a page chosen by hand wins over a form")
+	client.vehicle = true
+	client:drive()
+	equal(slot(T, 1, 1), 361)
+	equal(T.Bars.List[2]:IsShown(), false)
+	client.vehicle, client.page, client.form = false, 1, 0
+	client:drive()
+	equal(slot(T, 1, 1), 1)
+	equal(T.Bars.List[2]:IsShown(), true)
+	equal(slot(T, 2, 1), 61, "the other bars keep their page")
+	noErrors(client)
+end)
+
+test("the game's keys press our buttons, every key of a button, and settle", function()
+	local T, client = start()
+	equal(client.overrides["1"].name, "TonalUIBar1Button1")
+	equal(client.overrides["2"].name, "TonalUIBar1Button2")
+	equal(client.overrides["SHIFT-MOUSEWHEELUP"].name, "TonalUIBar1Button2")
+	equal(client.overrides["CTRL-NUMPAD4"].name, "TonalUIBar2Button3")
+	local routes = client.routes
+	client:event("UPDATE_BINDINGS")
+	equal(client.routes, routes, "nothing changed")
+	noErrors(client)
+end)
+
+test("a key changed in combat shows at once and works when combat ends", function()
+	local T, client = start()
+	client.combat = true
+	client.keys.ACTIONBUTTON1 = { "F" }
+	client:event("UPDATE_BINDINGS")
+	equal(client.overrides["1"].name, "TonalUIBar1Button1")
+	client.combat = false
+	client:event("PLAYER_REGEN_ENABLED")
+	equal(client.overrides["1"], nil)
+	equal(client.overrides.F.name, "TonalUIBar1Button1")
+	noErrors(client)
+end)
+
+test("keys are short enough for a corner", function()
+	local T = start()
+	for key, short in pairs({ ["1"] = "1", ["SHIFT-1"] = "S1", ["ALT-CTRL-SHIFT-F"] = "ACSF", ["SHIFT-MOUSEWHEELUP"] = "SWU", BUTTON4 = "M4", ["CTRL-NUMPAD4"] = "CN4",
+		["-"] = "-", ["SHIFT--"] = "S-", F12 = "F12", NUMPADPLUS = "N+" }) do
+		equal(T.Bars.ShortKey(key), short)
+	end
+end)
+
+test("a button shows its icon, count and cooldown, though the game hides the numbers", function()
+	local T, client = start({ actions = { [1] = spell({ count = 20, cooldown = { start = 990, stop = 1009 } }), [2] = spell({ range = false }), [3] = spell({ usable = false, noMana = true }) } })
+	local b = T.Bars.List[1].buttons
+	equal(b[1].icon.texture, 136243)
+	equal(b[1].Count.text, "20")
+	local shown
+	for _, part in ipairs(b[1].TextOverlay.children) do shown = shown or part.text == "1" and part.painted and part:IsVisible() end
+	equal(shown, true, "the key")
+	equal(b[1].cooldown.numbers.text, "9")
+	equal(b[2].icon.painted[1] > b[2].icon.painted[3], true, "too far is red")
+	equal(b[3].icon.painted[3] > b[3].icon.painted[1], true, "no power is blue")
+	equal(b[4].icon:IsShown(), false)
+	equal(b[4].alpha, 1, "empty slots stay visible")
+	noErrors(client)
+end)
+
+test("a highlighted spell glows, and is still with less motion", function()
+	local T, client = start({ actions = { [1] = spell({ spell = 77 }) } })
+	local function glow()
+		for _, part in ipairs(T.Bars.List[1].buttons[1].children) do if part.breath then return part end end
+	end
+	equal(glow(), nil)
+	client:event("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 77)
+	equal(glow():IsVisible(), true)
+	equal(glow().breath.playing, true)
+	T.Settings.Set("motion.reduce", true)
+	equal(glow().breath.playing, false)
+	client:event("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", 77)
+	equal(glow():IsVisible(), false)
+	noErrors(client)
+end)
+
+-- The game's own experience bars, menu and map instead of ours.
+local function stock(set)
+	set = set or {}
+	set["xp.on"], set["status.on"], set["map.on"] = false, false, false
+	return set
+end
+
+-- Every mover and the game's bars beside ours, for overlaps.
+local function boxes(T, client)
+	local list = {}
+	for _, id in ipairs({ "player", "target", "castbar", "targettarget", "bar1", "bar2", "bar3", "bar4", "bar5", "experience", "minimap" }) do
+		for _, m in ipairs(T.HUD.Movers) do
+			if m.id == id and T.HUD.IsUsed(m) then
+				local l, b, w, h = T.HUD.Rect(m)
+				list[#list + 1] = { id, l, b, l + w, b + h }
+			end
+		end
+	end
+	for _, name in ipairs({ "RightManagedFrameContainer", "PetActionBar", "StanceBar", "MicroMenuContainer", "BagsBar", "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer",
+		"TonalUIStatusBar", "BuffFrame" }) do
+		local f = client.env[name]
+		if f and f:IsVisible() then list[#list + 1] = { name, f:rect() } end
+	end
+	return list
+end
+
+local function noOverlap(T, client, what, scale)
+	local list = boxes(T, client)
+	equal(#list >= 10, true)
+	for i, a in ipairs(list) do
+		assert(a[2] >= 0 and a[4] <= client.width, what .. ": " .. a[1] .. " leaves the screen")
+		for k = i + 1, #list do
+			local b = list[k]
+			if math.min(a[4], b[4]) - math.max(a[2], b[2]) > 0.5 and math.min(a[5], b[5]) - math.max(a[3], b[3]) > 0.5 then
+				-- A long quest list can reach that card at a large size.
+				local long = scale > 1 and (a[1] .. b[1]):find("targettarget") and (a[1] .. b[1]):find("RightManaged")
+				if not long then error(what .. ": " .. a[1] .. " lies on " .. b[1]) end
+			end
+		end
+	end
+end
+
+test("nothing overlaps at the default places, with none, one or two experience bars", function()
+	for _, height in ipairs({ 1080, 1440, 2160 }) do
+		for _, scale in ipairs({ 0.8, 1, 1.15 }) do
+			for experience = 0, 2 do
+				local what = height .. " at " .. scale .. " with " .. experience
+				local T, client = start({ height = height, experience = experience > 0 and experience or nil, set = stock({ ["size.scale"] = scale }) })
+				noOverlap(T, client, what .. " of the game", scale)
+				noErrors(client)
+				T, client = start({ height = height, set = { ["size.scale"] = scale }, shell = { canLevel = experience > 0, honorShown = experience == 2 } })
+				noOverlap(T, client, what, scale)
+				noErrors(client)
+			end
+		end
+	end
+end)
+
+test("the game's own bars are put away, the others keep their feed", function()
+	local T, client = start({ set = stock() })
+	local env = client.env
+	for _, name in ipairs({ "MainActionBar", "MultiBarBottomLeft", "MultiBar7", "OverrideActionBar" }) do equal(env[name]:IsVisible(), false, name) end
+	for _, name in ipairs({ "RightManagedFrameContainer", "PetActionBar", "StanceBar", "MicroMenuContainer", "BagsBar", "MainMenuBarVehicleLeaveButton" }) do equal(env[name]:IsVisible(), true, name) end
+	equal(env.ActionBarController:IsEventRegistered("UPDATE_SHAPESHIFT_FORMS"), true)
+	equal(env.ActionBarController:IsEventRegistered("ACTIONBAR_PAGE_CHANGED"), false)
+	equal(env.ActionBarButtonEventsFrame:IsEventRegistered("ACTIONBAR_PAGE_CHANGED"), false)
+	local _, shaman = start({ class = "SHAMAN" })
+	equal(shaman.env.ActionBarButtonEventsFrame:IsEventRegistered("ACTIONBAR_PAGE_CHANGED"), true)
+	noErrors(client)
+end)
+
+test("the game stacking its bars changes nothing, in and out of combat", function()
+	for _, height in ipairs({ 1080, 1440 }) do
+		for experience = 0, 2 do
+			local T, client = start({ height = height, experience = experience > 0 and experience or nil, set = stock() })
+			local before = boxes(T, client)
+			for _, combat in ipairs({ false, true }) do
+				client.combat = combat
+				client:stack()
+				client:update(0.01)
+				for i, box in ipairs(boxes(T, client)) do
+					for k = 2, 5 do near(box[k], before[i][k], 0.01, height .. " " .. box[1]) end
+				end
+			end
+			noErrors(client)
+		end
+	end
+end)
+
+test("a pet called in combat gets its bar beside ours at once", function()
+	local T, client = start({ pet = false, moved = { StanceBar = true } })
+	client.combat = true
+	client:show("PetActionBar", true)
+	local _, bottom, right = client.env.PetActionBar:rect()
+	local left, low = T.Bars.List[1]:rect()
+	near(right, left - T.dp(8), 0.01)
+	near(bottom, low, 0.01)
+	noErrors(client)
+end)
+
+test("the bars sink when an experience bar goes, and rise when it comes", function()
+	local T, client = start({ experience = 2, set = stock() })
+	local function low() return select(2, T.Bars.List[1]:rect()) end
+	local high = low()
+	client.env.SecondaryStatusTrackingBarContainer:Hide()
+	client:update(0.01)
+	equal(low() < high, true)
+	client.env.SecondaryStatusTrackingBarContainer:Show()
+	client:update(0.01)
+	equal(low(), high)
+	noErrors(client)
+end)
+
+test("loot rolls and timers stand above our bars and the castbar", function()
+	local T, client = start()
+	local frame = client.env.BottomManagedFrameContainer
+	local function clear()
+		for _, list in ipairs(boxes(T, client)) do
+			if list[1] == "castbar" or list[1] == "bar3" then assert(select(2, frame:rect()) >= list[5], list[1]) end
+		end
+	end
+	clear()
+	client:stack()
+	clear()
+	noErrors(client)
+end)
+
+test("the range check of every slot we show is on", function()
+	local _, client = start({ actions = { [1] = spell(), [61] = spell() } })
+	equal(client.ranges[1], true)
+	equal(client.ranges[61], true)
+	noErrors(client)
+end)
+
+test("in Edit Mode the player moves things, and the rest returns afterwards", function()
+	local T, client = start({ set = stock() })
+	local env = client.env
+	local pet = env.PetActionBar
+	local home = pet:rect()
+	client:edit(true)
+	near(pet:rect(), home, 0.01, "shown where it will be")
+	-- The game sets the place before it knows that it is no longer the default one.
+	env.MicroMenuContainer:ClearAllPoints()
+	env.MicroMenuContainer:SetPoint("BOTTOMLEFT", env.UIParent, "BOTTOMLEFT", 300, 300)
+	near(env.MicroMenuContainer:rect(), 300, 0.01)
+	env.MicroMenuContainer.default = false
+	client:edit(false)
+	near(env.MicroMenuContainer:rect(), 300, 0.01)
+	near(pet:rect(), home, 0.01)
+	noErrors(client)
+end)
+
+test("switching to a controller asks for a reload", function()
+	local options = {}
+	local T, client = start(options)
+	local said
+	client.env.print = function(text) said = text end
+	client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+	equal(#T.Notify.List(), 0)
+	options.gamepad = true
+	client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+	equal(#T.Notify.List(), 1)
+	equal(T.Notify.List()[1].kind, "reload")
+	equal(T.Notify.List()[1].text:find("/reload") ~= nil, true)
+	client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+	equal(#T.Notify.List(), 1, "once a session")
+	equal(said, nil, "a card, not a chat line")
+	noErrors(client)
+end)
+
+test("what the player moved in Edit Mode stays there", function()
+	local _, client = start({ moved = { MicroMenuContainer = true } })
+	equal((client.env.MicroMenuContainer:rect()), client.width / 2)
+	noErrors(client)
+end)
+
+test("the bars step aside for the option, another bar addon and a controller", function()
+	for _, options in ipairs({ { set = { ["bars.on"] = false } }, { addons = { Bartender4 = true } }, { gamepad = true } }) do
+		local T, client = start(options)
+		equal(#T.Bars.List, 0)
+		equal(client.env.MainActionBar:IsVisible(), true)
+		equal(next(client.overrides), nil)
+		equal(T.HUD.Frames.player:IsVisible(), true)
+		noErrors(client)
+	end
+end)
+
+test("after a reload in combat the game's bars work until combat ends", function()
+	local client = Fake.new()
+	local T = client:loadAll()
+	client.combat = true
+	client:event("PLAYER_LOGIN")
+	equal(client.env.MainActionBar:IsVisible(), true)
+	client.combat = false
+	client:event("PLAYER_REGEN_ENABLED")
+	equal(#T.Bars.List, 5)
+	equal(client.env.MainActionBar:IsVisible(), false)
+	noErrors(client)
+end)
+
+-- ---------------------------------------------------------------------------
+-- Bars 4 to 8, and what can be changed
+-- ---------------------------------------------------------------------------
+
+test("every bar shows the slots and keys of the game's bar with its number", function()
+	local on, keys = {}, {}
+	for bar = 6, 8 do on["bar" .. bar .. ".on"] = true end
+	for n = 1, 7 do keys["MULTIACTIONBAR" .. n .. "BUTTON2"] = { "F" .. n } end
+	local T, client = start({ set = on, keys = keys })
+	for bar, first in ipairs({ 1, 61, 49, 25, 37, 145, 157, 169 }) do
+		equal(slot(T, bar, 1), first, "bar " .. bar)
+		if bar > 1 then equal(client.overrides["F" .. bar - 1].name, "TonalUIBar" .. bar .. "Button2") end
+	end
+	noErrors(client)
+end)
+
+test("a bar is switched on and off without a reload, after combat if need be", function()
+	local T, client = start({ keys = { MULTIACTIONBAR5BUTTON1 = { "F" }, MULTIACTIONBAR1BUTTON1 = { "G" } } })
+	equal(T.Bars.List[6], nil)
+	client.combat = true
+	T.Settings.Set("bar6.on", true)
+	T.Settings.Set("bar2.on", false)
+	equal(T.Bars.List[6], nil)
+	equal(T.Bars.List[2]:IsShown(), true)
+	client.combat = false
+	client:event("PLAYER_REGEN_ENABLED")
+	equal(T.Bars.List[6]:IsShown(), true)
+	equal(client.overrides.F.name, "TonalUIBar6Button1")
+	equal(T.Bars.List[2]:IsShown(), false)
+	equal(client.overrides.G, nil, "the game's hidden button has its key back")
+	-- A page or vehicle does not bring it back.
+	client.vehicle = true
+	client:drive()
+	client.vehicle = false
+	client:drive()
+	equal(T.Bars.List[2]:IsShown(), false)
+	T.Settings.Set("bar2.on", true)
+	equal(T.Bars.List[2]:IsShown(), true)
+	equal(client.overrides.G.name, "TonalUIBar2Button1")
+	equal(T.HUD.NeedsReload(), false)
+	noErrors(client)
+end)
+
+test("bars close the gap of one that is off, also the castbar's and the tracker's", function()
+	local T, client = start()
+	local _, low2 = T.Bars.List[2]:rect()
+	local function tracker() return select(3, client.env.RightManagedFrameContainer:rect()) end
+	local before = tracker()
+	T.Settings.Set("bar2.on", false)
+	equal(select(2, T.Bars.List[3]:rect()), low2)
+	T.Settings.Set("bar4.on", false)
+	local _, _, right = T.Bars.List[5]:rect()
+	equal(right, client.width - T.dp(6))
+	assert(tracker() > before)
+	T.Settings.Set("bar5.on", false)
+	-- What the card of the tracker keeps from the edge, and what it is wider.
+	near(tracker(), client.width - T.dp(16), 0.01)
+	client:update(0.01)
+	noErrors(client)
+end)
+
+test("buttons, rows and size change the bar at every size", function()
+	for _, scale in ipairs({ 0.8, 1, 1.15, 1.4 }) do
+		local T, client = start({ set = { ["size.scale"] = scale } })
+		for _, want in ipairs({ { 12, 5, 36 }, { 7, 4, 24 }, { 1, 12, 48 }, { 10, 1, 30 } }) do
+			T.Settings.Set("bar1.count", want[1])
+			T.Settings.Set("bar1.columns", want[2])
+			T.Settings.Set("bar1.size", want[3])
+			local bar = T.Bars.List[1]
+			local l, b, r, t = bar:rect()
+			equal(l % 1, 0, "whole pixels")
+			for i, button in ipairs(bar.buttons) do
+				equal(button:IsShown(), i <= want[1])
+				if i <= want[1] then
+					local bl, bb, br, bt = button:rect()
+					near(br - bl, T.dp(want[3]), 0.01)
+					assert(bl >= l + T.dp(4) - 0.01 and br <= r - T.dp(4) + 0.01 and bb >= b + T.dp(4) - 0.01 and bt <= t - T.dp(4) + 0.01, "inside the card")
+				end
+			end
+			assert(select(2, T.Bars.List[2]:rect()) >= t, "bar 2 stays above")
+		end
+		noErrors(client)
+	end
+end)
+
+test("a key of a button that is left out still casts its slot of the right page", function()
+	local T, client = start()
+	T.Settings.Set("bar1.count", 1)
+	equal(client.overrides["1"].name, "TonalUIBar1Button1")
+	equal(client.overrides["2"].name, "TonalUIBar1Button2")
+	noErrors(client)
+end)
+
+test("a glow survives a new button size", function()
+	local T, client = start({ actions = { [1] = spell({ spell = 77 }) } })
+	client:event("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 77)
+	T.Settings.Set("bar1.size", 48)
+	local shown = 0
+	for _, part in ipairs(T.Bars.List[1].buttons[1].children) do
+		if part.breath and part:IsShown() then shown = shown + 1; equal(part.breath.playing, true) end
+	end
+	equal(shown, 1)
+	client:event("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", 77)
+	for _, part in ipairs(T.Bars.List[1].buttons[1].children) do if part.breath then equal(part:IsShown(), false) end end
+	noErrors(client)
+end)
+
+test("a bar fades in under the pointer, stays in its gaps, and nothing runs at rest", function()
+	local T, client = start({ set = { ["bar2.show"] = "pointer" } })
+	local bar, over = T.Bars.List[2], true
+	bar.IsMouseOver = function() return over end
+	equal(bar.alpha, 0)
+	equal(bar:IsShown(), true, "still casts")
+	client.combat = true
+	client:event("PLAYER_REGEN_DISABLED")
+	client:settle()
+	equal(bar.alpha, 0)
+	bar.buttons[1].scripts.OnEnter(bar.buttons[1])
+	client:settle()
+	equal(bar.alpha, 1)
+	over = false
+	client:settle()
+	equal(bar.alpha, 0)
+	local waiting = 0
+	for _, timer in ipairs(client.timers) do if timer.fn then waiting = waiting + 1 end end
+	client:settle()
+	for _, timer in ipairs(client.timers) do if timer.fn then waiting = waiting - 1 end end
+	equal(waiting, 0)
+	equal(T.Spring.Active(), 0)
+	client:event("ACTIONBAR_SHOWGRID")
+	client:settle()
+	equal(bar.alpha, 1, "while dragging a spell")
+	client:event("ACTIONBAR_HIDEGRID")
+	client:settle()
+	equal(bar.alpha, 0)
+	noErrors(client)
+end)
+
+test("a bar for combat comes and goes with it", function()
+	local T, client = start({ set = { ["bar3.show"] = "combat" } })
+	local bar = T.Bars.List[3]
+	equal(bar.alpha, 0)
+	client.combat = true
+	client:event("PLAYER_REGEN_DISABLED")
+	client:settle()
+	equal(bar.alpha, 1)
+	client.combat = false
+	client:event("PLAYER_REGEN_ENABLED")
+	client:settle()
+	equal(bar.alpha, 0)
+	T.Settings.Set("bar3.show", "always")
+	client:settle()
+	equal(bar.alpha, 1)
+	noErrors(client)
+end)
+
+test("another profile brings its own bars", function()
+	local T, client = start()
+	T.Settings.Create("Other")
+	T.Settings.Switch("Other")
+	T.Settings.Set("bar7.on", true)
+	T.Settings.Set("bar4.on", false)
+	T.Settings.Switch("Default")
+	equal(T.Bars.List[7]:IsShown(), false)
+	equal(T.Bars.List[4]:IsShown(), true)
+	noErrors(client)
+end)
+
+test("move mode offers only the bars that are on", function()
+	local T, client = start()
+	T.Settings.Set("bar6.on", true)
+	T.Settings.Set("bar6.on", false)
+	equal(T.HUD.IsUsed(T.Bars.List[6].mover), false)
+	equal(T.HUD.IsUsed(T.Bars.List[5].mover), true)
+	T.HUD.MoveMode()
+	client:settle()
+	noErrors(client)
+end)
+
+test("the page shows one bar at a time, and a found option opens bar 1", function()
+	local T, client = start()
+	T.Window.Open("bars")
+	client:settle()
+	local function has(words) return (pcall(client.button, client, words)) end
+	equal(has("Use this bar"), false, "bar 1 cannot be switched off")
+	client:click(client:button("4"))
+	client:settle()
+	client:click(client:button("Use this bar"))
+	equal(T.Settings.Get("bar4.on"), false)
+	equal(T.Bars.List[4]:IsShown(), false)
+	T.Window.Open("bars", "bar1.size")
+	client:settle()
+	equal(has("Use this bar"), false)
+	equal(#T.Options.Search("Button size"), 1)
+	noErrors(client)
+end)
+
+-- ---------------------------------------------------------------------------
+-- The buttons that stay the game's: pet, stances, possession, totems, leaving
+-- ---------------------------------------------------------------------------
+
+-- The card behind one of the game's frames: a child of ours with a shape on it.
+local function cardOf(parent)
+	for _, child in ipairs(parent.children) do
+		if child.isFrame and child.children[1] and child.children[1].radius then return child end
+	end
+end
+
+local function gameArt(client)
+	for _, w in ipairs(client.widgets) do
+		if w.kind == "Texture" and w.alpha ~= 0 and w:IsVisible() and type(w.texture) == "string" and w.texture:find("^Game") and w.texture ~= "GameElement" then return w.texture end
+	end
+end
+
+test("the game's pet, stance and possession buttons wear our look, its own art is gone", function()
+	local T, client = start()
+	local env = client.env
+	for _, name in ipairs({ "PetActionButton1", "StanceButton3", "PossessButton2" }) do
+		local b = env[name]
+		equal(b.icon.mask.texture, T.Media.IconShape, name)
+		equal(b:GetCheckedTexture().texture:find("Ring") ~= nil, true, name)
+		equal(b:GetHighlightTexture().texture, T.Media.IconShape, name)
+		equal(b.cooldown.swipe, T.Media.IconShape, name)
+	end
+	equal(gameArt(client), nil)
+	noErrors(client)
+end)
+
+test("their cards lie around the buttons, come and go with them and do not touch each other", function()
+	for _, scale in ipairs({ 0.8, 1, 1.4 }) do
+		local T, client = start({ set = { ["size.scale"] = scale } })
+		local env = client.env
+		client:show("PetActionBar", true)
+		client:update(0.01)
+		local pet, stance = cardOf(env.PetActionBarButtonContainer1), cardOf(env.StanceBarButtonContainer1)
+		local pl, pb, pr, pt = pet:rect()
+		local l, b, r, t = env.PetActionBar:rect()
+		assert(pl < l and pb < b and pr > r and pt > t)
+		local _, sb, _, st = stance:rect()
+		assert(sb >= pt or pb >= st, "cards overlap at " .. scale)
+		assert(pr < (T.Bars.List[1]:rect()), "reaches bar 1")
+		assert(pet.level < env.PetActionButton1.level)
+		equal(pet:IsVisible(), true)
+		client.combat = true
+		client:show("PetActionBar", false)
+		equal(pet:IsVisible(), false)
+		client:show("PetActionBar", true)
+		equal(pet:IsVisible(), true)
+		noErrors(client)
+	end
+end)
+
+test("an empty pet slot shows its place", function()
+	local T, client = start({ pets = 4 })
+	local place = client.env.PetActionBarButtonContainer5
+	equal(client.env.PetActionButton5:IsShown(), false)
+	local tile
+	for _, part in ipairs(place.children) do if part.texture == T.Media.IconShape then tile = part end end
+	equal(tile:IsVisible(), true)
+	noErrors(client)
+end)
+
+test("pet keys are as short as the others, also after a change", function()
+	local T, client = start({ keys = { BONUSACTIONBUTTON1 = { "CTRL-NUMPAD4" }, BONUSACTIONBUTTON2 = nil } })
+	local one, two = client.env.PetActionButton1, client.env.PetActionButton2
+	equal(one.HotKey.text, "CN4")
+	equal(two.HotKey.text, "")
+	client.combat = true
+	client.keys.BONUSACTIONBUTTON2 = { "SHIFT-MOUSEWHEELUP" }
+	client:event("UPDATE_BINDINGS")
+	equal(two.HotKey.text, "SWU")
+	noErrors(client)
+end)
+
+test("nothing is written into the game's frames", function()
+	local T, client = start({ class = "SHAMAN" })
+	local env = client.env
+	client:totems(4, true, true)
+	env.MultiCastFlyoutFrame_ToggleFlyout(env.MultiCastFlyoutFrame, "slot", env.MultiCastSlotButton1)
+	-- What the stand-in itself writes, and what a hook replaces.
+	local own = { rect = true, version = true, l = true, b = true, r = true, t = true, protected = true, measuring = true, buttons = true, level = true, strata = true, scale = true }
+	for name, had in pairs(client.guarded) do
+		for key in pairs(env[name]) do assert(had[key] or own[key], name .. " got " .. tostring(key)) end
+	end
+	noErrors(client)
+end)
+
+test("a shaman's totems: the card fits what is learned, also in combat", function()
+	local T, client = start({ class = "SHAMAN" })
+	local env = client.env
+	local card = cardOf(env.MultiCastActionBarFrame)
+	equal(card:IsVisible(), false)
+	client.combat = true
+	for _, learned in ipairs({ { 1, false, false }, { 3, true, false }, { 4, true, true } }) do
+		client:totems(unpack(learned))
+		local first = learned[2] and env.MultiCastSummonSpellButton or env.MultiCastSlotButton1
+		local last = learned[3] and env.MultiCastRecallSpellButton or env["MultiCastSlotButton" .. learned[1]]
+		local l, _, r = card:rect()
+		equal(l, (first:rect()) - 2)
+		equal(r, select(3, last:rect()) + 2)
+		equal(card:IsVisible(), true)
+	end
+	equal(gameArt(client), nil)
+	-- Its list, made when it first opens.
+	env.MultiCastFlyoutFrame_ToggleFlyout(env.MultiCastFlyoutFrame, "slot", env.MultiCastSlotButton1)
+	equal(env.MultiCastFlyoutButton3.icon.mask.texture, T.Media.IconShape)
+	equal(cardOf(env.MultiCastFlyoutFrame):IsVisible(), true)
+	env.MultiCastFlyoutFrameOpenButton:Show()
+	equal(gameArt(client), nil)
+	noErrors(client)
+end)
+
+test("the button to leave keeps its look, and is faded once the landing is asked for", function()
+	local T, client = start()
+	local leave = client.env.MainMenuBarVehicleLeaveButton
+	local glyph
+	for _, w in ipairs(client.widgets) do if w.icon == "close" and w.parent.parent == leave then glyph = w end end
+	client.combat = true
+	leave:Update()
+	equal(leave:GetHighlightTexture().texture, T.Media.IconShape)
+	equal(glyph.alpha, 1)
+	leave.scripts.OnClick(leave)
+	equal(glyph.alpha < 0.5, true)
+	leave:Update()
+	equal(glyph.alpha, 1)
+	noErrors(client)
+end)
+
+test("with the game's bars nothing of them is changed", function()
+	local T, client = start({ class = "SHAMAN", set = { ["bars.on"] = false } })
+	equal(client.env.PetActionButton1.SlotArt.texture, "GameSlotArt")
+	equal(cardOf(client.env.PetActionBarButtonContainer1), nil)
+	noErrors(client)
+end)
+
+-- ---------------------------------------------------------------------------
+-- Bind mode
+-- ---------------------------------------------------------------------------
+
+local function binding(options)
+	local T, client = start(options)
+	client:event("PLAYER_ENTERING_WORLD")
+	client.env.SlashCmdList.TONALUI("bind")
+	local m = { T = T, client = client }
+	function m.box(command) for _, w in ipairs(client.widgets) do if w.command == command and w:IsVisible() then return w end end end
+	m.overlay = m.box("ACTIONBUTTON1").parent
+	function m.key(key) m.overlay.scripts.OnKeyDown(m.overlay, key) end
+	function m.over(command) local b = m.box(command); b.scripts.OnEnter(b); return b end
+	function m.off(command) local b = m.box(command); b.scripts.OnLeave(b) end
+	return m
+end
+
+test("bind mode covers every button on the screen, and shows its keys", function()
+	local m = binding({ set = { ["bar2.on"] = false, ["bar3.count"] = 5 } })
+	equal(m.box("ACTIONBUTTON2").label.text, "2\nSWU")
+	equal(m.box("MULTIACTIONBAR1BUTTON3"), nil, "a bar that is off")
+	assert(m.box("MULTIACTIONBAR2BUTTON5"))
+	equal(m.box("MULTIACTIONBAR2BUTTON6"), nil, "a button that is left out")
+	assert(m.box("BONUSACTIONBUTTON10"), "an empty pet slot")
+	assert(m.box("SHAPESHIFTBUTTON3"))
+	equal(m.box("SHAPESHIFTBUTTON4"), nil)
+	local l, b, r, t = m.box("ACTIONBUTTON1"):rect()
+	local bl, bb, br, bt = m.T.Bars.List[1].buttons[1]:rect()
+	equal(l .. b .. r .. t, bl .. bb .. br .. bt)
+	noErrors(m.client)
+end)
+
+test("a key, a mouse button and the wheel go to the button under the pointer, at once", function()
+	local m = binding()
+	local client = m.client
+	m.key("X")
+	equal(client.env.GetBindingAction("X"), "", "no button under the pointer")
+	local box = m.over("MULTIACTIONBAR1BUTTON1")
+	client.held = "SHIFT-"
+	m.key("LSHIFT")
+	m.key("X")
+	equal(client.overrides["SHIFT-X"].name, "TonalUIBar2Button1")
+	equal(box.label.text, "SX")
+	client.held = ""
+	box.scripts.OnClick(box, "LeftButton")
+	equal(#client.keys.MULTIACTIONBAR1BUTTON1, 1)
+	box.scripts.OnClick(box, "Button4")
+	equal(client.keys.MULTIACTIONBAR1BUTTON1[1], "BUTTON4")
+	equal(#client.keys.MULTIACTIONBAR1BUTTON1, 1)
+	box.scripts.OnMouseWheel(box, -1)
+	equal(client.keys.MULTIACTIONBAR1BUTTON1[1], "MOUSEWHEELDOWN")
+	m.off("MULTIACTIONBAR1BUTTON1")
+	m.key("Y")
+	equal(client.env.GetBindingAction("Y"), "")
+	noErrors(client)
+end)
+
+test("the second key stays, and a key taken from elsewhere is named", function()
+	local m = binding({ keys = { ACTIONBUTTON1 = { "1", "F1" }, OPENALLBAGS = { "B" }, SCREENSHOT = { "PRINTSCREEN" } } })
+	local client = m.client
+	m.over("ACTIONBUTTON1")
+	m.key("B")
+	equal(table.concat(client.keys.ACTIONBUTTON1, " "), "B F1")
+	equal(#client.keys.OPENALLBAGS, 0)
+	local said
+	for _, w in ipairs(client.widgets) do if w.kind == "FontString" and w.text and w.text:find("<OPENALLBAGS>") then said = true end end
+	equal(said, true)
+	m.key("PRINTSCREEN")
+	equal(client.keys.SCREENSHOT[1], "PRINTSCREEN")
+	m.key("REFUSED")
+	equal(table.concat(client.keys.ACTIONBUTTON1, " "), "B F1")
+	m.key("DELETE")
+	equal(#client.keys.ACTIONBUTTON1, 0)
+	noErrors(client)
+end)
+
+test("Save keeps the keys, Cancel and two times Escape bring the old ones back", function()
+	for _, way in ipairs({ "Save", "Cancel", "Escape" }) do
+		local m = binding()
+		local client = m.client
+		m.over("ACTIONBUTTON1")
+		m.key("X")
+		if way == "Escape" then
+			m.key("ESCAPE")
+			equal(m.overlay:IsShown(), true)
+			m.key("ESCAPE")
+		else
+			client:click(client:button(way))
+		end
+		equal(m.overlay:IsShown(), false)
+		equal(client.keys.ACTIONBUTTON1[1], way == "Save" and "X" or "1", way)
+		equal(client.kept.ACTIONBUTTON1[1], way == "Save" and "X" or "1", way)
+		equal(client.overrides[way == "Save" and "X" or "1"].name, "TonalUIBar1Button1")
+		noErrors(client)
+	end
+	local m = binding()
+	m.key("ESCAPE")
+	equal(m.overlay:IsShown(), false, "nothing changed, nothing asked")
+end)
+
+test("combat and hiding the interface end bind mode and keep the keys", function()
+	local m = binding()
+	m.over("ACTIONBUTTON1")
+	m.key("X")
+	m.client:event("PLAYER_REGEN_DISABLED")
+	m.client.combat = true
+	equal(m.overlay:IsShown(), false)
+	equal(m.client.kept.ACTIONBUTTON1[1], "X")
+	m.client:event("UPDATE_BINDINGS")
+	m.T.Bars.BindMode()
+	equal(m.overlay:IsShown(), false)
+	m.client.combat = false
+	m.client:event("PLAYER_REGEN_ENABLED")
+	equal(m.overlay:IsShown(), true, "waits for the end of combat")
+	noErrors(m.client)
+end)
+
+test("bind mode comes from the settings and goes back there, and says when the bars are off", function()
+	local T, client = start()
+	T.Window.Open("bars")
+	client:settle()
+	client:click(client:button("Bind keys"))
+	equal(T.Window.IsOpen(), false)
+	client:click(client:button("Save"))
+	client:settle()
+	equal(T.Window.IsOpen(), true)
+	noErrors(client)
+	local off = start({ set = { ["bars.on"] = false } })
+	equal(off.Bars.BindMode(), "TonalUI's action bars are off.")
+end)
+
+-- ---------------------------------------------------------------------------
+-- What buttons show, and options of the game
+-- ---------------------------------------------------------------------------
+
+test("every text on a button can be switched, and bars stay as they were otherwise", function()
+	local T, client = start({ keys = { ACTIONBUTTON1 = { "1" }, BONUSACTIONBUTTON1 = { "CTRL-1" } } })
+	client:event("PLAYER_ENTERING_WORLD")
+	local button, pet = T.Bars.List[1].buttons[1], client.env.PetActionBar.actionButtons[1]
+	local function key() for _, w in ipairs(client.widgets) do if w.kind == "FontString" and w.parent == button.TextOverlay and w ~= button.Count and w ~= button.Name and w.text == "1" then return true end end end
+	local data = T.Bars.Kit.data[button]
+	equal(key(), true)
+	equal(pet.HotKey.text, "C1")
+	equal(data.options.showMacroName, false)
+	equal(data.options.showGrid, true)
+	for option, set in pairs({ showMacroName = "bars.names", showCount = "bars.counts", showGrid = "bars.empty", countdownNumbers = "bars.seconds" }) do
+		local before = data.options[option]
+		T.Settings.Set(set, not before)
+		client:settle()
+		equal(data.options[option], not before, set)
+	end
+	T.Settings.Set("bars.keys", false)
+	client:settle()
+	equal(key(), nil)
+	equal(pet.HotKey.text, "")
+	client:event("UPDATE_BINDINGS")
+	equal(key(), nil)
+	assert(client.overrides["1"], "the key still works")
+	T.Settings.Set("bars.keys", true)
+	client:settle()
+	equal(key(), true)
+	equal(pet.HotKey.text, "C1")
+	noErrors(client)
+end)
+
+test("the game's own options are read from the game and set there, after combat", function()
+	local T, client = start()
+	client.cvars.lockActionBars = true
+	T.Window.Open("bars")
+	client:settle()
+	local row
+	for _, w in ipairs(client.widgets) do if w.kind == "FontString" and w.text == "Lock the bars" then row = w.parent end end
+	client:click(row)
+	equal(client.cvars.lockActionBars, false)
+	client:event("PLAYER_REGEN_DISABLED")
+	client.combat = true
+	client:click(row)
+	equal(client.cvars.lockActionBars, false)
+	client.combat = false
+	client:event("PLAYER_REGEN_ENABLED")
+	equal(client.cvars.lockActionBars, true)
+	noErrors(client)
+end)
+
+test("the page says which other addon draws the bars", function()
+	local T, client = start({ addons = { Dominos = true } })
+	T.Window.Open("bars")
+	client:settle()
+	local said
+	for _, w in ipairs(client.widgets) do if w.kind == "FontString" and w.text and w.text:find("because Dominos is running") and w:IsVisible() then said = true end end
+	equal(said, true)
+	noErrors(client)
+end)
+
+-- ---------------------------------------------------------------------------
+-- What follows the bars
+-- ---------------------------------------------------------------------------
+
+test("the pet bar and the leave button follow bar 1, and stay on the screen", function()
+	local T, client = start()
+	local env = client.env
+	local bar = T.Bars.List[1]
+	local wide, tall = T.HUD.Root:GetSize()
+	local function settled()
+		client:update(0.2)
+		client:update(0.2)
+		for _, name in ipairs({ "PetActionBar", "StanceBar" }) do
+			local l, b, r, t = env[name]:rect()
+			assert(l >= -0.01 and b >= -0.01 and r <= wide + 0.01 and t <= tall + 0.01, name .. " left the screen")
+			local bl, _, br = bar:rect()
+			assert(r <= bl + 0.01 or l >= br - 0.01, name .. " lies on bar 1")
+		end
+	end
+	local home = env.PetActionBar:rect()
+	for _, at in ipairs({ { 700, 400 }, { 0, 600 }, { 5000, 5000 } }) do
+		T.HUD.MoveTo(bar.mover, at[1], at[2])
+		settled()
+	end
+	T.HUD.MoveTo(bar.mover, 700, 400)
+	settled()
+	near((select(3, env.PetActionBar:rect())), bar:rect() - T.dp(8), 0.01)
+	T.HUD.ResetPlaces()
+	settled()
+	near(env.PetActionBar:rect(), home, 0.01)
+	noErrors(client)
+end)
+
+test("a second bar of the game that only counts as shown moves nothing in a fight", function()
+	local T, client = start({ secondInCombat = true })
+	local pet, stance = client.env.PetActionBar, client.env.StanceBar
+	local _, petLow = pet:rect()
+	local _, low = stance:rect()
+	near(low, (select(2, T.Bars.List[1]:rect())), 0.01)
+	client.combat = true
+	client:stack()
+	client:update(0.01)
+	near(select(2, pet:rect()), petLow, 0.01)
+	near(select(2, stance:rect()), low, 0.01)
+	noErrors(client)
+end)
+
+test("after loading on a vehicle with its own bars the game hears when they end", function()
+	for _, on in ipairs({ false, true }) do
+		local _, client = start()
+		client.overridden = on
+		client:event("PLAYER_ENTERING_WORLD")
+		client:update(0.01)
+		equal(client.env.ActionBarController:IsEventRegistered("UPDATE_VEHICLE_ACTIONBAR") or false, on)
+		equal(client.env.ActionBarController:IsEventRegistered("UPDATE_OVERRIDE_ACTIONBAR") or false, on)
+		noErrors(client)
+	end
+end)
+
+test("a bar for fights shows after a reload in a fight", function()
+	for _, fighting in ipairs({ true, false }) do
+		local options = { keys = {}, saved = { version = 1, profiles = { Default = { ["bar2.show"] = "combat" } } } }
+		local client = Fake.new(options)
+		local T = client:loadAll()
+		client.env.UnitAffectingCombat = function() return fighting end
+		client:event("PLAYER_LOGIN")
+		client:settle()
+		equal(T.Bars.List[2].alpha or 1, fighting and 1 or 0)
+		noErrors(client)
+	end
+end)

@@ -1,0 +1,286 @@
+# In-game test
+
+TonalUI now has a settings window, cards for you, your target, its target, your pet, your focus, your party and your raid, castbars for you, your target and your focus, a move mode, action bars 1 to 8, a status bar with quick settings, a minimap card and an experience bar. Bags, chat and tooltips still look like the game's own.
+
+Close the game completely and start it again first, so it finds the new files. A `/reload` is not enough.
+
+## Step 5: chat, tooltip, buffs, bubbles, quests, bags
+
+Restart the whole game first. `/reload` does not find the new pictures.
+
+1. Buffs stand beside the minimap. Right-click one to remove it, also try that in a fight. Debuffs have a red border.
+2. Point at a player, an enemy, an item, a spell and a quest in the list. The tooltip is our card. Compare two items.
+3. On "Player and target" and "Party and raid", try "Class icon" in both places.
+4. Chat: write in say, party and a whisper, with Enter, "/" and "R". Try it in a fight too. Switch tabs, scroll up, click the arrow, click a name, an item and a web address. Open the copy window.
+5. Drag a chat tab out and back, and make a new window from the menu of a tab.
+6. Speech bubbles: talk near other players and near talking guards. Our card shows at once, with its tail in the middle. In a dungeon the game's own bubbles stay.
+7. Quest tracker: track, untrack and finish a quest. Click a title and a round button. Fold the list and one heading: each is a pill with its arrow in the round end. The card follows.
+8. Use a quest item from the tracker, also in a fight. No "blocked" message may appear.
+9. The bag bar at the bottom right is gone. Point at that corner: it shows. Pick up an item: it shows too. Open a bag: a ring stands around it. Try "Always" and "Never" on the Action bars page.
+
+## World refresh warning
+
+1. When the game warns of a world refresh, the warning is a dark card above the typing field, with an hourglass button at its left.
+2. The hourglass folds it away and back. A click on the warning opens the game's question as before.
+
+## Nameplates
+
+1. Press V. Enemies have a small card with level, name and health. Click one: it has a blue outline and the others step back.
+2. Click the card at its edges, and just beside it. Only the card should react.
+3. Put a debuff on an enemy, and let one cast. Your icons stand above the card, the cast below it.
+4. Press Shift+V. Friends show as a name in the color of their class.
+5. In a group, let an enemy attack you: red outline. As a tank, let it run to someone else: red outline.
+6. Pull several enemies at once. New cards appear during the fight, without a jerk and without a "blocked" message.
+7. Set the card width to 200 and click the outermost edge of a card.
+8. Stand by a vendor and switch "Friendly characters of the game" on and off. The name comes and goes.
+9. Open more chat windows than fit: the arrow for the rest is ours, in line with the tabs, and opens the list.
+10. In a dungeon, look at friends and enemies. The game keeps its own plates for friends there.
+
+## Step 4: status bar, quick settings, minimap, experience
+
+Restart the game, because there are new files and new icons.
+
+1. **Status bar:** time, date, place and coordinates on the left; friends, money, bags, durability and latency on the right. Point at each one, and click it. Mail shows only when you have some.
+2. **Durability:** if this one is missing, the game does not let addons read it. Please say so.
+3. **Quick settings:** click the right end of the bar, then once more. Open it again, press Escape. Open it and move the pointer away: it closes after a moment.
+4. **The same in a fight:** open it and press every menu button. No "action blocked" may appear.
+5. **Tiles:** try each one. "Do not disturb" has to show in the game as well. "Auto loot" and "Lock the bars" are dim in a fight.
+6. **Minimap:** zoom with the wheel, ping it, right click and the tracking button, go into a building. Arrows, quest areas and corners must look right.
+7. **Other shape and size:** `/tonal`, Minimap. Choose the circle, change the size. Buffs, quest tracker and the upright bars make room.
+8. **Addon buttons:** they are on a small card that opens from the corner of the map. Click one, and right click one.
+9. **Group finder:** queue for something. The eye sits at the corner of the map, and its list opens on the screen.
+10. **Experience:** the lighter part is rested experience. Watch a reputation: a second row appears and the action bars move up. In a fight they wait until it ends.
+11. **Edit Mode:** open and close it. No error, and everything stays.
+12. **Move mode:** `/tonal move`. Drag the map and the experience bar, then reset them.
+13. **Round shapes:** menu buttons and the gear are full circles. Switches, health bars and tiles that are off have fully round ends.
+14. **Menu names:** none is cut off. The yellow note about unspent talents is gone, and Talents has a red dot instead.
+15. **Game menu:** open quick settings and press "Game menu", out of combat and in a fight.
+16. **Ping:** click the middle of the square map, then a corner. Each click gives one ping.
+17. **Frame rate:** Ctrl+R shows it below the left end of the status bar.
+18. Play one dungeon with Lua errors switched on (`/console scriptErrors 1`).
+
+## Step 3, part 1: action bars 1 to 3
+
+Restart the game, because there are new files. KkthnxUI and other bar addons have to be off.
+
+1. **The bars:** three rows at the bottom middle, with your spells where they were. The game's own bars are gone, and so are the gryphons.
+2. **Keys:** cast with your keys and with the mouse, first out of combat, then in combat.
+3. **Pages:** change form, stance or stealth, out of combat and in combat. Bar 1 has to follow.
+4. **Dragging:** hold Shift and drag a spell to another button, in and out of combat. Put one in from the spellbook.
+5. **Looks:** cooldown with a rounded dark sweep and a number, red when too far, blue without mana, a ring on an active ability, the key in the corner.
+6. **The rest of the game's bars:** bags in the bottom right corner, pet and stance bars left of bar 1. Send a pet to attack and back, and summon or dismiss it, also in combat: no bar may jump.
+7. **Edit Mode:** open and close it. No error, and everything stays. Then drag the bags somewhere else, nudge it with an arrow key, save and reload. It has to stay there.
+8. **Far targets:** right after logging in, target something too far away. Ranged spells turn red.
+9. **Reload in a stance:** as a warrior, druid or rogue, `/reload` and check that the stance bar is there. While mind controlling or possessing something, bar 1 shows its abilities.
+10. **Loot rolls:** they appear above the castbar, not behind the bars.
+11. **Flight path:** the button to leave it early is above bar 3 at the right.
+
+### Part 2: bars 4 to 8, showing and hiding
+
+1. **Bars 4 and 5:** upright at the right edge, with the spells of the game's action bars 4 and 5 and their keys. The quest tracker stands left of them.
+2. **Settings:** `/tonal`, Action bars. Pick a bar with the numbers, then change buttons, buttons per row and size. It changes when you let go of the slider.
+3. **On and off:** switch on bar 6, switch off bar 2. Bar 3 moves down. No reload. Try it in combat too: it waits until the fight ends.
+4. **Under the pointer:** set bar 4 to it. It fades in, stays while you move between its buttons, and fades out. Its keys work while it is faded, also in combat. Cooldown sweeps must fade with it.
+5. **In combat:** set bar 5 to it and start a fight.
+6. **Dragging:** pick up a spell from the spellbook. Faded bars appear until you let go.
+
+### Part 3: pet, stances, totems, leaving a vehicle
+
+1. **Pet:** call one. Its buttons stand on a card left of bar 1. Empty places show a plain tile. Dismiss and call it in combat: the card comes and goes with the buttons, and no "action blocked" appears.
+2. **Pet casting on its own:** right click a spell that can. The corners and the running line fit the rounded button.
+3. **Stances:** change them in and out of combat. The active one has the ring.
+4. **Stances and pet together** (a class that has both): two cards that do not cover each other.
+5. **Shaman:** the totem bar on its card, also after learning a new element. Hover over a totem, open its list with the arrow, pick another one.
+6. **Flight path:** the button to land early is above bar 3, at the right. After a click it fades.
+7. **Edit Mode:** change the icon size of the pet bar and leave. The card and the key texts fit again.
+
+### Part 4: bind mode
+
+1. `/tonal bind`, or `/tonal`, Action bars, Bind keys. Every button shows its key, also pet and stances.
+2. Point at a button and press a key, one with Shift, a side button of the mouse and the wheel. The toolbar says what happened, also when the key was used for something else.
+3. Delete and a right click clear a button.
+4. **Save**, then `/reload`: the keys are still there. Change one again and press **Escape** twice: the old key is back.
+5. The game's own window for keys shows the same keys.
+6. Start a fight in bind mode: it closes, and the new keys stay.
+
+### Part 5: options, and what follows the bars
+
+1. `/tonal`, Action bars, Buttons: switch each option and look at the bars. Macro names need a macro on a bar.
+2. Keys: "Cast on key press" and "Lock the bars" change the same options in the game's own settings.
+3. `/tonal move`, drag bar 1 to the left edge, then to the top. The pet and stance bars follow and stay on the screen. Reset all brings everything back.
+4. Set bar 1 to 10 buttons and change stance or form. The key of button 12 casts what the game's page has there.
+5. Set a bar to "In combat" and type `/reload` in a fight. The bar shows.
+6. If the game has a vehicle with its own bars: `/reload` in it and leave. The stance bar and the leave button work again.
+7. In the game's Edit Mode set Action Bar 2 to "In Combat", then fight with a pet. The pet bar does not jump.
+
+If something blocks you: `/tonal`, Action bars, turn them off and reload. The game's bars are back.
+
+## Unit frames and castbar
+
+1. If another interface such as KkthnxUI is on, TonalUI asks which one should run. "Use TonalUI" turns the other off for this character only and reloads. `/tonal hud` asks again. To go back, turn the other addon on in the game's AddOns list and turn TonalUI off there.
+2. Look at your own card: portrait, level, name, health and power. Hover it for the tooltip, right-click it for the menu.
+3. Target a creature, a player, something dead and yourself. The bars should jump to a new target and glide when health changes.
+4. Cast a spell, channel one, and move to interrupt one. The bar turns red for a moment, and the next cast looks normal.
+5. Fight something, and change targets during the fight. No message "Interface action failed because of an AddOn" should appear.
+6. Let your health drop below a quarter. The bar turns red. If you die, the card says Dead, then Ghost, and goes back to normal when you return.
+7. Type `/reload` in the middle of a fight. The cards appear when the fight ends.
+8. With a hunter or warlock, call, dismiss and swap your pet, also in combat. Set a focus with `/focus`.
+9. Look at the round ends of the bars when a creature is almost dead. They should not look squashed.
+
+## Casts, auras and signs
+
+1. Target a creature that casts. Its castbar sits above its card. A cast that cannot be interrupted is gray with a lock.
+2. Put a debuff on the target. It shows below the card with its time, with rounded corners. The whole icon must be there, and it fades clockwise as its time runs out. Hover it for the tooltip. Buffs follow after the debuffs.
+3. Change targets quickly during a fight. The icons must always belong to the new target.
+4. Signs at the portraits: crossed swords in combat, a moon while resting, a crown for the leader, a flag for PvP, a star for elite, a diamond for rare, a skull for a world boss. Put a raid marker on a target.
+5. When a creature attacks you, your card gets a red outline. It goes away when the fight ends.
+6. As a rogue, or a druid in cat form, five pills above your card show combo points.
+7. As a hunter, a small face on the pet's card shows its mood.
+8. When someone heals you, a lighter part shows behind your health for a moment.
+
+## Party and raid
+
+1. Join a party. Your group mates show at the left edge, you do not. Blizzard's party frames are gone.
+2. Someone walks far away, logs out, dies or is attacked: faded, faded with "Offline", "Dead", red outline.
+3. Start a ready check. Each card shows a check, a cross or an hourglass, and it goes away after a few seconds.
+4. Turn the party into a raid, and back. Raid cards stand in columns, one per group. Blizzard's raid frames are gone, the raid panel at the left edge still works.
+5. Invite, kick and move people to other groups while you are in combat. Every card must show the right person, without a "blocked" message.
+6. As someone who can dispel, look at a raid member with a debuff you can remove. Its icon shows at the top right of the card.
+
+## The pages for cards and castbars
+
+1. On "Player and target", turn the portrait off and on, and try each kind of health text. The cards change at once.
+2. Turn the focus off. A button "Reload to apply" appears. After it, the game's own focus frame is back. Turn it on again the same way.
+3. On "Party and raid", in a party: show yourself, and stand the cards side by side. They move up, clear of the focus card.
+4. Set "Raid order" to Role, reload, and join a raid. Tanks come first, then healers.
+5. On "Castbars", turn off the icon, the time and the latency one by one while you cast.
+6. Change the portrait and the dark theme during a fight. No error may appear. A short message says it applies when combat ends, and then it does.
+
+## Moving
+
+1. Type `/tonal move`, or use "Move frames" on the HUD page. The game dims and every part gets a box.
+2. Drag a few boxes. They catch on the middle, on the grid and on each other. Hold Shift to switch that off.
+3. Use the arrows and Reset on the small card, then "Reset all", which asks once more.
+4. Leave with Done, and once with Escape. `/reload`: everything stays where you put it.
+5. Start a fight while move mode is open. It closes, and no error appears.
+
+Please send a screenshot with a target while casting, one of move mode, and any error message.
+
+## Bags
+
+The icon fonts changed, so restart the whole game first.
+
+1. Open all bags. Each is a card of ours, left of the upright bars. Empty slots are plain tiles, other items have a ring in the color of their quality.
+2. Click the picture of a bag. The game's menu opens, where you can also put all bags into one window. Try both.
+3. Type in the field. Other items go dark, and the cross empties it. The button beside it cleans up the bags.
+4. Pick up something new: its ring flashes until you point at it. Quest items have a golden ring, and those that start a quest a "!".
+5. Use, move, split and sell items, also in a fight. No "blocked" message may appear.
+6. Watch a currency: it stands in a line below the money.
+
+## Inventory
+
+Restart the whole game first, because there are new files.
+
+1. Settings, page "Inventory": turn it on and press "Reload to apply". Open the bags: one window shows them all.
+2. On the same page drag "Slots per row" from 10 to 20 with the bags open. The window follows at once and stays on the screen.
+3. Type a word nothing matches in the search field. The slots give way to one line with "Clear", and the window keeps its size. Press "Clear": the slots are back, with running cooldowns.
+4. Open the character window, page Currency, and tick "Show on Backpack" for one. It stands under the money at once. Untick it: the row goes. Point at a currency for its tooltip, and Shift-click it with the chat line open for a link.
+5. In a fight: open the bags, search, clear, use a potion. No "blocked" message may appear.
+6. Close the bags with a search open and open them again. The field is empty and all slots show.
+7. Items stand in sections: equipment, consumables, trade goods and so on, each with a heading and a number. "Free slots" shows one slot with the number of free ones, and one more for an ammunition or profession bag. Is anything in a wrong section?
+8. Drop an item on the free slot. Use up the last potion of a stack: its slot stays empty while the pointer is on the slots, and the sections close up when it leaves.
+9. Hold Alt and click an item: a star, and again: a coin, and again: nothing. It must not be picked up or used. Move the pointer away: it goes to "Favorites" or "Junk". Try it in a fight, then use a potion.
+10. The left button in the top row switches between the sections and one grid.
+11. At a merchant, sell a few things one after the other with right clicks. The next item must never slip under the pointer.
+
+## Character window and game menu
+
+New files and icons need a full restart of the game, not only `/reload`.
+
+1. Open the character window. Worn items have a ring in the color of their quality, empty slots a faded drawing.
+2. The portrait is round, without a white line above it.
+3. Each group of values is a card with its name on a strip. Scroll to the end: the last line of each group is rounded below.
+4. Open the other small tabs (sets, titles, pet) and the tabs beside the window. Fold and unfold a heading, also on the statistics page: its arrow turns at once.
+5. Fold the right side away with the arrow at the top and open it again. The distance to the side of the window stays the same.
+6. Click the small arrow beside a slot (hold Alt if you don't see any). The list has our look, the arrow turns around, and a click puts the item on.
+7. On the sets tab press New Set. Pick an icon, type a name, press Okay. Then change it with the pencil.
+8. PvP page: the round track fills with your progress to the next rank.
+9. Reputation page: tick a box, then change the theme color. The bars keep the game's own colors.
+10. Right click a trinket or another item you can use, also during a fight. It is used, and no message about a blocked action appears.
+11. Equip a saved set. Then close and open the window during a fight.
+12. Press Escape. The menu has our look each time it opens. Try Log Out and cancel it.
+13. Turn both off on the settings page "Windows" and reload: the look of the game is back.
+
+## Icons and notifications
+
+New files and the changed icon fonts need a full restart of the game, not only `/reload`.
+
+1. Look at icons in the settings list, quick settings and the status bar. Each sits in the middle of its circle or button.
+2. Have a friend log in. The Battle.net toast stands above the chat card, with a person icon in a disc, not on the edge of the screen.
+3. Ask someone to whisper you. A card shows below the status bar, in the middle, and goes after about 5 seconds. With the pointer on it, it stays.
+4. Get four whispers quickly: three cards show, the fourth follows when one goes. A click or the cross closes a card.
+5. The status bar arrow has a small red dot. Open quick settings: the list of notifications stands to its left and the dot goes. Clear one row with its cross, then all with "Clear all". Close quick settings by moving the pointer away from both.
+6. In a fight, a whisper only goes to the list; a ready check still shows a card. Change a HUD setting in the fight: the list says it applies when combat ends.
+7. Loot an item or earn an achievement. The game's toast has our dark card, no golden frame or glow, and stands below our cards.
+8. Start a ready check yourself: no card. Have someone else start one: a card.
+9. Point at the friends count on the status bar. Friends in this game come first, in class colors with level and zone; friends in the app or other games follow under "Elsewhere". Click: the friends list opens.
+10. Point at the guild count (shield). The guild name, its message of the day and members online with class, level, zone, highest rank first. Click: the guild window opens.
+11. The frames per second stand beside the latency and turn red below 20.
+12. With quick settings open, move the pointer left of the list into empty space: quick settings closes.
+13. Have a friend send a Battle.net friend request or a broadcast: the toast's icon changes (handshake, chat).
+14. On the settings page "Notifications" move the cards to the top right, change the time, and turn kinds off. Turn the game's toasts off and reload: their own look and place are back.
+
+## Bank
+
+1. Open the bank. It should be a dark rounded card like the bags: the banker's round picture and "Bank" at the top, a close button at the right.
+2. Below the title, the search field runs over the slots, with the clean-up button at the end of the last column.
+3. The slots look like bag slots: rounded tiles, colored rings, a "!" on items that start a quest. Empty slots are plain tiles.
+4. Right-click an item: it goes to your bags. Drag one in and out, split a stack with Shift, and press clean up. None may say "Interface action failed".
+5. At the bottom: bank bags you bought, a lock on the others, the price of the next one and the "Purchase" button, and your gold at the right.
+6. With more than one page, the pages stand in a dark rail at the right of the window, with a pill behind the open one.
+7. Type in the search field: what does not match goes dark.
+8. Windows, "Bank" off, reload: the game's own bank is back.
+
+## Inspect
+
+1. Inspect someone (right-click a player, Inspect). The window opens on the left as our dark card, with the round portrait, the name beside it and level and class below.
+2. Gear: slots in our tiles with quality rings; empty slots show a faint picture. The model stands on the panel without the race picture. Hover the model: six small round buttons to zoom, pan and turn. They work.
+3. Hover a slot: the item tooltip. Shift-click links the item.
+4. Beside the window, a rail with three icons (person, swords, shield). The open page has a pill. Click each: PvP shows the rank ring filled in our color with the badge in it; Guild shows the tabard on a card, name, faction and members.
+5. Inspect someone without a guild: the rail has only two icons and ends at the swords.
+6. Inspect someone too far away: the game's faction crest shows instead of the model, in the middle.
+7. Settings, Windows: turn "Inspect" off and reload. The game's own inspect window comes back.
+
+## First-run setup
+
+1. Log in with a character that has not seen it. After about three seconds the settings window opens on "Welcome to TonalUI", with the steps on the left and Back, Skip and Next at the bottom. In a fight it waits.
+2. Pick a color and turn dark theme off and on: the window recolors at once.
+3. Change the size and let go of the slider: the window and the HUD change.
+4. Turn a part off, then go on. On the chat step press Next: a question comes first. Say yes: five tabs (General, Combat Log, Whispers, Trade, Loot). Trade chat shows in Trade, channels you joined stay in General.
+5. The game settings show what the game has now. Turn auto loot on and loot something.
+6. The last step says "Reload now" when a part changed, otherwise "Done".
+7. Log in again: the setup does not come back. `/tonal setup` or the button on the About page opens it again. Closing it with the cross prints one line saying so.
+
+## The settings window
+
+1. Type `/tonal`. The settings window opens.
+2. Press rows and buttons near their corners. The ripple should grow from the cursor and stay inside the rounded ends.
+3. Look at corners, outlines, text and icons. Icons should be sharp pictures, not empty boxes.
+4. Turn "Dark theme" off and on. Everything should recolor at once.
+5. Pick some swatches, then drag the color bar. The window should follow the cursor without stutter.
+6. Drag "UI size". The window should change only when you let go.
+7. Search for "dark" and click the result. The row should light up for a moment.
+8. On Profiles, make a new profile, copy it and delete the copy.
+9. Drag the window by its top, close it with Escape, and open it again. It should be where you left it.
+10. Open it from the addon button at the minimap, and from Options > AddOns > TonalUI.
+11. Change the game's own UI scale. The window should keep its size.
+
+## Every control
+
+Type `/tonal gallery`. The page shows each control in each state. Type it again to hide the page.
+
+## If something looks wrong
+
+Type `/tonal test` for the bare drawing test. It helps to tell whether a shape, a font or a control is at fault.
+
+Please send a screenshot of `/tonal` and one of the gallery, taken while a ripple shows if you can, and any error message.
