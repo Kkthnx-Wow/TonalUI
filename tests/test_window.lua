@@ -63,7 +63,7 @@ test("nothing moves once the window is closed", function()
 	T.Window.Open("profiles")
 	client:click(client:button("New profile"))
 	client.env.TonalUIWindow:Hide()
-	equal(T.Spring.Active(), 0)
+	equal(T.Tween.Active(), 0)
 	equal(client.focus, nil)
 	T.Window.Open("profiles")
 	equal(pcall(client.button, client, "Create"), false, "the dialog is gone")
@@ -153,7 +153,7 @@ test("search finds an option, opens its page and lights it up", function()
 	end
 	box:SetText("dark")
 	client:click(client:button("Dark theme"))
-	assert(T.Spring.Active() > 0)
+	assert(T.Tween.Active() > 0)
 	box:SetText("(%zz")
 	assert(not pcall(client.button, client, "About"))
 	box:SetText("")
@@ -258,4 +258,70 @@ test("profiles are listed with Default first and numbers in order", function()
 	local T = start()
 	for _, name in ipairs({ "Raid 10", "raid 2", "Alt", "Raid 1" }) do T.Settings.Create(name) end
 	equal(table.concat(T.Settings.List(), ","), "Default,Alt,Raid 1,raid 2,Raid 10")
+end)
+
+test("a drag ends with the control it began on", function()
+	local T, client = start()
+	T.Settings.Set("hud.opacity", 0.9)
+	T.Window.Open("hud")
+	client:settle()
+	local control
+	for _, w in ipairs(client.widgets) do if w.onMove and w.low == 0.6 and w:IsVisible() then control = w end end
+	client.mouseDown = true
+	client.cursorX = control:GetLeft() + control:GetWidth() / 2
+	control.scripts.OnMouseDown(control, "LeftButton")
+	local value = T.Settings.Get("hud.opacity")
+	client.env.TonalUIWindow:Hide()
+	client.cursorX = control:GetLeft()
+	client:update(0.02)
+	client:update(0.02)
+	equal(T.Settings.Get("hud.opacity"), value)
+	noErrors(client)
+end)
+
+test("import takes a pasted profile, refuses other text, and leaves the name field as it was", function()
+	local T, client = start()
+	local function labels(want)
+		local n = 0
+		for _, w in ipairs(client.widgets) do
+			if w.kind == "FontString" and w.text == want then n = n + 1 end
+		end
+		return n
+	end
+	T.Settings.Set("theme.dark", false)
+	local text = T.Settings.Export()
+	T.Window.Open("profiles")
+	client:click(client:button("Import"))
+	equal(labels("Text of the profile"), 2)
+	local box = client.focus
+	box:SetText("hello")
+	box.scripts.OnEnterPressed(box)
+	equal(T.Settings.Current(), "Default")
+	box:SetText(text)
+	box.scripts.OnEnterPressed(box)
+	client:settle()
+	equal(T.Settings.Current(), "Imported")
+	equal(T.Settings.Get("theme.dark"), false)
+	client:click(client:button("New profile"))
+	equal(labels("Text of the profile"), 0)
+	equal(client.focus:GetMaxLetters(), 32)
+	noErrors(client)
+end)
+
+test("options that do nothing without another one are only there with it", function()
+	local T, client = start()
+	T.Window.Open("chat")
+	client:settle()
+	local function there(words) return (pcall(client.button, client, words)) end
+	equal(there("Sound for messages"), false)
+	T.Settings.Set("messages.on", true)
+	client:settle()
+	equal(there("Sound for messages"), true)
+	T.Settings.Set("messages.on", false)
+	client:settle()
+	equal(there("Sound for messages"), false)
+	-- The search leads to the one that brings it.
+	T.Window.Open("chat", "messages.sound")
+	client:settle()
+	noErrors(client)
 end)

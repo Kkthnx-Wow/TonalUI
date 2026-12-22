@@ -4,7 +4,7 @@
 
 local _, T = ...
 
-local Controls, Spring, dp = T.Controls, T.Spring, T.dp
+local Controls, Tween, dp = T.Controls, T.Tween, T.dp
 local floor, max, min = math.floor, math.max, math.min
 
 local function range(self)
@@ -28,6 +28,9 @@ local function apply(self, value)
 	local offset = min(range(self), max(0, value))
 	self:SetVerticalScroll(floor(offset + 0.5))
 	placeBar(self, offset)
+	if self.moved then
+		self:moved(offset)
+	end
 end
 
 local function scrollTo(self, offset, instant)
@@ -71,15 +74,16 @@ local function placeThumb(self)
 	self:SetWidth(T.dpEven(4))
 end
 
--- The bar sits just outside the area's right edge, 12 dp wide.
+-- The bar sits just outside the area's right edge, 12 dp wide. area.moved(area, offset), when
+-- set, hears of every new position.
 function Controls.Scroll(parent)
 	local area = CreateFrame("ScrollFrame", nil, parent)
 	area.content = CreateFrame("Frame", nil, area)
 	area.content:SetSize(1, 1)
 	area:SetScrollChild(area.content)
-	area.glide = Spring.New("effects", 0, function(value)
+	area.glide = Tween.New("scroll", 0, function(value)
 		apply(area, value)
-	end, 0.5)
+	end)
 
 	local bar = CreateFrame("Button", nil, parent)
 	local thumb = CreateFrame("Frame", nil, bar)
@@ -99,7 +103,7 @@ function Controls.Scroll(parent)
 			if free > 0 then
 				scrollTo(area, startOffset + (startY - y) / free * range(area), true)
 			end
-		end)
+		end, nil, self)
 	end)
 
 	area:EnableMouseWheel(true)

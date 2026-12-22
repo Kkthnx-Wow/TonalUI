@@ -9,17 +9,27 @@ local _, T = ...
 
 local HUD, Bars, Controls, Media, Theme, Size = T.HUD, T.Bars, T.Controls, T.Media, T.Theme, T.Size
 local ipairs, pairs, abs, max, hooksecurefunc, CreateFrame = ipairs, pairs, math.abs, math.max, hooksecurefunc, CreateFrame
+local issecretvalue, select = issecretvalue, select
 
 local Look = {}
 T.Look = Look
 
+-- The ring around a slot that is new or whose bag is pointed at, and the size of a quest sign.
+local SIGN = 18
+Look.NEW = 3
+
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 -- How strong the light under the pointer is, and what cannot be used. Both as in Material.
-local HOVER, DISABLED = 0.08, Controls.DisabledContent
+-- HELD: the light under the pointer and Material's 0.10 for pressed on top of it, as our own
+-- controls show with their ripple.
+local HOVER, HELD, DISABLED = 0.08, 0.18, Controls.DisabledContent
+Look.HOVER, Look.HELD = HOVER, HELD
 -- The ring in the color of the quality, and how strong the game's drawing in an empty slot is.
 local RING, EMPTY = 2, 0.45
 -- The height of a bar and of a box to tick, and the width of a scroll bar, in the game's units.
 local BAR, BOX, THUMB = 14, 18, 4
+-- The corners of a box to tick, and of a field, as in Material.
+local CHECK, FIELD = 2, 4
 
 -- ---------------------------------------------------------------------------
 -- The game's pictures
@@ -73,6 +83,26 @@ function Look.Light(frame, radius, around)
 	light:SetAllPoints(around or frame)
 	light:SetAlpha(HOVER)
 	return light
+end
+
+-- The light of a button is stronger while it is held down.
+local lights = {}
+
+local function press(button)
+	if button:IsEnabled() then
+		lights[button]:SetAlpha(HELD)
+	end
+end
+
+local function letGo(button)
+	lights[button]:SetAlpha(HOVER)
+end
+
+function Look.Press(button, light)
+	lights[button] = light
+	button:HookScript("OnMouseDown", press)
+	button:HookScript("OnMouseUp", letGo)
+	button:HookScript("OnHide", letGo)
 end
 
 -- One of the game's pictures that comes and goes with a state, drawn as a shape of ours.
@@ -182,7 +212,7 @@ function Look.Item(button, plain)
 	local count = button.Count
 	local _, size = count:GetFont()
 	if size and size > 0 then
-		count:SetFont(Media.Medium, size, "OUTLINE")
+		Media.Font(count, Media.Medium, size, "OUTLINE")
 	end
 	if not plain then
 		local ring = button:CreateTexture(nil, "OVERLAY", nil, 3)
@@ -201,8 +231,10 @@ function Look.Face(text, medium, size)
 	local _, now = text:GetFont()
 	size = size or now
 	if size and size > 0 then
-		text:SetFont(medium and Media.Medium or Media.Regular, size, "")
+		Media.Font(text, medium and Media.Medium or Media.Regular, size, "")
 	end
+	-- A new font leaves the shadow of the game's font on the text. Ours lies on a plain ground.
+	text:SetShadowOffset(0, 0)
 end
 
 local roles = {}
@@ -219,9 +251,48 @@ function Look.Words(text, role, medium, size)
 	Theme.Bind(text, paintWords)
 end
 
+-- The size the game gave a text, for one that gets our font.
+function Look.SizeOf(text)
+	local size = text and select(2, text:GetFont())
+	return size and size > 0 and size or 12
+end
+
+-- The client can hand the name of a picture back in another case.
+function Look.Shows(texture, atlas)
+	local name = texture:GetAtlas()
+	return name ~= nil and name:lower() == atlas:lower()
+end
+
+-- What each slot of the game's bags and bank gets: a ring while the pointer is on the button of
+-- its bag, and a sign for an item that starts a quest, which is returned.
+function Look.SlotSigns(button)
+	local bag = button.BagIndicator
+	bag:SetBlendMode("BLEND")
+	bag:ClearAllPoints()
+	bag:SetAllPoints(button)
+	bag:SetDrawLayer("OVERLAY", 4)
+	Bars.Ring(bag, button:GetWidth(), Look.NEW)
+	Theme.Bind(bag, Look.PaintPrimary)
+
+	local sign = button:CreateFontString(nil, "OVERLAY")
+	Media.Font(sign, Media.Medium, SIGN, "OUTLINE")
+	sign:SetPoint("TOPLEFT", 4, -1)
+	sign:SetTextColor(Look.QUEST_R, Look.QUEST_G, Look.QUEST_B)
+	sign:SetText("!")
+	return sign
+end
+
+function Look.PaintPrimary(texture)
+	texture:SetVertexColor(Theme.Color("nightPrimary"))
+end
+
 -- The game's gold and white become ours. Any other color says something, so it stays.
 function Look.Calm(text)
 	local r, g, b = text:GetTextColor()
+	-- A color can come from a class that may not be read.
+	if issecretvalue(r) then
+		return
+	end
 	local gold = abs(r - 1) < 0.02 and abs(g - 0.82) < 0.02 and b < 0.02
 	local white = r > 0.99 and g > 0.99 and b > 0.99
 	local ours = roles[text]
@@ -273,7 +344,7 @@ function Look.Font(role, size)
 	local id = "TonalUI" .. role .. size
 	if not fonts[id] then
 		local font = CreateFont(id)
-		font:SetFont(Media.Medium, size, "")
+		Media.Font(font, Media.Medium, size, "")
 		font.role = role
 		Theme.Bind(font, paintFont)
 		fonts[id] = font
@@ -286,11 +357,11 @@ end
 -- ---------------------------------------------------------------------------
 
 -- The card behind a window, with its shadow. parent: where it hangs, if not on the window.
-function Look.Card(window, radius, parent)
+function Look.Card(window, radius, parent, role)
 	local card = HUD.Layer(parent or window)
 	card:SetAllPoints(window)
 	card:SetFrameLevel(max(0, window:GetFrameLevel() - 1))
-	HUD.Backdrop(card, radius, 0.5, "night")
+	HUD.Backdrop(card, radius, 3, role or "night")
 	return card
 end
 
@@ -311,11 +382,21 @@ end
 -- A button that only holds an icon.
 function Look.IconButton(button, icon, units, radius)
 	Look.Hide(button)
-	Look.Light(button, radius or button:GetHeight() / 2)
+	Look.Press(button, Look.Light(button, radius or button:GetHeight() / 2))
 	local glyph = Look.Glyph(button, icon, units, "onNightVariant")
 	glyph:SetPoint("CENTER")
 	follow(button, glyph)
 	return glyph
+end
+
+-- Button with words -> the light on it, and the color of its ground while it can be used.
+local faces, grounds = {}, {}
+
+-- Faded, a filled ground swallowed the words (auction house, 2026-12-22). Without use every button
+-- has the same faint ground, whatever its color was.
+local function ground(button)
+	local usable = button:IsEnabled()
+	Controls.Paint(looks[button], usable and grounds[button] or "onNight", usable and 1 or Controls.DisabledContainer)
 end
 
 -- A button with words. size: that of the words.
@@ -325,36 +406,45 @@ function Look.Button(button, role, words, size)
 		local radius = button:GetHeight() / 2
 		Look.Hide(button)
 		shape = Look.Shape(button, role, radius)
-		Look.Light(button, radius)
-		follow(button, shape)
+		faces[button] = Look.Light(button, radius)
+		Look.Press(button, faces[button])
+		looks[button] = shape
+		button:HookScript("OnEnable", ground)
+		button:HookScript("OnDisable", ground)
 	end
-	Controls.Paint(shape, role)
+	grounds[button] = role
+	ground(button)
+	-- The light has the color of the words, or it would not show on a filled button.
+	Controls.Paint(faces[button], words)
 	button:SetNormalFontObject(Look.Font(words, size))
 	button:SetHighlightFontObject(Look.Font(words, size))
 	button:SetDisabledFontObject(Look.Font("nightFaint", size))
 end
 
+-- Whole pictures: a line as thick as its corner fills a stretched one. Their box is 18 of 20.
+function Look.DrawBox(box, button, role, file)
+	if box then
+		Look.Reuse(box, role, CHECK, button)
+		box:SetTexture(file)
+		box:ClearTextureSlice()
+		box:SetScale(1)
+		Look.Place(box, BOX * 20 / 18, BOX * 20 / 18, button)
+	end
+end
+
 -- A box to tick, with its label. Ticked it is filled, with the tick cut out.
 function Look.Check(button)
 	for _, box in ipairs({ button:GetNormalTexture(), button:GetPushedTexture() }) do
-		Look.Reuse(box, "onNightVariant", 4, button)
-		Media.Ring(box, 4, 2)
-		Look.Place(box, BOX, BOX, button)
+		Look.DrawBox(box, button, "onNightVariant", Media.MenuBox)
 	end
-	for role, box in pairs({ nightPrimary = button:GetCheckedTexture(), nightFaint = button:GetDisabledCheckedTexture() }) do
-		Look.Reuse(box, role, 4, button)
-		box:SetTexture(Media.Ticked)
-		box:ClearTextureSlice()
-		box:SetScale(1)
-		Look.Place(box, BOX, BOX, button)
-	end
+	Look.DrawBox(button:GetCheckedTexture(), button, "nightPrimary", Media.MenuTicked)
+	Look.DrawBox(button:GetDisabledCheckedTexture(), button, "nightFaint", Media.MenuTicked)
 	if button.Label then
 		Look.Face(button.Label)
 		Look.Calm(button.Label)
 	end
 end
 
--- A line around a box while the player writes in it.
 local rings = {}
 
 local function showRing(box)
@@ -365,9 +455,10 @@ local function hideRing(box)
 	rings[box]:Hide()
 end
 
-local function ringOnFocus(box, radius, around)
+-- A line around a box while the player writes in it.
+function Look.FocusRing(box, radius, around)
 	local ring = Look.Shape(box, "nightPrimary", radius, "BORDER")
-	Media.Ring(ring, radius, 2)
+	Media.Ring(ring, radius, RING)
 	ring:SetAllPoints(around or box)
 	ring:SetShown(box:HasFocus())
 	rings[box] = ring
@@ -381,8 +472,8 @@ function Look.Field(box, left, right)
 	local spot = CreateFrame("Frame", nil, box)
 	spot:SetPoint("TOPLEFT", -left, 4)
 	spot:SetPoint("BOTTOMRIGHT", right, -4)
-	Look.Shape(box, "nightRaised", 8):SetAllPoints(spot)
-	ringOnFocus(box, 8, spot)
+	Look.Shape(box, "nightRaised", FIELD):SetAllPoints(spot)
+	Look.FocusRing(box, FIELD, spot)
 	Look.Face(box)
 	box:SetTextColor(Theme.Color("onNight"))
 end
@@ -392,7 +483,7 @@ function Look.Search(box, high, size)
 	box.searchIcon:SetTexture(nil)
 	Look.Hide(box)
 	Look.Shape(box, "nightRaised", high / 2)
-	ringOnFocus(box, high / 2)
+	Look.FocusRing(box, high / 2)
 	Look.Glyph(box, "search", 16, "onNightVariant"):SetPoint("CENTER", box, "LEFT", high / 2 + 2, 0)
 	box:SetTextInsets(high + 4, high, 0, 0)
 	Look.Words(box, "onNight", false, size)
@@ -411,8 +502,8 @@ end
 
 function Look.Dropdown(button)
 	Look.Hide(button)
-	Look.Shape(button, "nightRaised", 8)
-	Look.Light(button, 8)
+	Look.Shape(button, "nightRaised", FIELD)
+	Look.Press(button, Look.Light(button, FIELD))
 	Look.Words(button.Text, "onNight")
 	Look.Glyph(button, "arrow_drop_down", 18, "onNightVariant"):SetPoint("RIGHT", -4, 0)
 end
@@ -524,7 +615,9 @@ function Look.List(box, first, each)
 			known[row] = true
 			first(row)
 		end
-		each(row, data, box)
+		if each then
+			each(row, data, box)
+		end
 	end
 	box:ForEachFrame(function(row, data)
 		dress(row, data)

@@ -192,6 +192,22 @@ function Chat.LayTabs()
 	scroll()
 end
 
+-- The game's long name for the combat log takes the room of another tab. Only the text on the tab
+-- changes: the game keeps its name, and one the player chose stays.
+local function shorten(frame)
+	local tab = frame == ChatFrame2 and _G[frame:GetName() .. "Tab"]
+	if tab and tab.Text:GetText() == COMBAT_LOG then
+		tab:SetText(T.L["Log"])
+	end
+end
+
+local function onName(frame)
+	shorten(frame)
+	if frame.isDocked then
+		Chat.LayTabs()
+	end
+end
+
 -- The game's button for the tabs that do not fit, and the list it opens.
 local function dressMore(button)
 	button:GetNormalTexture():SetAlpha(0)
@@ -223,7 +239,7 @@ local function dressMore(button)
 	local card = HUD.Layer(list)
 	card:SetAllPoints(list)
 	card:SetFrameLevel(max(0, list:GetFrameLevel() - 1))
-	HUD.Backdrop(card, 8, 0.5, "night")
+	HUD.Backdrop(card, 8, 2, "night")
 	return face
 end
 
@@ -236,6 +252,8 @@ function Chat.StartTabs()
 		offset = offset - way * STEP
 		scroll()
 	end)
+	shorten(ChatFrame2)
+	hooksecurefunc("FCF_SetWindowName", onName)
 	hooksecurefunc("FCFTab_UpdateColors", onColors)
 	hooksecurefunc("FCF_StartAlertFlash", onAlert)
 	hooksecurefunc("FCF_StopAlertFlash", onAlert)

@@ -7,7 +7,7 @@ local _, T = ...
 
 local L = T.L
 
-SLASH_TONALUI1 = "/tonal"
+SLASH_TONALUI1, SLASH_TONALUI2 = "/tonal", "/tonalui"
 SlashCmdList.TONALUI = function(words)
 	words = words:lower():match("^%s*(.-)%s*$")
 	if words == "setup" then
@@ -16,9 +16,9 @@ SlashCmdList.TONALUI = function(words)
 		local show = not T.Settings.Get("dev.gallery")
 		T.Settings.Set("dev.gallery", show)
 		T.Window.Open(show and "gallery" or "appearance")
-	elseif words == "test" then
+	elseif words == "test" and T.ToggleDrawTest then
 		T.ToggleDrawTest()
-	elseif words == "probe" then
+	elseif words == "probe" and T.ToggleProbe then
 		T.ToggleProbe()
 	elseif words == "messages" then
 		if T.Messages.IsOn() then
@@ -28,6 +28,8 @@ SlashCmdList.TONALUI = function(words)
 		else
 			print("TonalUI: " .. L["Turn on the conversations window on the Chat page first."])
 		end
+	elseif words == "items" then
+		T.Inventory.Browse.Toggle()
 	elseif words == "inventory" then
 		-- Typed alone it only tells; on and off change it.
 		local on = T.Settings.Get("inventory.on")

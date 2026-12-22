@@ -1,5 +1,5 @@
 --[[-----------------------------------------------------------------------------
-	A row of filter chips of which one is on. Sizes: _md-comp-filter-chip.scss.
+	A row of filter chips of which one is on. Sizes: FilterChipTokens.kt of Compose Material3 1.3.2.
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
@@ -22,14 +22,16 @@ local function setOn(self, on)
 	self.shape:SetAlpha(on and 1 or 0)
 	self.outline:SetAlpha(on and 0 or 1)
 	self.check:SetShown(on)
-	Controls.Paint(self.label, on and "onSecondaryContainer" or "onSurfaceVariant")
+	local role = on and "onSecondaryContainer" or "onSurfaceVariant"
+	Controls.Paint(self.label, role)
+	self:SetContent(role)
 	fit(self)
 end
 
 local function newChip(parent, words)
 	local chip = CreateFrame("Button", nil, parent)
 	chip.shape = Controls.Shape(chip, "secondaryContainer", 8)
-	chip.outline = Controls.Outline(chip, "outlineVariant", 8, 1)
+	chip.outline = Controls.Outline(chip, "outline", 8, 1)
 	chip.label = Controls.Label(chip, "labelLarge", "onSurfaceVariant", words)
 	chip.check = Controls.Glyph(chip, "check", 18, "onSecondaryContainer")
 	Controls.Interactive(chip, 8, "onSurfaceVariant")

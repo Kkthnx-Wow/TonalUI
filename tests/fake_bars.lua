@@ -33,14 +33,16 @@ return function(Fake, client, env, options)
 	env.GameTooltip = env.CreateFrame("Frame", "GameTooltip")
 	env.GameTooltip.IsForbidden, env.GameTooltip.GetOwner, env.GameTooltip.SetOwner, env.GameTooltip.SetAction = function() return false end, nothing, nothing, nothing
 	env.GameTooltip_SetDefaultAnchor = nothing
-	env.C_Spell = { GetSpellTexture = nothing, GetSpellLevelLearned = nothing }
+	env.C_Spell = env.C_Spell or {}
+	env.C_Spell.GetSpellTexture, env.C_Spell.GetSpellLevelLearned = nothing, nothing
 	env.GetNumFlyouts = function() return 0 end
 	env.GetFlyoutID, env.GetFlyoutInfo, env.GetFlyoutSlotInfo = nothing, nothing, nothing
 	local ticker = env.C_Timer.NewTimer
 	env.C_Timer.NewTicker = function(seconds, fn)
-		local timer = ticker(seconds, nothing)
+		local object = ticker(seconds, nothing)
+		local timer = client.timers[#client.timers]
 		timer.every, timer.tick = seconds, fn
-		return timer
+		return object
 	end
 
 	-- Actions. What has to do with time is hidden.
@@ -218,6 +220,7 @@ return function(Fake, client, env, options)
 		function c:GetCountdownFontString() return self.numbers end
 		function c:SetHideCountdownNumbers(on) self.noNumbers = on end
 		function c:SetCooldownFromDurationObject(duration)
+			assert(type(duration) == "table", "bad argument #2 (duration)")
 			self.running = duration.of
 			if not self.numbers.font then self.numbers:SetFont("Fonts\\FRIZQT__.TTF", 12) end
 			self.numbers:SetText(duration.of and not self.noNumbers and tostring(duration.of.stop - client.time) or "")

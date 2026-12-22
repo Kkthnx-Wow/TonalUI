@@ -5,7 +5,7 @@
 
 local _, T = ...
 
-local Controls, dp = T.Controls, T.dp
+local Controls, L, dp = T.Controls, T.L, T.dp
 local ipairs, ceil, floor, max = ipairs, math.ceil, math.floor, math.max
 
 local Layout = {}
@@ -52,7 +52,7 @@ end
 
 function Layout.Card(parent, gap, ends, side)
 	local card = Layout.Column(parent, gap, ends, side)
-	Controls.Shape(card, "surfaceContainerHigh", 16)
+	Controls.Shape(card, "surfaceContainerHigh", 12)
 	return card
 end
 
@@ -122,10 +122,24 @@ end
 -- ---------------------------------------------------------------------------
 
 -- An option with a cvar belongs to the game, which keeps the value.
+-- cvar -> what was chosen in combat, when the game does not take it yet.
+local chosen = {}
+
 local function setToggle(def, on)
 	if def.cvar then
+		if InCombatLockdown() then
+			chosen[def.cvar] = on
+			Controls.Snack(L["Applies when combat ends"])
+		end
 		T.HUD.WhenSafe(function()
-			C_CVar.SetCVar(def.cvar, def.write and def.write(on) or on and "1" or "0")
+			if chosen[def.cvar] ~= nil then
+				on, chosen[def.cvar] = chosen[def.cvar], nil
+			end
+			if def.bit then
+				C_CVar.SetCVarBitfield(def.cvar, def.bit, on)
+			else
+				C_CVar.SetCVar(def.cvar, def.write and def.write(on) or on and "1" or "0")
+			end
 		end)
 	else
 		T.Settings.Set(def.key, on)
@@ -133,7 +147,11 @@ local function setToggle(def, on)
 end
 
 local function isToggled(def)
-	if def.isOn then
+	if def.cvar and chosen[def.cvar] ~= nil then
+		return chosen[def.cvar]
+	elseif def.bit then
+		return C_CVar.GetCVarBitfield(def.cvar, def.bit) or false
+	elseif def.isOn then
 		return def.isOn(C_CVar.GetCVar(def.cvar))
 	elseif def.cvar then
 		return C_CVar.GetCVarBool(def.cvar) and true or false
@@ -141,7 +159,22 @@ local function isToggled(def)
 	return T.Settings.Get(def.key)
 end
 
-local function toggleRow(parent, def)
+local function hold(parent, beside, switch)
+	local holder = CreateFrame("Frame", nil, parent)
+	for _, part in ipairs({ beside, switch }) do
+		part:SetParent(holder)
+		part:SetFrameLevel(holder:GetFrameLevel() + 1)
+	end
+	beside:SetPoint("LEFT")
+	switch:SetPoint("RIGHT")
+	T.Size.Bind(holder, function(self)
+		self:SetSize(beside:GetWidth() + dp(8) + switch:GetWidth(), max(beside:GetHeight(), switch:GetHeight()))
+	end)
+	return holder
+end
+
+-- beside: a frame that stands before the switch and has its own clicks.
+local function toggleRow(parent, def, beside)
 	local row
 	local switch = Controls.Switch(parent, function(on)
 		setToggle(def, on)
@@ -149,13 +182,13 @@ local function toggleRow(parent, def)
 	row = Controls.ListItem(parent, {
 		title = def.name,
 		desc = def.desc,
-		trailing = switch,
+		trailing = beside and hold(parent, beside, switch) or switch,
 		onClick = function()
 			switch:Toggle()
 		end,
 	})
-	switch:SetParent(row)
-	switch:SetFrameLevel(row:GetFrameLevel() + 2)
+	row.trailing:SetParent(row)
+	row.trailing:SetFrameLevel(row:GetFrameLevel() + 2)
 	-- The whole row works the switch, so the switch reacts to the whole row.
 	row:HookScript("OnEnter", function()
 		switch:Hover(true)
@@ -195,20 +228,6 @@ local function arrangeRange(self, width)
 	return y + T.dpEven(44) + dp(8)
 end
 
--- Lets a row light up for a moment, to show the player where a search result is.
-local function addFlash(row)
-	local glow = Controls.Shape(row, "primary", 16, "BORDER")
-	glow:SetAlpha(0)
-	local mark = T.Spring.New("effectsSlow", 0, function(value)
-		glow:SetAlpha(value)
-	end)
-	mark.stiffness = 12
-	row.Flash = function()
-		mark:Snap(0.3)
-		mark:To(0)
-	end
-end
-
 local function rangeRow(parent, def)
 	local row = CreateFrame("Frame", nil, parent)
 	row.title = Controls.Label(row, "bodyLarge", "onSurface", def.name)
@@ -230,7 +249,7 @@ local function rangeRow(parent, def)
 			T.Settings.Set(def.key, value)
 		end,
 	})
-	addFlash(row)
+	Controls.AddFlash(row, 12)
 	row.Refresh = function(self)
 		local value = T.Settings.Get(def.key)
 		self.number:SetText((def.show or percent)(value))
@@ -267,13 +286,15 @@ local function choiceRow(parent, def)
 	row.choice = Controls.Choice(row, items, function(value)
 		T.Settings.Set(def.key, value)
 	end)
-	addFlash(row)
+	Controls.AddFlash(row, 12)
 	row.Refresh = function(self)
 		self.choice:Set(T.Settings.Get(def.key))
 	end
 	row.Arrange = arrangeChoice
 	return row
 end
+
+Layout.Toggle = toggleRow
 
 local BUILDERS = { toggle = toggleRow, range = rangeRow, choice = choiceRow }
 
@@ -288,12 +309,17 @@ function Layout.Option(page, card, key)
 	return row
 end
 
--- A heading and a card with these options.
-function Layout.Options(page, column, words, keys)
-	column:Add(Layout.Header(column, words), #column.items > 0 and 16 or nil)
-	local card = column:Add(Layout.Card(column, 0, 4, 0))
+-- A heading (or nil) and a card with these options. needs: the option without which they do
+-- nothing. They are only there while it is on.
+function Layout.Options(page, column, words, keys, needs)
+	local header = words and column:Add(Layout.Header(column, words), #column.items > 0 and 16 or nil)
+	local card = column:Add(Layout.Card(column, 0, 4, 0), not words and 8 or nil)
 	for _, key in ipairs(keys) do
-		Layout.Option(page, card, key)
+		Layout.Option(page, card, key).needs = needs
+	end
+	if needs then
+		page.waiting = page.waiting or {}
+		page.waiting[#page.waiting + 1] = { needs, header, card }
 	end
 end
 
@@ -308,4 +334,11 @@ end
 
 function Layout.RefreshReload(page)
 	page.reload.off = not T.HUD.NeedsReload()
+	for _, wait in ipairs(page.waiting or {}) do
+		local off = not T.Settings.Get(wait[1])
+		wait[3].off = off
+		if wait[2] then
+			wait[2].off = off
+		end
+	end
 end

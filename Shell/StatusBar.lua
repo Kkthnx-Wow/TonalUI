@@ -7,7 +7,7 @@
 local _, T = ...
 
 local HUD, Shell, Controls, Size, dp = T.HUD, T.Shell, T.Controls, T.Size, T.dp
-local ipairs, ceil, type = ipairs, math.ceil, type
+local ipairs, ceil, floor, max, min, type = ipairs, math.ceil, math.floor, math.max, math.min, type
 local C_Timer = C_Timer
 
 -- In dp.
@@ -15,7 +15,7 @@ local EDGE, GAP, ICON, NEAR, REACH = 16, 16, 16, 5, 8
 local TICK = 0.5
 
 -- Goes first when there is no room: from the middle of the screen outwards.
-local GIVE = { "coords", "fps", "date", "guild", "friends", "money", "bags", "armor", "mail", "latency", "zone" }
+local GIVE = { "coords", "itemlevel", "fps", "experience", "date", "guild", "friends", "messages", "money", "ammo", "bags", "armor", "mail", "latency", "zone" }
 
 local bar, ticker
 local items, byId = {}, {}
@@ -40,8 +40,7 @@ local function widthOf(item)
 end
 
 -- The protected buttons follow what is drawn.
-local function placeButtons()
-	local last = 0
+local function placeButtons(last)
 	for _, item in ipairs(items) do
 		local button = item.button
 		button:SetShown(item.x ~= nil)
@@ -49,15 +48,24 @@ local function placeButtons()
 			button:ClearAllPoints()
 			button:SetPoint("TOPLEFT", bar, "TOPLEFT", item.x - dp(REACH), 0)
 			button:SetSize(item.width + 2 * dp(REACH), bar:GetHeight())
-			if item.def.side == "left" then
-				last = item.x + item.width + dp(REACH)
-			end
 		end
 	end
 	local toggle = bar.toggle
 	toggle:ClearAllPoints()
 	toggle:SetPoint("TOPLEFT", bar, "TOPLEFT", last, 0)
 	toggle:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+end
+
+-- Puts the items of one list side by side from x on. Returns where the next one would start.
+local function line(ids, x)
+	for _, id in ipairs(ids) do
+		local item = byId[id]
+		if item and item.width then
+			item.x = x
+			x = x + item.width + dp(GAP)
+		end
+	end
+	return x
 end
 
 -- Waits for combat to end, so that a click never lands on the button of a neighbour. Until
@@ -77,31 +85,32 @@ local function layOut()
 		end
 	end
 
-	local left, right = dp(EDGE), total - dp(EDGE) - dp(ICON)
+	local order = Shell.Order()
 	for _, item in ipairs(items) do
 		item.x = nil
-		if item.width and item.def.side == "left" then
-			item.x = left
-			left = left + item.width + dp(GAP)
-		end
 	end
-	for i = #items, 1, -1 do
-		local item = items[i]
-		if item.width and item.def.side == "right" then
-			right = right - dp(GAP) - item.width
-			item.x = right
-		end
+	local left = line(order.left, dp(EDGE))
+	local wide = line(order.middle, 0) - dp(GAP)
+	local right = total - dp(EDGE) - dp(ICON) - line(order.right, 0)
+	line(order.right, right)
+	local last = left
+	if wide > 0 then
+		-- In the middle of the screen, unless a side needs the room.
+		last = line(order.middle, max(left, min(floor((total - wide) / 2), right - dp(GAP) - wide)))
+	end
+	for _, item in ipairs(items) do
 		item:SetShown(item.x ~= nil)
 		if item.x then
 			item:ClearAllPoints()
 			item:SetPoint("TOPLEFT", bar, "TOPLEFT", item.x, 0)
-			item:SetSize(item.width, dp(Shell.High))
+			-- In a frame without width the game does not measure the text, ever.
+			item:SetSize(max(1, item.width), dp(Shell.High))
 		end
 	end
 	bar.pill:ClearAllPoints()
 	bar.pill:SetPoint("TOPLEFT", bar, "TOPLEFT", right - dp(12), -dp(2))
 	bar.pill:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -dp(4), dp(2))
-	placeButtons()
+	placeButtons(last > dp(EDGE) and last - dp(GAP) + dp(REACH) or 0)
 end
 
 local function arrange()
@@ -239,7 +248,7 @@ local function create(def)
 	end
 	item:SetScript("OnEvent", onEvent)
 
-	local button = Shell.Presser(bar, nil, find(def.press), find(def.pressRight))
+	local button = Shell.Presser(bar, nil, find(def.press))
 	button:SetFrameLevel(bar:GetFrameLevel() + 10)
 	Controls.Interactive(button, 12, "onSurface")
 	if def.tell then
@@ -247,6 +256,13 @@ local function create(def)
 			Shell.ShowTip(self, def.tell)
 		end)
 		button:HookScript("OnLeave", Shell.HideTip)
+	elseif def.people then
+		button:HookScript("OnEnter", function(self)
+			if def.refresh then
+				def.refresh()
+			end
+			Shell.PeopleCard.Open(self, def.people)
+		end)
 	end
 	item.button = button
 	items[#items + 1] = item
@@ -262,11 +278,17 @@ end
 local function addToggle()
 	local pill = CreateFrame("Frame", nil, bar)
 	pill:SetFrameLevel(bar:GetFrameLevel())
-	Controls.Shape(pill, "secondaryContainer", 12, "BORDER")
-	local strength = T.Spring.New("effectsFast", 0, function(value)
-		pill:SetAlpha(value)
+	local ground = Controls.Shape(pill, "secondaryContainer", 12, "BORDER")
+	local light = Controls.Shape(pill, "onSurface", 12, "BORDER", 1)
+	-- The pill shows while the panel is open, as behind the open page of a navigation rail.
+	pill.on = T.Tween.New("indicator", 0, function(value)
+		ground:SetAlpha(value)
 	end)
-	pill:SetAlpha(0)
+	pill.hover = T.Tween.New("state", 0, function(value)
+		light:SetAlpha(value)
+	end)
+	ground:SetAlpha(0)
+	light:SetAlpha(0)
 	bar.pill = pill
 	bar.arrow = Controls.Glyph(bar, "keyboard_arrow_down", 20, "onSurfaceVariant")
 	local toggle = CreateFrame("Button", "TonalUIQuickToggle", bar, "SecureHandlerClickTemplate")
@@ -274,7 +296,8 @@ local function addToggle()
 	toggle:RegisterForClicks("AnyUp")
 	local over, open = false, false
 	local function show()
-		strength:To(open and 1 or over and 0.5 or 0)
+		pill.on:To(open and 1 or 0)
+		pill.hover:To(over and Controls.Hover or 0)
 	end
 	toggle:SetScript("OnEnter", function()
 		over = true

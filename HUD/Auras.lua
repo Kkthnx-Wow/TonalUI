@@ -8,22 +8,58 @@
 local _, T = ...
 
 local HUD, Media, dp = T.HUD, T.Media, T.dp
-local ipairs, pairs, InCombatLockdown, issecretvalue = ipairs, pairs, InCombatLockdown, issecretvalue
+local ipairs, pairs, select, floor, InCombatLockdown, issecretvalue = ipairs, pairs, select, math.floor, InCombatLockdown, issecretvalue
 
 local GAP, LINE = 4, 2
 local DEBUFFS, BUFFS = { key = "debuffs", filter = "HARMFUL", harmful = true }, { key = "buffs", filter = "HELPFUL" }
+-- The game's own filter for the heals over time you cast yourself.
+local HOTS = { key = "hots", filter = "HELPFUL|PLAYER|RAID_IN_COMBAT", option = "group.hots" }
+-- The line around a card in the color of a debuff: how thick, and how far it reaches past the card.
+-- It leaves the inner half of the line for threat in sight.
+local EDGE, PAST = 3, 2
 
 -- What a kind of card shows. count: how many of each group, which is also the length of a row.
--- point, to, x and y: where the icons start on the card. A slot is one icon in a fixed place.
+-- point, to, x and y: where the icons start on the card. slots: single icons in a place of their
+-- own on the card, with the same fields. A slot with edge, the radius of its card, also colors the
+-- line around the card, and with bare it does only that. faceless: the slot stands on the portrait,
+-- and this is its place on a card without one. plain: no texts, for small icons.
+-- without, in a group: an option, and what its filter also leaves out while that is on.
+-- ringRole: a line around the icon in a color of ours, for a slot that is no debuff.
+-- timed: a slot with the seconds left on it. asRow: a slot as large as the icons of the row. spare():
+-- how many places at the end of the row are left for slots.
 -- size, count and radius can be changed by refresh(kind), which runs before every new layout.
 -- leftwards: icons go from right to left. cancel: a right click removes one. enchants: those
--- of weapons come first. max: how many icons, if that is more than a row. All sizes in dp.
+-- of weapons come first. max: how many icons, if that is more than a row. across: how wide the card
+-- is, for a row that reaches from one end of it to the other. Then size is only what the icons come
+-- close to, and count follows from it. All sizes in dp.
 local KINDS = {
-	large = { size = 28, radius = 4, count = 8, groups = { DEBUFFS, BUFFS }, point = "TOPLEFT", to = "BOTTOMLEFT", x = 0, y = -8 },
-	party = { size = 28, radius = 4, count = 4, groups = { DEBUFFS }, point = "TOPLEFT", to = "TOPRIGHT", x = 8, y = -12 },
-	-- RAID leaves only what the player can remove.
-	raid = { size = 18, radius = 3, slot = "HARMFUL|RAID", groups = {}, point = "TOPRIGHT", to = "TOPRIGHT", x = -4, y = -4 },
+	large = { size = 28, radius = 4, across = HUD.CARD, groups = { DEBUFFS, BUFFS }, point = "TOPLEFT", to = "BOTTOMLEFT", x = 0, y = -8 },
+	-- Two rows of two: beside them is the column of the focus card, and two rows with their gap are
+	-- as high as a card.
+	party = { size = 26, radius = 4, count = 2, max = 4, groups = { DEBUFFS }, point = "TOPLEFT", to = "TOPRIGHT", x = 8, y = 0,
+		slots = { { key = "removable", filter = "HARMFUL|RAID", harmful = true, edge = 16, bare = true } } },
+	-- Side by side, the next card stands beside a card, so they go below it.
+	partyBelow = { size = 28, radius = 4, across = HUD.PARTY, groups = { DEBUFFS }, point = "TOPLEFT", to = "BOTTOMLEFT", x = 0, y = -8 },
+	-- RAID leaves only what the player can remove. Radius 3: the corners that Media.ClipIcon cuts
+	-- are 9/64 of the icon, which is 2.5 here.
+	raid = { groups = {}, slots = {
+		{ key = "removable", filter = "HARMFUL|RAID", harmful = true, edge = 8, size = 18, radius = 3, point = "TOPRIGHT", to = "TOPRIGHT", x = -4, y = -4 },
+	} },
+	-- What helps a member: your heals over time across the lower edge of the card, and a big
+	-- defensive. They end before the next card begins.
+	partyHelp = { size = 16, radius = 3, count = 4, plain = true, leftwards = true, groups = { HOTS }, point = "TOPRIGHT", to = "TOPRIGHT", x = -16, y = -42, slots = {
+		{ key = "defensive", filter = "HELPFUL|BIG_DEFENSIVE", option = "group.defensive", size = 24, radius = 3, point = "CENTER", to = "CENTER", x = 0, y = 0,
+			-- Left of the health number, above the bar.
+			faceless = { size = 18, radius = 3, point = "TOPRIGHT", to = "TOPRIGHT", x = -48, y = -4 } },
+	} },
+	-- The defensive stands left of the debuff, where it hides the end of a long name and no health.
+	raidHelp = { size = 12, radius = 2, count = 3, plain = true, leftwards = true, groups = { HOTS }, point = "TOPRIGHT", to = "TOPRIGHT", x = -4, y = -30, slots = {
+		{ key = "defensive", filter = "HELPFUL|BIG_DEFENSIVE", option = "group.defensive", size = 18, radius = 3, point = "TOPRIGHT", to = "TOPRIGHT", x = -24, y = -4 },
+	} },
 }
+
+-- Who can heal over time. A group costs ten buttons for every card, so nobody else gets them.
+local HEALERS = { PRIEST = true, DRUID = true, SHAMAN = true, PALADIN = true }
 
 local skins, containers = {}, {}
 
@@ -35,34 +71,31 @@ local function paintTile(tile)
 	tile:SetVertexColor(T.Theme.Color("surfaceContainerHighest"))
 end
 
-local function fitSkin(skin)
-	local size, radius = dp(skin.kind.size), dp(skin.kind.radius)
-	skin:SetSize(size, size)
-	Media.Round(skin.tile, radius)
-	paintTile(skin.tile)
-	if skin.ring then
-		Media.Ring(skin.ring, radius, dp(LINE))
+-- How the kind is drawn now: the size of an icon, the gap and the number in a row, in pixels.
+-- Whole icons, and what is left over goes into the gaps. The game puts each icon on a whole
+-- pixel, so gaps differ by one at most and the last icon ends where the card ends.
+local function measure(kind)
+	local size, gap = dp(kind.size), dp(GAP)
+	if not kind.across then
+		return size, gap, kind.count
 	end
-	Media.Text(skin.count, "labelSmall", "OUTLINE")
-	if skin.time then
-		Media.Text(skin.time, "labelSmall", "OUTLINE")
-	end
+	local wide = T.dpEven(kind.across)
+	local count = floor((wide + gap) / (size + gap) + 0.5)
+	size = floor((wide - (count - 1) * gap) / count)
+	return size, (wide - count * size) / (count - 1), count
 end
 
--- The button itself only matters to the mouse. Its size is protected.
-local function fitButton(skin)
-	local size = dp(skin.kind.size)
-	skin.button:SetSize(size, size)
-	if skin.kind.cancel then
-		-- The game's own click, so it works in combat too.
-		skin.button:SetCancelAuraButtons("RightButtonUp")
-	else
-		skin.button:SetMouseClickEnabled(false)
+-- The height of a row, in pixels.
+function HUD.AuraSize(kind)
+	if kind.refresh then
+		kind:refresh()
 	end
+	return (measure(kind))
 end
 
-local function layout(kind)
-	return { elementWidth = dp(kind.size), elementHeight = dp(kind.size), elementSpacing = dp(GAP), lineSpacing = dp(GAP) }
+local function kindOf(container)
+	local kind = container.kind
+	return kind == KINDS.party and T.Settings.Get("group.stack") == "side" and KINDS.partyBelow or kind
 end
 
 -- T.dp is for sizes and never gives 0.
@@ -70,18 +103,132 @@ local function offset(n)
 	return n < 0 and -dp(-n) or n > 0 and dp(n) or 0
 end
 
+-- Where a slot stands now, and on what.
+local function slotOf(skin)
+	local slot, card = skin.slot, skin.container.card
+	if slot and slot.faceless then
+		if card.ring and T.Settings.Get("group.portrait") then
+			return slot, card.ring
+		end
+		return slot.faceless, card
+	end
+	return slot, card
+end
+
+local function sizeOf(skin)
+	local slot = slotOf(skin)
+	return slot and not slot.asRow and dp(slot.size or 1) or (measure(kindOf(skin.container)))
+end
+
+local function fitEdge(skin)
+	local edge, card = skin.edge, skin.container.card
+	edge:SetPoint("TOPLEFT", card, "TOPLEFT", -dp(PAST), dp(PAST))
+	edge:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", dp(PAST), -dp(PAST))
+	Media.Ring(edge.line, dp(skin.slot.edge) + dp(PAST), dp(EDGE))
+	edge:SetShown(T.Settings.Get("group.dispel"))
+end
+
+local function fitSkin(skin)
+	local slot, on = slotOf(skin)
+	local kind = slot or kindOf(skin.container)
+	local size = sizeOf(skin)
+	skin:SetSize(size, size)
+	if slot then
+		-- Its button cannot be placed when it is made in a fight, but this can.
+		skin:ClearAllPoints()
+		skin:SetPoint(slot.point or "CENTER", on, slot.to or "CENTER", offset(slot.x or 0), offset(slot.y or 0))
+	end
+	if skin.edge then
+		fitEdge(skin)
+	end
+	if not skin.tile then
+		return
+	end
+	-- An icon that grew with its row keeps the same roundness.
+	local radius = kind.across and size / 7 or dp(kind.radius)
+	Media.Round(skin.tile, radius)
+	paintTile(skin.tile)
+	if skin.ring then
+		Media.Ring(skin.ring, radius, dp(LINE))
+	end
+	if skin.mark then
+		Media.Ring(skin.mark, radius, dp(LINE))
+		skin.mark:SetVertexColor(T.Theme.Color(slot.ringRole))
+	end
+	if skin.count then
+		Media.Text(skin.count, "labelSmall", "OUTLINE")
+		-- A small icon has no room for both texts, so the number stands on its corner.
+		local up = kind.lift and dp(kind.lift) or -1
+		skin.count:SetPoint("TOPRIGHT", skin, "TOPRIGHT", up, up)
+	end
+	if skin.time then
+		Media.Text(skin.time, "labelSmall", "OUTLINE")
+	end
+end
+
+-- The button itself only matters to the mouse and as a place. Its size is protected.
+local function fitButton(skin)
+	local kind = kindOf(skin.container)
+	local slot, on = slotOf(skin)
+	local size = sizeOf(skin)
+	skin.button:SetSize(size, size)
+	if slot then
+		skin.button:ClearAllPoints()
+		skin.button:SetPoint(slot.point or "CENTER", on, slot.to or "CENTER", offset(slot.x or 0), offset(slot.y or 0))
+	end
+	if kind.cancel then
+		-- The game's own click, so it works in combat too.
+		skin.button:SetCancelAuraButtons("RightButtonUp")
+	else
+		skin.button:SetMouseClickEnabled(false)
+	end
+	if slot or kind.plain then
+		-- It lies on the card, which has to stay under the pointer for macros with @mouseover.
+		skin.button:SetMouseMotionEnabled(false)
+	end
+end
+
+local function layout(kind)
+	local size, gap = measure(kind)
+	return { elementWidth = size, elementHeight = size, elementSpacing = gap, lineSpacing = dp(GAP) }
+end
+
+local function most(kind)
+	return kind.max or select(3, measure(kind)) - (kind.spare and kind.spare() or 0)
+end
+
 local function fitContainer(container)
-	local kind = container.kind
-	local from = kind
-	if kind == KINDS.party and T.Settings.Get("group.stack") == "side" then
-		-- Beside the card is the next card.
-		from = KINDS.large
-	elseif kind == KINDS.large then
+	local kind = kindOf(container)
+	if kind == KINDS.large then
 		container:SetShown(T.Settings.Get("frame.auras"))
 	end
-	container:SetPoint(from.point, container.card, from.to, offset(from.x), offset(from.y))
-	if not kind.slot then
-		container:SetFlowLayoutMaximumLineSize(kind.count * (dp(kind.size) + dp(GAP)))
+	container:SetPoint(kind.point or "TOPLEFT", container.card, kind.to or "TOPLEFT", offset(kind.x or 0), offset(kind.y or 0))
+	if container.shows[1] then
+		-- With room for the rounding of the gaps, but not for one more icon.
+		local size, gap, count = measure(kind)
+		container:SetFlowLayoutMaximumLineSize(count * (size + gap))
+	end
+end
+
+local function filterOf(group)
+	local without = group.without
+	return without and T.Settings.Get(without[1]) and group.filter .. without[2] or group.filter
+end
+
+-- What the player turned off.
+local function fitOptions(container)
+	for _, group in ipairs(container.shows) do
+		if group.option then
+			container:SetAuraGroupEnabled(group.key, T.Settings.Get(group.option))
+		end
+		if group.without then
+			container:SetAuraGroupFilterString(group.key, filterOf(group))
+		end
+	end
+	for _, slot in ipairs(container.kind.slots or {}) do
+		if slot.option then
+			container:SetAuraSlotEnabled(slot.key, T.Settings.Get(slot.option))
+		end
 	end
 end
 
@@ -114,8 +261,11 @@ local function fitAll()
 	end
 	for _, container in ipairs(containers) do
 		fitContainer(container)
-		for _, group in ipairs(container.kind.groups) do
-			container:SetAuraGroupLayout(group.key, layout(container.kind))
+		fitOptions(container)
+		local kind = kindOf(container)
+		for _, group in ipairs(container.shows) do
+			container:SetAuraGroupLayout(group.key, layout(kind))
+			container:SetAuraGroupMaxFrameCount(group.key, most(kind))
 		end
 		if container.kind.enchants then
 			container:SetItemEnchantmentLayout(layout(container.kind))
@@ -151,18 +301,19 @@ end)
 
 -- The game runs this once for each button it makes, sometimes in the middle of a fight.
 -- What is drawn sits on a frame of its own, which may be sized then, unlike the button.
-local function build(button, kind, harmful)
+-- slot: what kind.slots says about it, or nil for a button of a group.
+local function build(button, container, harmful, slot)
 	local skin = CreateFrame("Frame", nil, button)
-	skin.button, skin.kind = button, kind
+	skin.button, skin.container, skin.slot = button, container, slot
 	skin:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
-	local icon = skin:CreateTexture(nil, "ARTWORK")
-	icon:SetAllPoints(skin)
-	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	Media.ClipIcon(icon, skin)
-	skin.tile = skin:CreateTexture(nil, "BACKGROUND")
-	skin.tile:SetAllPoints(skin)
-	local top = skin
-	if not kind.slot then
+	local icon, words
+	if not (slot and slot.bare) then
+		icon = skin:CreateTexture(nil, "ARTWORK")
+		icon:SetAllPoints(skin)
+		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		Media.ClipIcon(icon, skin)
+		skin.tile = skin:CreateTexture(nil, "BACKGROUND")
+		skin.tile:SetAllPoints(skin)
 		-- The icon fades clockwise as its time runs out.
 		skin.sweep = CreateFrame("Cooldown", nil, skin)
 		skin.sweep:SetAllPoints(skin)
@@ -171,19 +322,36 @@ local function build(button, kind, harmful)
 		skin.sweep:SetDrawEdge(false)
 		skin.sweep:SetDrawBling(false)
 		skin.sweep:SetHideCountdownNumbers(true)
-		top = CreateFrame("Frame", nil, skin)
+		words = not container.kind.plain
+	end
+	if words or icon and harmful then
+		local top = CreateFrame("Frame", nil, skin)
 		top:SetAllPoints(skin)
 		top:SetFrameLevel(skin.sweep:GetFrameLevel() + 1)
+		if harmful then
+			skin.ring = top:CreateTexture(nil, "ARTWORK", nil, 2)
+			skin.ring:SetAllPoints(skin)
+		end
+		if slot and slot.ringRole then
+			skin.mark = top:CreateTexture(nil, "ARTWORK", nil, 2)
+			skin.mark:SetAllPoints(skin)
+		end
+		if words then
+			skin.count = top:CreateFontString(nil, "OVERLAY")
+		end
+		if words and (not slot or slot.timed) then
+			skin.time = top:CreateFontString(nil, "OVERLAY")
+			skin.time:SetPoint("BOTTOM", skin, "BOTTOM", 0, 1)
+		end
 	end
-	if harmful then
-		skin.ring = top:CreateTexture(nil, "ARTWORK", nil, 2)
-		skin.ring:SetAllPoints(skin)
-	end
-	skin.count = top:CreateFontString(nil, "OVERLAY")
-	skin.count:SetPoint("TOPRIGHT", skin, "TOPRIGHT", 1, 1)
-	if not kind.slot then
-		skin.time = top:CreateFontString(nil, "OVERLAY")
-		skin.time:SetPoint("BOTTOM", skin, "BOTTOM", 0, 1)
+	if slot and slot.edge then
+		-- The game only colors what belongs to the button, but it may stand around the card. The
+		-- frame is there to turn it off: whether the line itself shows is up to the game.
+		skin.edge = CreateFrame("Frame", nil, skin)
+		-- Below all icons, also those that reach over from the card beside it.
+		skin.edge:SetFrameLevel(container.card:GetFrameLevel() + 1)
+		skin.edge.line = skin.edge:CreateTexture(nil, "ARTWORK")
+		skin.edge.line:SetAllPoints(skin.edge)
 	end
 	fitSkin(skin)
 	skins[#skins + 1] = skin
@@ -194,66 +362,81 @@ local function build(button, kind, harmful)
 		fitButton(skin)
 	end
 
-	button:SetIcon(icon)
-	button:SetApplicationCount(skin.count, {})
-	if skin.time then
+	if icon then
+		button:SetIcon(icon)
 		button:SetDurationCooldown(skin.sweep)
+	end
+	if skin.count then
+		button:SetApplicationCount(skin.count, {})
+	end
+	if skin.time then
 		button:SetDurationText(skin.time, {})
 	end
-	if harmful then
-		-- The game's own color for magic, poison and so on.
-		button:AddDispelTypeTexture(skin.ring, {
-			style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,
-			showWhenHarmful = true,
-			showWithoutDispelType = true,
-		})
+	-- The game's own color for magic, poison and so on.
+	local style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset
+	if skin.ring then
+		button:AddDispelTypeTexture(skin.ring, { style = style, showWhenHarmful = true, showWithoutDispelType = true })
+	end
+	if skin.edge then
+		button:AddDispelTypeTexture(skin.edge.line, { style = style, showWhenHarmful = true, showWithoutDispelType = false })
 	end
 end
 
-local function create(card, unit, kind)
+-- Without those the player's class can never fill.
+local function groupsOf(kind)
+	local list = {}
+	for _, group in ipairs(kind.groups) do
+		if group ~= HOTS or HEALERS[select(2, UnitClass("player"))] then
+			list[#list + 1] = group
+		end
+	end
+	return list
+end
+
+local function create(card, unit, kind, name)
 	local container = CreateFrame("AuraContainer", nil, card, "CustomAuraContainerTemplate")
-	container.card, container.kind = card, kind
+	container.card, container.kind, container.shows = card, kind, groupsOf(kind)
 	if kind.refresh then
 		kind:refresh()
 	end
 	container:SetFlowLayoutAnchorPoint(kind.leftwards and "TOPRIGHT" or "TOPLEFT")
 	container:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection[kind.leftwards and "Left" or "Right"], AnchorUtil.FlowDirection.Down)
 	fitContainer(container)
-	for _, group in ipairs(kind.groups) do
-		container:AddAuraGroup(group.key, group.filter, {
-			maxFrameCount = kind.max or kind.count,
+	for _, group in ipairs(container.shows) do
+		container:AddAuraGroup(group.key, filterOf(group), {
+			maxFrameCount = most(kindOf(container)),
 			initializeFrame = function(button)
-				build(button, kind, group.harmful)
+				build(button, container, group.harmful)
 			end,
-			layout = layout(kind),
+			layout = layout(kindOf(container)),
 		})
 	end
 	if kind.enchants then
 		for _, slot in pairs(AuraContainerItemEnchantmentSlot) do
 			container:AddItemEnchantment(slot, {
 				initializeFrame = function(button)
-					build(button, kind, false)
+					build(button, container, false)
 				end,
 				hidePermanent = true,
 			})
 		end
 		container:SetItemEnchantmentLayout(layout(kind))
 	end
-	if kind.slot then
-		-- Groups make ten buttons each, a slot only one. With 40 cards that matters.
-		container:AddAuraSlot("removable", kind.slot, {
+	-- Groups make ten buttons each, a slot only one. With 40 cards that matters.
+	for _, slot in ipairs(kind.slots or {}) do
+		container:AddAuraSlot(slot.key, slot.filter, {
 			initializeFrame = function(button)
-				build(button, kind, true)
-				button:SetPoint(kind.point, container, kind.point, 0, 0)
+				build(button, container, slot.harmful, slot)
 			end,
 		})
 	end
+	fitOptions(container)
 	container.follows = unit
 	container:SetUnit(unit)
 	-- It starts switched off.
 	container:SetEnabled(true)
 	containers[#containers + 1] = container
-	card.auras = container
+	card[name] = container
 end
 
 HUD.AuraGroups = { buffs = BUFFS, debuffs = DEBUFFS }
@@ -261,18 +444,31 @@ HUD.AuraGroups = { buffs = BUFFS, debuffs = DEBUFFS }
 -- Adds the icons to a card. kind is large, party, raid or a table like those in KINDS. If the
 -- game refuses, the card stays without them, and card.auras is nil.
 function HUD.Auras(card, unit, kind)
-	T.SafeCall(create, card, unit, KINDS[kind] or kind)
+	T.SafeCall(create, card, unit, KINDS[kind] or kind, "auras")
+end
+
+-- Heals over time and defensives, on a party or raid card: card.help, if the game does not refuse.
+function HUD.Help(card, unit, kind)
+	T.SafeCall(create, card, unit, KINDS[kind .. "Help"], "help")
 end
 
 -- A card in a group can stand for someone else at any time, and a name such as "target" can
 -- mean someone else without the container noticing.
-function HUD.UpdateAuras(card)
-	local container = card.auras
-	if container.follows ~= card.unit then
-		container.follows = card.unit
-		container:SetUnit(card.unit)
+local function follow(container, unit)
+	if container.follows ~= unit then
+		container.follows = unit
+		container:SetUnit(unit)
 	else
 		container:UpdateAllAuras()
+	end
+end
+
+function HUD.UpdateAuras(card)
+	if card.auras then
+		follow(card.auras, card.unit)
+	end
+	if card.help then
+		follow(card.help, card.unit)
 	end
 end
 
@@ -290,7 +486,9 @@ T.Listen("ThemeChanged", function()
 		refit()
 	else
 		for _, skin in ipairs(skins) do
-			paintTile(skin.tile)
+			if skin.tile then
+				paintTile(skin.tile)
+			end
 		end
 	end
 end)

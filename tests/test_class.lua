@@ -19,9 +19,9 @@ test("a player has a class icon at the portrait, a creature has none", function(
 	local T, client = start()
 	local you, other = T.HUD.Frames.player, T.HUD.Frames.target
 	equal(you.classBadge:IsVisible(), true)
-	assert(you.classBadge.glyph.texture:find("MAGE-32", 1, true), you.classBadge.glyph.texture)
+	assert(you.classBadge.glyph.texture:find("MAGE-BOLD-32", 1, true), you.classBadge.glyph.texture)
 	client:target(person())
-	assert(other.classBadge.glyph.texture:find("PALADIN", 1, true))
+	assert(other.classBadge.glyph.texture:find("PALADIN-BOLD", 1, true))
 	client:target(person({ player = false, reaction = 2 }))
 	equal(other.classBadge:IsShown(), false)
 	noErrors(client)

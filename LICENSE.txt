@@ -1,0 +1,12 @@
+TonalUI
+Copyright (c) 2026 Josh "Kkthnx" Russell. All Rights Reserved.
+
+You may use TonalUI as an addon for World of Warcraft. No part of it may be copied, changed,
+published or passed on without written permission from the author.
+
+This does not apply to the parts of others that TonalUI contains. They keep their own licenses:
+
+- Libraries/oUF: see Libraries/oUF/LICENSE.txt
+- Libraries/LibStub: public domain
+- Libraries/CallbackHandler-1.0: see Libraries/CallbackHandler-1.0/LICENSE.txt
+- The fonts, the emoji pictures and the color math: see Media/Licenses/README.txt

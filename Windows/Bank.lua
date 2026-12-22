@@ -8,23 +8,18 @@
 
 local _, T = ...
 
-local HUD, Bars, Look, Media, Theme = T.HUD, T.Bars, T.Look, T.Media, T.Theme
+local HUD, Look, Media = T.HUD, T.Look, T.Media
 local ipairs, hooksecurefunc, CreateFrame = ipairs, hooksecurefunc, CreateFrame
 
 -- RADIUS in dp, the rest in the units of the window. The game starts its slots 63 down and 47
 -- in from either side, so the two rows above them fit in that room: MIDDLE and SEARCH are how
 -- far down their middles are, GRID and GRID_RIGHT where the slots begin and end.
-local RADIUS, EDGE, PORTRAIT, MIDDLE, SEARCH, GRID, GRID_RIGHT = 20, 8, 28, 18, 44, 47, 46
-local FIELD, BUTTON, TITLE, WORDS = 24, 24, 14, 12
+local RADIUS, EDGE, PORTRAIT, MIDDLE, SEARCH, GRID, GRID_RIGHT = 16, 8, 28, 18, 44, 47, 46
+local FIELD, BUTTON, TITLE, WORDS = 24, 24, 16, 12
 -- The rings of the slots of a bag under the pointer, and the size of the quest sign.
-local NEW, SIGN = 3, 18
-local QUEST_R, QUEST_G, QUEST_B = 1, 0.82, 0
+local QUEST_R, QUEST_G, QUEST_B = Look.QUEST_R, Look.QUEST_G, Look.QUEST_B
 -- The pages, as on the character window: a rail with a pill behind the open one.
-local RAIL, PILL_W, PILL_H, PAGE, GAP = 60, 52, 32, 22, 6
-
-local function paintPrimary(texture)
-	texture:SetVertexColor(Theme.Color("nightPrimary"))
-end
+local RAIL, PILL_W, PILL_H, PAGE, GAP = 60, 52, 32, 24, 6
 
 -- ---------------------------------------------------------------------------
 -- Slots
@@ -37,21 +32,7 @@ local function dressSlot(button)
 	Look.Item(button)
 	button.Background:SetAlpha(0)
 	Media.ClipIcon(button.ItemContextOverlay, button)
-	-- Around every slot of a bank bag under the pointer.
-	local bag = button.BagIndicator
-	bag:SetBlendMode("BLEND")
-	bag:ClearAllPoints()
-	bag:SetAllPoints(button)
-	bag:SetDrawLayer("OVERLAY", 4)
-	Bars.Ring(bag, button:GetWidth(), NEW)
-	Theme.Bind(bag, paintPrimary)
-
-	local sign = button:CreateFontString(nil, "OVERLAY")
-	sign:SetFont(Media.Medium, SIGN, "OUTLINE")
-	sign:SetPoint("TOPLEFT", 4, -1)
-	sign:SetTextColor(QUEST_R, QUEST_G, QUEST_B)
-	sign:SetText("!")
-	signs[button] = sign
+	signs[button] = Look.SlotSigns(button)
 end
 
 -- After every refresh of the game: it draws its slot frame again each time.

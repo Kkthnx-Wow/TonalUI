@@ -25,6 +25,7 @@ end
 local function keepOther()
 	T.Settings.SetKept(true)
 	panel:Hide()
+	T.Fire("ConflictAnswered")
 end
 
 local function useTonal()
@@ -58,15 +59,21 @@ local function ask(names)
 		panel:EnableMouse(true)
 		panel:SetPoint("CENTER")
 		Controls.Shape(panel, "surfaceContainerHigh", 28)
-		Controls.Shadow(panel, 0.5)
+		Controls.Elevate(panel, 3, 28)
 		panel.title = Controls.Label(panel, "headlineSmall", "onSurface", L["Which interface should run?"])
 		panel.text = Controls.Label(panel, "bodyMedium", "onSurfaceVariant")
-		panel.keep = Controls.Button(panel, "text", L["Keep the other"], keepOther)
+		panel.keep = Controls.Button(panel, "text", "", keepOther)
 		panel.use = Controls.Button(panel, "filled", L["Use TonalUI"], useTonal)
 	end
-	panel.text:SetText(L["%s also replaces the unit frames and the castbar. If you use TonalUI, it is turned off for this character and the interface reloads. Type /tonal hud to choose again."]:format(concat(names, ", ")))
+	panel.keep:SetLabel(#names == 1 and L["Keep %s"]:format(names[1]) or L["Keep them"])
+	panel.text:SetText(L["The unit frames and the castbar are also replaced by %s. If you use TonalUI, that is turned off for this character and the interface reloads. Type /tonal hud to choose again."]:format(concat(names, ", ")))
 	Size.Bind(panel, arrange)
 	panel:Show()
+end
+
+-- Whether the question is open.
+function HUD.IsAsking()
+	return panel ~= nil and panel:IsShown()
 end
 
 -- For /tonal hud. Returns a line to print when there is nothing to choose.

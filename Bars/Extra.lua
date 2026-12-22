@@ -104,7 +104,7 @@ local function dressBar(bar, withTiles)
 	-- Not a child of the bar, which measures its children to find its own size. The place
 	-- of the first button shows whenever the bar does.
 	local card = layer(bar.actionButtons[1]:GetParent(), bar:GetFrameLevel())
-	HUD.Backdrop(card, RADIUS, 0.5)
+	HUD.Backdrop(card, RADIUS)
 	fit(card, function(self)
 		self:SetScale(HUD.Root:GetEffectiveScale())
 		around(self, bar, bar)
@@ -156,7 +156,7 @@ local function dressTotems()
 	end
 
 	local card = layer(bar, bar:GetFrameLevel())
-	HUD.Backdrop(card, RADIUS, 0.5)
+	HUD.Backdrop(card, RADIUS)
 	local function wrap()
 		local count = bar.numActiveSlots
 		if count > 0 then
@@ -174,9 +174,9 @@ local function dressTotems()
 	clear(list.middle)
 	local back = layer(list, list:GetFrameLevel())
 	back:SetAllPoints(list)
-	HUD.Backdrop(back, RADIUS, 0.5)
+	HUD.Backdrop(back, RADIUS)
 	arrow(_G.MultiCastFlyoutFrameCloseButton, "keyboard_arrow_down")
-	HUD.Backdrop(arrow(_G.MultiCastFlyoutFrameOpenButton, "keyboard_arrow_up"), RADIUS, 0.3)
+	HUD.Backdrop(arrow(_G.MultiCastFlyoutFrameOpenButton, "keyboard_arrow_up"), RADIUS, 1)
 	hooksecurefunc("MultiCastFlyoutFrame_ToggleFlyout", dressChoices)
 end
 
@@ -188,7 +188,7 @@ local function dressLeave(button)
 	clear(button:GetNormalTexture())
 	local card = layer(button, button:GetFrameLevel() - 1)
 	card:SetAllPoints(button)
-	HUD.Backdrop(card, RADIUS, 0.5)
+	HUD.Backdrop(card, RADIUS)
 	local glyph = Controls.Glyph(card, "close", 24, "onSurface")
 	glyph:SetPoint("CENTER")
 	local function update()

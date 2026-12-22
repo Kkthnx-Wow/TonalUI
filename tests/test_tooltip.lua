@@ -104,6 +104,31 @@ test("tooltips stand above the bags, also with a health bar, or at the pointer",
 	noErrors(client)
 end)
 
+test("a tooltip goes above the open inventory window, and beside it without room", function()
+	local _, client, env = start()
+	client:showUnit("target")
+	local _, _, _, x, y = env.GameTooltip:GetPoint()
+	local bags = env.CreateFrame("Frame", "TonalUIInventory", env.UIParent)
+	local function open(height)
+		bags:ClearAllPoints()
+		bags:SetSize(400, height)
+		bags:SetPoint("BOTTOMRIGHT", -10, 10)
+		client:showUnit("target")
+		local _, _, _, atX, atY = env.GameTooltip:GetPoint()
+		return atX, atY
+	end
+	local atX, atY = open(200)
+	equal(atX, x)
+	equal(atY > y, true, "above")
+	atX, atY = open(env.UIParent:GetHeight() - 60)
+	equal(atX < x, true, "beside")
+	equal(atY, y)
+	bags:Hide()
+	client:showUnit("target")
+	_, _, _, atX, atY = env.GameTooltip:GetPoint()
+	equal(atX, x); equal(atY, y)
+end)
+
 test("units can be hidden in combat, items not", function()
 	local _, client, env = start({ set = { ["tip.calm"] = true } })
 	client.combat = true

@@ -16,12 +16,29 @@ root:SetAllPoints(UIParent)
 root:SetIgnoreParentScale(true)
 root:SetFrameStrata("LOW")
 HUD.Root = root
+-- In dp: how wide the cards of player and target are, and those of the party. Their castbars and
+-- rows of auras end where they do.
+HUD.CARD, HUD.PARTY = 264, 200
 
 -- ---------------------------------------------------------------------------
 -- Waiting for combat to end
 -- ---------------------------------------------------------------------------
 
 local waiting = {}
+
+-- Whether the game lets an addon move, size or show a frame right now.
+function HUD.MayMove(frame)
+	return not InCombatLockdown() or not frame:IsProtected()
+end
+
+-- The first of these addons that runs, or nil.
+function HUD.Running(names)
+	for _, name in ipairs(names) do
+		if C_AddOns.IsAddOnLoaded(name) then
+			return name
+		end
+	end
+end
 
 -- Runs fn now, or once when combat ends. The same function waits only once.
 function HUD.WhenSafe(fn)
@@ -131,10 +148,10 @@ function HUD.Veil(shape)
 	backs[#backs + 1] = shape
 end
 
--- size: how large the shadow is, see T.Controls.Shadow. role: the color, if not that of cards.
-function HUD.Backdrop(frame, radius, size, role)
+-- level: how high it lies, 2 unless given, see T.Controls.Elevate. role: the color, if not that of cards.
+function HUD.Backdrop(frame, radius, level, role)
 	HUD.Veil(T.Controls.Shape(frame, role or "surfaceContainer", radius))
-	return T.Controls.Shadow(frame, 0.4, size)
+	return T.Controls.Elevate(frame, level or 2, radius)
 end
 
 -- ---------------------------------------------------------------------------

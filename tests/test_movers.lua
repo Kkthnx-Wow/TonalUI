@@ -113,7 +113,7 @@ test("dragging snaps to the middle, to other parts and to the grid", function()
 	local m, target = mover(T, "player"), mover(T, "target")
 	local box = boxOf(client, m)
 	local castbar = mover(T, "castbar")
-	drag(client, boxOf(client, castbar), 3, 100)
+	drag(client, boxOf(client, castbar), 1, 100)
 	equal((middle(T, castbar)), client.width / 2, "the middle")
 	-- 5 pixels off the right side of the target.
 	local tl, tb, tw = T.HUD.Rect(target)
@@ -307,4 +307,112 @@ test("the panel goes away with a part that was switched off", function()
 	T.HUD.MoveMode()
 	equal(panel:IsVisible(), false)
 	noErrors(client)
+end)
+
+test("moving one upright bar puts the others where they belong", function()
+	local T, client = start()
+	for _, row in ipairs({ 4, 5 }) do T.Settings.Set("bar" .. row .. ".on", true) end
+	T.Settings.Set("map.size", 280)
+	local function right(what)
+		for row = 4, 6 do
+			local bar = T.Bars.List[row]
+			if bar then
+				local x, y = bar:rect()
+				local wantX, wantY = T.HUD.Rect(bar.mover)
+				near(x, wantX, 1, what .. " x of " .. row)
+				near(y, wantY, 1, what .. " y of " .. row)
+			end
+		end
+	end
+	T.Settings.Set("bar6.size", 48)
+	T.Settings.Set("bar6.on", true)
+	client:settle()
+	right("a new bar")
+	T.HUD.MoveTo(T.Bars.List[6].mover, 300, 300)
+	client:settle()
+	right("a moved bar")
+	T.HUD.ResetPlace(T.Bars.List[6].mover)
+	client:settle()
+	right("a bar put back")
+	noErrors(client)
+end)
+
+test("in move mode an upright bar shows its number, the others their name", function()
+	local T, client = start()
+	T.Settings.Set("bar4.on", true)
+	T.HUD.MoveMode()
+	client:settle()
+	equal(boxOf(client, mover(T, "bar4")).label.text, "4")
+	equal(boxOf(client, mover(T, "bar1")).label.text, "Action bar 1")
+	noErrors(client)
+end)
+
+test("bind mode and move mode do not stand open together", function()
+	local T, client = start()
+	T.Bars.BindMode()
+	assert(client:button("Save"):IsVisible())
+	T.HUD.MoveMode()
+	equal((pcall(client.button, client, "Save")), false, "bind mode is gone")
+	assert(client:button("Done"):IsVisible())
+	noErrors(client)
+end)
+
+test("another scale of the game's interface is told, the same one is not", function()
+	local T, client = start()
+	local told = 0
+	T.Listen("SizeChanged", function() told = told + 1 end)
+	client:event("UI_SCALE_CHANGED")
+	equal(told, 0)
+	client.env.UIParent.GetEffectiveScale = function() return 0.64 end
+	client:event("UI_SCALE_CHANGED")
+	client:event("UI_SCALE_CHANGED")
+	equal(told, 1)
+	noErrors(client)
+end)
+
+test("moving a part does not lay out every bar on every frame", function()
+	local client = Fake.new()
+	local T = client:loadAll()
+	client:event("PLAYER_LOGIN")
+	client:settle()
+	local count, bar = 0, nil
+	for row = 4, 8 do bar = bar or T.Bars.List[row] end
+	local update = bar.mover.update
+	bar.mover.update = function(...) count = count + 1; return update(...) end
+	for i = 1, 20 do T.HUD.MoveTo(mover(T, "player"), 200 + i, 200) end
+	equal(count, 0)
+	client:update(0.2)
+	equal(count, 1)
+	equal(client.errors[1], nil)
+end)
+
+test("the cards never lie on the chat, and stay where they are when there is room", function()
+	local function cards(height, scale, set)
+		local values = { ["size.scale"] = scale }
+		for k, v in pairs(set or {}) do values[k] = v end
+		local client = Fake.new({ height = height, saved = { version = 1, profiles = { Default = values } } })
+		local T = client:loadAll()
+		client:event("PLAYER_LOGIN")
+		client:event("PLAYER_ENTERING_WORLD")
+		client:settle()
+		return client, T
+	end
+	local function clear(T)
+		local cl, cb, cw, ch = T.HUD.Rect(mover(T, "chat"))
+		for _, unit in ipairs({ "player", "pet" }) do
+			local l, b, w, h = T.HUD.Rect(T.HUD.Frames[unit].mover)
+			equal(l < cl + cw and l + w > cl and b < cb + ch and b + h > cb, false, unit .. " on the chat")
+		end
+	end
+	local _, T = cards(1080, 1)
+	equal(T.HUD.Frames.player.mover.upwards(), -136)
+	clear(T)
+	for _, height in ipairs({ 1080, 1440, 2160 }) do
+		for _, scale in ipairs({ 0.8, 1.2, 1.4 }) do
+			local client, at = cards(height, scale)
+			clear(at)
+			equal(at.HUD.Frames.player.mover.upwards(), at.HUD.Frames.target.mover.upwards(), "side by side")
+			equal(client.errors[1], nil)
+		end
+	end
 end)

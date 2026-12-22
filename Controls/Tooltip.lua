@@ -1,7 +1,6 @@
 --[[-----------------------------------------------------------------------------
 	Plain tooltip for TonalUI's own controls.
-	Colors and corner: _md-comp-plain-tooltip.scss.
-	unconfirmed: 8 dp padding, 24 dp height, 200 dp width.
+	Sizes: PlainTooltipTokens.kt and Tooltip.kt of Compose Material3 1.3.2.
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
@@ -18,6 +17,12 @@ local function build()
 	Controls.Shape(tip, "inverseSurface", 4)
 	tip.label = Controls.Label(tip, "bodySmall", "inverseOnSurface")
 	tip.label:SetPoint("CENTER")
+	tip.fade = T.Tween.New("appear", 0, function(value)
+		tip:SetAlpha(value)
+		if value == 0 and tip.leaving then
+			tip:Hide()
+		end
+	end)
 end
 
 local function show(owner)
@@ -29,10 +34,19 @@ local function show(owner)
 	label:SetText(owner.tip)
 	local width = min(dp(200), ceil(label:GetStringWidth()) + 1)
 	label:SetWidth(width)
-	tip:SetSize(width + 2 * dp(8), max(dp(24), ceil(label:GetStringHeight()) + 2 * dp(4)))
+	tip:SetSize(max(dp(40), width + 2 * dp(8)), max(dp(24), ceil(label:GetStringHeight()) + 2 * dp(4)))
 	tip:ClearAllPoints()
-	tip:SetPoint("TOP", owner, "BOTTOM", 0, -dp(4))
+	-- Above what it explains, or below where there is no room.
+	local top = (owner:GetTop() or 0) * owner:GetEffectiveScale() / tip:GetEffectiveScale()
+	if top + dp(4) + tip:GetHeight() <= T.Size.Root:GetHeight() then
+		tip:SetPoint("BOTTOM", owner, "TOP", 0, dp(4))
+	else
+		tip:SetPoint("TOP", owner, "BOTTOM", 0, -dp(4))
+	end
+	tip.leaving = false
 	tip:Show()
+	tip.fade:Snap(0)
+	tip.fade:To(1)
 end
 
 local function leave()
@@ -40,8 +54,9 @@ local function leave()
 		waiting:Cancel()
 		waiting = nil
 	end
-	if tip then
-		tip:Hide()
+	if tip and tip:IsShown() then
+		tip.leaving = true
+		tip.fade:To(0)
 	end
 end
 

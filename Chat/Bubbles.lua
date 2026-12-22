@@ -6,7 +6,7 @@
 
 local _, T = ...
 
-local HUD, Bars, Controls, Media, dp = T.HUD, T.Bars, T.Controls, T.Media, T.dp
+local HUD, Controls, Media, dp = T.HUD, T.Controls, T.Media, T.dp
 local ipairs, max, issecretvalue, After, GetTime = ipairs, math.max, issecretvalue, C_Timer.After, GetTime
 
 -- In dp, and for how many seconds to look for a new bubble.
@@ -32,7 +32,7 @@ local function dress(holder)
 	local card = HUD.Layer(holder)
 	card:SetFrameLevel(max(0, holder:GetFrameLevel() - 1))
 	card.words = holder.String
-	HUD.Backdrop(card, RADIUS, 0.5, "night")
+	HUD.Backdrop(card, RADIUS, 2, "night")
 	card.tail = Controls.Line(card, "night")
 	card.tail:SetTexture(Media.Tail)
 	HUD.Veil(card.tail)
@@ -78,7 +78,7 @@ HUD.Part(function()
 	end
 	local _, size, flags = ChatBubbleFont:GetFont()
 	if size and size > 0 then
-		ChatBubbleFont:SetFont(Media.Regular, size, flags or "")
+		Media.Font(ChatBubbleFont, Media.Regular, size, flags or "")
 	end
 	local watcher = CreateFrame("Frame")
 	for _, event in ipairs(EVENTS) do

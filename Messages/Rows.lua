@@ -4,6 +4,7 @@ local R = {}
 M.Rows = R
 
 local GROUP_GAP = 300
+local max = math.max
 
 local function dayOf(t)
 	return date("%Y%j", t)
@@ -30,30 +31,22 @@ function R.FirstUnread(messages, unread)
 	return first
 end
 
--- The rows without those for the time, or with them under each group instead.
-local function moveTimes(rows, below)
-	local moved = {}
-	for _, row in ipairs(rows) do
-		if row.type ~= "time" then
-			moved[#moved + 1] = row
-		end
-		if below and row.last then
-			moved[#moved + 1] = { type = "time", t = row.msg.t, o = row.msg.o and true or false }
-		end
-	end
-	return moved
-end
-
--- `newFrom` is the message the "new" row goes above, or nil. `times` is where the look
--- wants the time of a group: "below" it, in a block ("inside", "insideTop"), else above it.
-function R.Build(messages, newFrom, times)
+-- `newFrom` is the message the "new" row goes above, or nil. `from`: the first message to
+-- show; when some are before it, the first row offers them.
+function R.Build(messages, newFrom, from)
 	local rows = {}
 	if type(messages) ~= "table" then
 		return rows
 	end
 	local day, side, lastT, open
 
-	for _, msg in ipairs(messages) do
+	from = max(1, from or 1)
+	if from > 1 and messages[1] then
+		rows[1] = { type = "earlier" }
+	end
+
+	for i = from, #messages do
+		local msg = messages[i]
 		local theirDay = dayOf(msg.t)
 		if theirDay ~= day then
 			day, open = theirDay, false
@@ -83,9 +76,6 @@ function R.Build(messages, newFrom, times)
 			row.last = not rows[i + 1] or rows[i + 1].type ~= "message"
 			row.position = row.first and (row.last and "single" or "first") or row.last and "last" or "middle"
 		end
-	end
-	if times == "below" or times == "inside" or times == "insideTop" then
-		return moveTimes(rows, times == "below")
 	end
 	return rows
 end

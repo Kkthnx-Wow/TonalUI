@@ -74,7 +74,7 @@ local function dress(frame)
 	local card = HUD.Layer(frame)
 	card:SetAllPoints(frame)
 	card:SetFrameLevel(max(0, frame:GetFrameLevel() - 1))
-	HUD.Backdrop(card, RADIUS, 0.5, "night")
+	HUD.Backdrop(card, RADIUS, 2, "night")
 end
 
 -- The game stacks its toasts upward from the middle of the screen. Ours go downward from

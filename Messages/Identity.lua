@@ -3,48 +3,7 @@ local M = T.Messages
 local I = {}
 M.Identity = I
 
-local find, gsub, lower, char, byte = string.find, string.gsub, string.lower, string.char, string.byte
-
--- string.lower leaves two-byte capitals alone: Latin-1, Latin Extended-A, Cyrillic and Ukrainian Ghe with upturn are folded here.
-function I.Lower(text)
-	text = lower(text)
-	if not find(text, "[\195\196\197\208\210]") then
-		return text
-	end
-	-- À-Ö and Ø-Þ move up 32; × (215) and ÷ stay.
-	text = gsub(text, "\195([\128-\150\152-\158])", function(c)
-		return "\195" .. char(byte(c) + 32)
-	end)
-	-- Latin Extended-A: pairs, capital first, except where the order flips; İ stays.
-	text = gsub(text, "([\196\197])([\128-\191])", function(a, b)
-		local cp = (byte(a) - 192) * 64 + byte(b) - 128
-		local lowered
-		if cp == 0x130 or cp == 0x138 or cp == 0x149 or cp == 0x17F then
-			return
-		elseif cp == 0x178 then
-			lowered = 0xFF
-		elseif (cp >= 0x139 and cp <= 0x148) or (cp >= 0x179 and cp <= 0x17E) then
-			lowered = cp % 2 == 1 and cp + 1 or cp
-		elseif cp % 2 == 0 and cp <= 0x177 then
-			lowered = cp + 1
-		else
-			return
-		end
-		return char(192 + math.floor(lowered / 64), 128 + lowered % 64)
-	end)
-	text = gsub(text, "\210\144", "\210\145")
-	-- Ѐ-Џ become \209\144-\159, А-П become а-п, Р-Я become р-я.
-	text = gsub(text, "\208([\128-\175])", function(c)
-		local b = byte(c)
-		if b < 144 then
-			return "\209" .. char(b + 16)
-		elseif b < 160 then
-			return "\208" .. char(b + 32)
-		end
-		return "\209" .. char(b - 32)
-	end)
-	return text
-end
+I.Lower = T.Lower
 
 local function readable(value)
 	return type(value) == "string" and not issecretvalue(value)
@@ -100,6 +59,15 @@ function I.TagName(battleTag)
 	return name
 end
 
+-- A whisper can come with the first name alone. The game knows the whole name of its character,
+-- so the answers stay in the conversation of what was sent.
+local function wholeName(name, guid)
+	guid = cleanGuid(guid)
+	local whole = guid and GetPlayerInfoByGUID and select(6, GetPlayerInfoByGUID(guid))
+	local start = name .. Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR
+	return readable(whole) and whole:sub(1, #start) == start and whole or name
+end
+
 local WHISPER = { CHAT_MSG_WHISPER = "character", CHAT_MSG_WHISPER_INFORM = "character" }
 I.SENT = { CHAT_MSG_WHISPER_INFORM = true, CHAT_MSG_BN_WHISPER_INFORM = true }
 local BN_WHISPER = { CHAT_MSG_BN_WHISPER = true, CHAT_MSG_BN_WHISPER_INFORM = true }
@@ -138,7 +106,13 @@ function I.FromEvent(event, ...)
 	if not readable(playerName) or playerName == "" then
 		return nil, "unknown"
 	end
-	return I.Character(playerName, guid)
+	return I.Character(wholeName(playerName, guid), guid)
+end
+
+-- The game may hide it while it locks chat.
+local function friendCount()
+	local count = BNGetNumFriends()
+	return not issecretvalue(count) and count or 0
 end
 
 -- A Battle.net account ID lasts one session, so it is found again on each call.
@@ -147,7 +121,7 @@ function I.AccountID(battleTag)
 		return nil
 	end
 	local wanted = I.Lower(battleTag)
-	for i = 1, BNGetNumFriends() do
+	for i = 1, friendCount() do
 		local info = C_BattleNet.GetFriendAccountInfo(i)
 		if info and readable(info.battleTag) and I.Lower(info.battleTag) == wanted then
 			return info.bnetAccountID
@@ -161,7 +135,7 @@ function I.FromFriendName(accountName)
 		return nil
 	end
 	local tag
-	for i = 1, BNGetNumFriends() do
+	for i = 1, friendCount() do
 		local info = C_BattleNet.GetFriendAccountInfo(i)
 		if info and readable(info.accountName) and info.accountName == accountName then
 			if tag or not readable(info.battleTag) or info.battleTag == "" then
@@ -175,19 +149,25 @@ end
 
 -- The name to draw, never to save, search, sort or compare. For a Battle.net
 -- chat it is the friend's live name; the key is the chat's key in History.
-function I.DisplayName(chat, key)
+-- names: from FriendNames, for who draws many at once.
+function I.DisplayName(chat, key, names)
 	key = key or chat.key
 	if chat.kind == "battlenet" and readable(key) then
-		local wanted = key:sub(3)
-		for i = 1, BNGetNumFriends() do
-			local info = C_BattleNet.GetFriendAccountInfo(i)
-			if info and readable(info.battleTag) and I.Lower(info.battleTag) == wanted then
-				if readable(info.accountName) and info.accountName ~= "" then
-					return info.accountName
-				end
-				break
-			end
-		end
+		return (names or I.FriendNames())[key:sub(3)] or chat.name
 	end
 	return chat.name
+end
+
+-- Battle tag in small letters -> the friend's live name. Only good for the moment, as a name can
+-- be a token of this session.
+function I.FriendNames()
+	local names = {}
+	for i = 1, friendCount() do
+		local info = C_BattleNet.GetFriendAccountInfo(i)
+		if info and readable(info.battleTag) and readable(info.accountName) and info.accountName ~= "" then
+			local tag = I.Lower(info.battleTag)
+			names[tag] = names[tag] or info.accountName
+		end
+	end
+	return names
 end

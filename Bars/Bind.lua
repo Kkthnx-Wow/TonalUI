@@ -113,7 +113,8 @@ end
 local function paintBox(box)
 	local on = box == current
 	box.line:SetShown(on)
-	box.fill:SetAlpha(on and 0.95 or 0.82)
+	-- The key on the button would show through beside the one in the middle.
+	box.fill:SetAlpha(on and 0.95 or 0.9)
 end
 
 local function showKeys(box)
@@ -141,6 +142,7 @@ end
 local function newBox(command)
 	local box = CreateFrame("Button", nil, overlay)
 	box.command = command
+	-- 5: the corners of the button below it, which are those of the game's pictures.
 	box.fill = Controls.Shape(box, "surfaceContainer", 5)
 	box.line = Controls.Outline(box, "primary", 5, 2)
 	box.label = Controls.Label(box, "labelMedium", "onSurface")
@@ -294,7 +296,7 @@ local function build()
 	toolbar:SetFrameLevel(overlay:GetFrameLevel() + 50)
 	toolbar:EnableMouse(true)
 	Controls.Shape(toolbar, "surfaceContainer", 28)
-	Controls.Shadow(toolbar, 0.4)
+	Controls.Elevate(toolbar, 3, 28)
 	toolbar.text = Controls.Label(toolbar, "bodyMedium", "onSurface", "")
 	toolbar.text:SetJustifyH("LEFT")
 	toolbar.cancel = Controls.Button(toolbar, "text", L["Cancel"], cancel)
@@ -319,6 +321,15 @@ local function open()
 		reopen = true
 	end
 	overlay:Show()
+end
+
+-- Closes bind mode for another mode, without the window that opened it. New keys are kept, as
+-- when a fight ends it.
+function Bars.StopBinding()
+	if overlay then
+		reopen = false
+		overlay:Hide()
+	end
 end
 
 -- Returns a line for the player when bind mode cannot open now.

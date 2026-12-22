@@ -30,7 +30,7 @@ local function nameFromKey(key)
 end
 
 local function newDB()
-	return { version = H.VERSION, chats = {}, missed = 0, pullouts = {} }
+	return { version = H.VERSION, chats = {}, missed = 0 }
 end
 
 -- Returns a clean message, or nil when the entry cannot be one.
@@ -170,9 +170,6 @@ function H:Load(saved)
 		if readableNumber(saved.missed) and saved.missed > 0 then
 			db.missed = math.floor(saved.missed)
 		end
-		if type(saved.pullouts) == "table" then
-			db.pullouts = saved.pullouts
-		end
 		if type(saved.chats) == "table" then
 			for key, entry in pairs(saved.chats) do
 				local chat = cleanChat(key, entry, aside)
@@ -233,6 +230,7 @@ function H:All()
 	return chats
 end
 
+-- How many messages there are in all.
 function H:Count()
 	return total
 end
@@ -332,14 +330,6 @@ function H:SetPinned(key, on)
 	end
 end
 
--- For a chat that was saved without one. Says nothing to the windows: they ask while drawing.
-function H:SetClass(key, class)
-	local chat = chats[key]
-	if chat and readableText(class) then
-		chat.class = class
-	end
-end
-
 function H:Delete(key)
 	local chat = chats[key]
 	if not chat then
@@ -367,5 +357,4 @@ function H:Clear()
 	for _, key in ipairs(keys) do
 		M:Emit("CHAT_REMOVED", key)
 	end
-	M:Emit("CHATS_CLEARED")
 end

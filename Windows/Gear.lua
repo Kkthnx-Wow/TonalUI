@@ -5,7 +5,7 @@
 
 local _, T = ...
 
-local Bars, Controls, Look, Media, Theme, Values = T.Bars, T.Controls, T.Look, T.Media, T.Theme, T.Values
+local Bars, Controls, Look, Values = T.Bars, T.Controls, T.Look, T.Values
 local ipairs, pairs, hooksecurefunc, CreateFrame, GetInventoryItemTexture = ipairs, pairs, hooksecurefunc, CreateFrame, GetInventoryItemTexture
 
 local Gear = {}
@@ -27,11 +27,44 @@ local SIDES = { "monitoring", "checkroom", "crown", "pets" }
 
 local slots, arrows = {}, {}
 
+-- Shirt, tabard and ammunition have no level worth knowing.
+local PLAIN = { [0] = true, [4] = true, [19] = true }
+local levels, places = {}, {}
+
+local function refreshLevel(button)
+	local label, place = levels[button], places[button]
+	if not place then
+		return
+	end
+	local level = T.Settings.Get("gear.levels") and C_Item.DoesItemExist(place) and C_Item.GetCurrentItemLevel(place)
+	label:SetText(level and not issecretvalue(level) and level > 1 and level or "")
+end
+
+local function addLevel(button)
+	local id = button:GetID()
+	if not PLAIN[id] then
+		local label = button:CreateFontString(nil, "OVERLAY", nil, 7)
+		T.Media.Font(label, T.Media.Medium, 11, "OUTLINE")
+		label:SetPoint("BOTTOM", 0, 2)
+		T.Theme.Bind(label, function(self)
+			self:SetTextColor(T.Theme.Color("onNight"))
+		end)
+		levels[button], places[button] = label, ItemLocation:CreateFromEquipmentSlot(id)
+	end
+end
+
 local function refreshSlot(button)
 	if slots[button] then
 		Look.RefreshItem(button, not GetInventoryItemTexture("player", button:GetID()))
+		refreshLevel(button)
 	end
 end
+
+T.Listen("HudChanged", function()
+	for button in pairs(places) do
+		refreshLevel(button)
+	end
+end)
 
 local OPEN = { LEFT = "chevron_left", RIGHT = "chevron_right", UP = "keyboard_arrow_up", DOWN = "keyboard_arrow_down" }
 local CLOSE = { LEFT = "chevron_right", RIGHT = "chevron_left", UP = "keyboard_arrow_down", DOWN = "keyboard_arrow_up" }
@@ -50,7 +83,9 @@ end
 local function dressArrow(arrow, upright)
 	local width, height = upright and 28 or 16, upright and 16 or 28
 	Look.Place(Look.Shape(arrow, "nightLine", 8), width, height, arrow)
-	Look.Place(Look.Light(arrow, 8), width, height, arrow)
+	local light = Look.Light(arrow, 8)
+	Look.Place(light, width, height, arrow)
+	Look.Press(arrow, light)
 	arrows[arrow] = Look.Glyph(arrow, "chevron_right", 16, "onNight")
 	arrows[arrow]:SetPoint("CENTER")
 	refreshArrow(arrow)
@@ -83,6 +118,7 @@ end
 local function dressSlot(button)
 	Gear.Slot(button)
 	slots[button] = true
+	addLevel(button)
 	refreshSlot(button)
 end
 
@@ -172,7 +208,9 @@ function Gear.ModelButton(button, icon, size)
 	Look.Hide(button)
 	Look.Place(Look.Shape(button, "nightLine", size / 2), size, size, button)
 	Look.Glyph(button, icon, size * 2 / 3, "onNight"):SetPoint("CENTER")
-	Look.Place(Look.Light(button, size / 2), size, size, button)
+	local light = Look.Light(button, size / 2)
+	Look.Place(light, size, size, button)
+	Look.Press(button, light)
 end
 
 local function dressModel(scene)
@@ -234,9 +272,6 @@ local function refreshStat(row, data, box)
 	Look.Segment(row, "night", CARD, 0, false, not below or below.isHeader)
 end
 
-local function keep()
-end
-
 local function dressTitle(row)
 	row.Stripe:SetAlpha(0)
 	local spot = CreateFrame("Frame", nil, row)
@@ -252,15 +287,14 @@ end
 -- A small button on a set. The game fades its picture, so ours takes its place.
 local function dressTool(button, icon)
 	button.texture:SetTexture(nil)
-	Look.Light(button, 8)
+	Look.Press(button, Look.Light(button, 8))
 	Look.Glyph(button, icon, 14, "onNightVariant"):SetPoint("CENTER")
 end
 
 local function dressSet(row)
 	for _, region in ipairs({ row:GetRegions() }) do
 		if region:IsObjectType("Texture") then
-			local atlas = region:GetAtlas()
-			if atlas == "UI-Character-Info-OutfitCard" or atlas == "UI-Character-Info-OutfitIcon-Frame" then
+			if Look.Shows(region, "UI-Character-Info-OutfitCard") or Look.Shows(region, "UI-Character-Info-OutfitIcon-Frame") then
 				region:SetAlpha(0)
 			end
 		end
@@ -269,7 +303,8 @@ local function dressSet(row)
 	local spot = CreateFrame("Frame", nil, row)
 	spot:SetPoint("TOPLEFT", 1, -1)
 	spot:SetPoint("BOTTOMRIGHT", -10, 1)
-	Look.Shape(row, "nightLine", CARD, "BACKGROUND", -2):SetAllPoints(spot)
+	-- Dark, because the game writes in red what is missing.
+	Look.Shape(row, "night", CARD, "BACKGROUND", -2):SetAllPoints(spot)
 	Look.Relight(row.HighlightBar, CARD, spot)
 	Look.Reuse(row.SelectedBar, "nightContainer", CARD, spot)
 	Look.Picture(row.icon, row)
@@ -301,7 +336,7 @@ local function dressSets(sets)
 	new:SetPoint("BOTTOMLEFT", EDGE, 52)
 	Look.Hide(new)
 	Look.Shape(new, "nightLine", 17)
-	Look.Light(new, 17)
+	Look.Press(new, Look.Light(new, 17))
 	Look.Glyph(new, "add", 18, "nightPrimary"):SetPoint("LEFT", 12, 0)
 	for _, region in ipairs({ new:GetRegions() }) do
 		if region:IsObjectType("FontString") and region:GetText() == PAPERDOLL_NEWEQUIPMENTSET then
@@ -317,6 +352,7 @@ end
 local function dressChoice(button)
 	Look.Hide(button, button.Icon)
 	Look.Picture(button.Icon, button)
+	-- 5: the corners of the game's pictures.
 	Look.Light(button, 5)
 	Look.Reuse(button.SelectedTexture, "nightPrimary", 5, button)
 	Bars.Ring(button.SelectedTexture, button:GetWidth(), RING)
@@ -368,7 +404,7 @@ local function dressNaming(popup)
 	choices:HookScript("OnShow", function()
 		if not ready then
 			ready = true
-			Look.List(choices.ScrollBox, dressChoice, keep)
+			Look.List(choices.ScrollBox, dressChoice)
 		end
 	end)
 end
@@ -396,7 +432,7 @@ function Gear.Dress()
 		Look.Rows(_G[name], dressStat, refreshStat)
 	end
 	Look.Hide(doll.TitleManagerPane)
-	Look.Rows(doll.TitleManagerPane, dressTitle, keep)
+	Look.Rows(doll.TitleManagerPane, dressTitle)
 	dressSets(doll.EquipmentManagerPane)
 
 	T.SafeCall(dressFlyout)

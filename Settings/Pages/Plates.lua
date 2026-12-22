@@ -16,10 +16,10 @@ T.Pages.Register({
 		return T.HUD.IsOn()
 	end,
 	build = function(page, column)
-		Layout.Options(page, column, L["Show"], { "plate.on", "game.nameplateShowEnemies", "game.nameplateShowFriendlyPlayers", "game.nameplateShowFriendlyNpcs", "game.nameplateShowAll" })
+		Layout.Options(page, column, L["Show"], { "plate.on", "game.nameplateShowEnemies", "game.nameplateShowFriendlyPlayers", "game.nameplateShowFriendlyNpcs", "game.nameplateShowAll", "game.nameplateStackingTypes" })
 		Layout.Reload(page, column)
-		Layout.Options(page, column, L["Display"], { "plate.width", "plate.health", "plate.names", "plate.guild", "plate.class", "plate.auras", "plate.cast" })
-		Layout.Options(page, column, L["Attention"], { "plate.threat", "plate.dim" })
+		Layout.Options(page, column, L["Display"], { "plate.width", "plate.health", "plate.names", "plate.guild", "plate.class", "plate.auras", "plate.purge", "plate.control", "plate.combo", "plate.cast", "plate.castTarget" })
+		Layout.Options(page, column, L["Attention"], { "plate.threat", "plate.threatBar", "plate.castAlert", "plate.quest", "plate.dim" })
 	end,
 	refresh = Layout.RefreshReload,
 })

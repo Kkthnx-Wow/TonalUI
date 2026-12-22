@@ -11,11 +11,13 @@ local ipairs, pairs, hooksecurefunc, CreateFrame = ipairs, pairs, hooksecurefunc
 
 -- RADIUS in dp, the rest in the units of the window. PANEL: the corners of the two panels.
 -- EDGE: between the side of the window and what lies in it.
-local RADIUS, PANEL, EDGE, PORTRAIT, TRIM = 20, 12, 8, 40, 4
+local RADIUS, PANEL, EDGE, PORTRAIT, TRIM = 16, 12, 8, 40, 4
 local TITLE, LEVEL, WORDS = 16, 12, EDGE + PORTRAIT + 10
 -- The corners of a strip with words, and the room above it.
 local CARD, GROUP = 8, 10
 -- The pages stand in a navigation rail: its width, the pill of the open page, and its icons.
+-- Material's rail is 80 wide with a pill of 56. The game puts its tabs right beside the window
+-- and close together, so this one is narrower. The bank uses the same numbers.
 local RAIL, PILL_W, PILL_H, ICON = 60, 52, 32, 24
 
 local PAGES = { "person", "handshake", "handyman", "swords", "paid", "monitoring" }
@@ -78,7 +80,7 @@ local function dressFrame(window)
 	local title = window.TitleContainer.TitleText
 	title:SetJustifyH("LEFT")
 	title:SetHeight(TITLE + 4)
-	Look.Words(title, "onNight", false, TITLE)
+	Look.Words(title, "onNight", true, TITLE)
 	placeTitle(window)
 	hooksecurefunc(window, "UpdateTitle", placeTitle)
 
@@ -178,7 +180,7 @@ end
 
 -- The game's own sign says whether it is folded.
 local function turnFold(owner, sign, closed)
-	Look.SetIcon(folds[owner], sign:GetAtlas() == closed and "chevron_right" or "keyboard_arrow_down")
+	Look.SetIcon(folds[owner], Look.Shows(sign, closed) and "chevron_right" or "keyboard_arrow_down")
 end
 
 local turnRow
@@ -284,9 +286,11 @@ local function alignPane(pane, bar, box, button)
 	-- That puts it off the middle, and what comes below hangs on it.
 	pane.Content:ClearAllPoints()
 	pane.Content:SetPoint("TOP", pane.Description, "BOTTOM", 7 - INSET, -6)
+	-- The game sizes it when it first shows, which is later than this.
+	local wide = pane.Content.fixedWidth or 195
 	if bar then
 		-- What fills it starts 6 inside.
-		bar:SetWidth(pane.Content:GetWidth() + 12)
+		bar:SetWidth(wide + 12)
 	end
 	if box then
 		box:ClearAllPoints()
@@ -295,7 +299,7 @@ local function alignPane(pane, bar, box, button)
 	if button then
 		local _, above = button:GetPoint()
 		button:ClearAllPoints()
-		button:SetPoint("TOP", above, "BOTTOM", pane.Content:GetWidth() / 2 - 9, -8)
+		button:SetPoint("TOP", above, "BOTTOM", wide / 2 - 9, -8)
 	end
 end
 
@@ -401,11 +405,14 @@ HUD.Part(function()
 		for _, box in ipairs(boxes) do
 			Look.Check(box)
 		end
-		hooksecurefunc(side, "Refresh", function()
+		local function calm()
 			for _, box in ipairs(boxes) do
 				Look.Calm(box.Label)
 			end
-		end)
+		end
+		hooksecurefunc(side, "Refresh", calm)
+		-- When it opens, the game calls the function it had before the hook.
+		side:HookScript("OnShow", calm)
 		Look.Button(side.ViewRenownButton, "nightLine", "onNight", 11)
 	end)
 	T.SafeCall(function()

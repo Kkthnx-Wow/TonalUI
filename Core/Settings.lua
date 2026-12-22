@@ -5,7 +5,7 @@
 
 local _, T = ...
 
-local pairs, type, next, wipe, tonumber = pairs, type, next, wipe, tonumber
+local pairs, type, next, wipe, tonumber, pcall = pairs, type, next, wipe, tonumber, pcall
 local sort = table.sort
 
 local DEFAULT = "Default"
@@ -107,6 +107,11 @@ function Settings.SetPosition(id, point, x, y)
 	profile["place." .. id] = point and ("%s %.2f %.2f"):format(point, x, y) or nil
 end
 
+-- First name and surname of this character.
+function Settings.Me()
+	return character
+end
+
 -- The money in copper of every character, and the name of this one.
 function Settings.Purse()
 	if type(db.money) ~= "table" then
@@ -171,6 +176,10 @@ function Settings.List()
 	return names
 end
 
+function Settings.Has(name)
+	return db.profiles[name] ~= nil
+end
+
 function Settings.Create(name, copyFrom)
 	name = cleanName(name)
 	if not name or db.profiles[name] then
@@ -218,4 +227,48 @@ function Settings.Reset()
 		wipe(profile)
 		T.Fire("ProfileChanged")
 	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Profiles as text
+-- ---------------------------------------------------------------------------
+
+local MARK, LONGEST = "TonalUI1:", 40000
+
+-- The current profile as one line of text, to keep or to give to someone.
+function Settings.Export()
+	local code = C_EncodingUtil
+	return MARK .. code.EncodeBase64(code.CompressString(code.SerializeCBOR(profile)))
+end
+
+local function decode(text)
+	local code = C_EncodingUtil
+	return code.DeserializeCBOR(code.DecompressString(code.DecodeBase64(text)))
+end
+
+-- A new profile from such a text. It comes from a stranger, so only options that exist and places
+-- of the known form are taken. What acts by itself (sells, pays, joins groups) the player turns on.
+-- Returns false when the text is none of ours or the name is taken.
+function Settings.Import(name, text)
+	name = cleanName(name)
+	text = type(text) == "string" and text:gsub("%s", "") or ""
+	if not name or db.profiles[name] or #text > LONGEST or text:sub(1, #MARK) ~= MARK then
+		return false
+	end
+	local ok, values = pcall(decode, text:sub(#MARK + 1))
+	if not ok or type(values) ~= "table" then
+		return false
+	end
+	local taken = {}
+	for key, value in pairs(values) do
+		if type(key) ~= "string" or key:match("^auto%.") then
+			-- Skipped.
+		elseif T.Options.Known(key) then
+			taken[key] = T.Options.Clean(T.Options.Get(key), value)
+		elseif key:match("^place%.[%w_%.]+$") and type(value) == "string" and #value < 60 and value:match("^%u+ %-?%d+%.?%d* %-?%d+%.?%d*$") then
+			taken[key] = value
+		end
+	end
+	db.profiles[name] = taken
+	return true
 end

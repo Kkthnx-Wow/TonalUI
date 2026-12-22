@@ -2,7 +2,7 @@ local Fake = require("fake")
 
 local function start(saved, name, surname)
 	local client = Fake.new({ saved = saved, name = name, surname = surname })
-	for _, file in ipairs({ "Core/Init.lua", "Core/Settings.lua", "Settings/Registry.lua", "Settings/Appearance.lua" }) do
+	for _, file in ipairs({ "Core/Init.lua", "Core/Text.lua", "Core/Settings.lua", "Settings/Registry.lua", "Settings/Appearance.lua" }) do
 		client:load(file)
 	end
 	client.ns.Settings.Init()
@@ -115,4 +115,11 @@ test("an option cannot be registered twice or asked for by a wrong name", functi
 	local T = start()
 	equal(pcall(T.Options.Register, { key = "theme.dark", type = "toggle", default = true }), false)
 	equal(pcall(T.Settings.Get, "theme.drak"), false)
+end)
+
+test("the search does not mind capitals in other alphabets", function()
+	local T = start()
+	T.Options.Register({ key = "x.b", type = "toggle", page = "p", name = "Размер", desc = "Über", default = true })
+	equal(T.Options.Search("размер")[1].key, "x.b")
+	equal(T.Options.Search("über")[1].key, "x.b")
 end)

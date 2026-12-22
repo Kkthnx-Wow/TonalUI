@@ -12,7 +12,7 @@ local Options = T.Options
 Options.Register({ key = "messages.on", type = "toggle", default = false, page = "chat", reload = true,
 	name = L["Conversations window"], desc = L["Whispers as conversations in a window of their own. Missive must be off"] })
 Options.Register({ key = "messages.sound", type = "toggle", default = true, page = "chat",
-	name = L["Sound for messages"], desc = L["Only when the game's own whisper sound does not play"] })
+	name = L["Sound for messages"], desc = L["When a whisper comes in"] })
 Options.Register({ key = "messages.tone", type = "choice", values = { "chime", "game" }, labels = { L["Our chime"], L["The game's whisper sound"] },
 	default = "chime", page = "chat", name = L["Sound of a new message"], desc = L["Our chime plays for every whisper. The game's sound only when the game does not play it itself"] })
 Options.Register({ key = "messages.flash", type = "toggle", default = true, page = "chat",
@@ -77,4 +77,6 @@ T.Listen("Ready", function()
 	M.char.ran = true
 	M.Lock:Start()
 	M.Incoming:Start()
+	M.Contacts:Start()
+	M.AddToMenus()
 end)

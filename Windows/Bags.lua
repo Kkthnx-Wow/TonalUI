@@ -13,10 +13,10 @@ local GetQuestInfo = C_Container.GetContainerItemQuestInfo
 -- RADIUS in dp, the rest in the units of the window. EDGE: from its side to what lies in it,
 -- as far as the game keeps its slots. MIDDLE: how far down the middle of the first line is, and
 -- SEARCH that of the second.
-local RADIUS, EDGE, PORTRAIT, MIDDLE, SEARCH = 20, 8, 28, 22, 54
+local RADIUS, EDGE, PORTRAIT, MIDDLE, SEARCH = 16, 8, 28, 22, 54
 local FIELD, BUTTON, TITLE, WORDS = 24, 24, 14, 12
+-- TITLE is 14 and not 16 as elsewhere: the window of one bag is narrow and bags have long names.
 -- The rings of a new item, and the size of the sign for an item that starts a quest.
-local NEW, SIGN = 3, 18
 local QUEST_R, QUEST_G, QUEST_B = Look.QUEST_R, Look.QUEST_G, Look.QUEST_B
 
 -- ---------------------------------------------------------------------------
@@ -25,10 +25,6 @@ local QUEST_R, QUEST_G, QUEST_B = Look.QUEST_R, Look.QUEST_G, Look.QUEST_B
 
 -- Button -> the sign on it for an item that starts a quest.
 local signs = {}
-
-local function paintPrimary(texture)
-	texture:SetVertexColor(Theme.Color("nightPrimary"))
-end
 
 local function dressItem(button)
 	Look.Item(button)
@@ -39,27 +35,13 @@ local function dressItem(button)
 	local new, flash = button.NewItemTexture, button.flash
 	new:SetBlendMode("BLEND")
 	new:SetDrawLayer("OVERLAY", 4)
-	Theme.Bind(new, paintPrimary)
+	Theme.Bind(new, Look.PaintPrimary)
 	flash:SetTexture(Media.IconShape)
 	flash:SetTexCoord(0, 1, 0, 1)
 	flash:ClearAllPoints()
 	flash:SetAllPoints(button)
 
-	-- Around every item of a bag whose button in the bag bar is under the pointer.
-	local bag = button.BagIndicator
-	bag:SetBlendMode("BLEND")
-	bag:ClearAllPoints()
-	bag:SetAllPoints(button)
-	bag:SetDrawLayer("OVERLAY", 4)
-	Bars.Ring(bag, button:GetWidth(), NEW)
-	Theme.Bind(bag, paintPrimary)
-
-	local sign = button:CreateFontString(nil, "OVERLAY")
-	sign:SetFont(Media.Medium, SIGN, "OUTLINE")
-	sign:SetPoint("TOPLEFT", 4, -1)
-	sign:SetTextColor(QUEST_R, QUEST_G, QUEST_B)
-	sign:SetText("!")
-	signs[button] = sign
+	signs[button] = Look.SlotSigns(button)
 end
 
 local function refreshItem(button)
@@ -89,8 +71,8 @@ local function refreshItem(button)
 		new:SetTexCoord(0, 1, 0, 1)
 		new:ClearAllPoints()
 		new:SetAllPoints(button)
-		Bars.Ring(new, button:GetWidth(), NEW)
-		paintPrimary(new)
+		Bars.Ring(new, button:GetWidth(), Look.NEW)
+		Look.PaintPrimary(new)
 	end
 end
 
@@ -162,7 +144,7 @@ local function dressWindow(window)
 	local spot = CreateFrame("Frame", nil, menu)
 	spot:SetSize(PORTRAIT + 8, PORTRAIT + 8)
 	spot:SetPoint("CENTER", portrait)
-	Look.Light(menu, PORTRAIT / 2 + 4, spot):SetAlpha(0.16)
+	Look.Press(menu, Look.Light(menu, PORTRAIT / 2 + 4, spot))
 	local filter = window.FilterIcon
 	if filter then
 		filter:SetSize(16, 16)
@@ -200,7 +182,7 @@ local function placeSearch(window)
 	sort:SetPoint("CENTER", window, "TOPRIGHT", -EDGE - BUTTON / 2, -SEARCH)
 	box:ClearAllPoints()
 	box:SetPoint("LEFT", window, "TOPLEFT", EDGE, -SEARCH)
-	box:SetPoint("RIGHT", window, "TOPRIGHT", -EDGE - BUTTON - 4, -SEARCH)
+	box:SetPoint("RIGHT", window, "TOPRIGHT", -EDGE - BUTTON - 8, -SEARCH)
 	box:SetHeight(FIELD)
 end
 

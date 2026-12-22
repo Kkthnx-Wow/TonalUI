@@ -17,7 +17,7 @@ local function addCard(frame, radius, keep)
 	local card = HUD.Layer(frame)
 	card:SetAllPoints(frame)
 	card:SetFrameLevel(max(0, frame:GetFrameLevel() - 1))
-	HUD.Backdrop(card, radius, 0.5, "night")
+	HUD.Backdrop(card, radius, 2, "night")
 end
 
 -- One of our icons on a button of the game.
@@ -111,7 +111,7 @@ end
 local function dressText(text)
 	local _, size, flags = text:GetFont()
 	if size and size > 0 then
-		text:SetFont(Media.Regular, size, flags or "")
+		Media.Font(text, Media.Regular, size, flags or "")
 	end
 	Theme.Bind(text, paintText)
 end

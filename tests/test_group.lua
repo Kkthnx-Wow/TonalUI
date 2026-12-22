@@ -91,10 +91,27 @@ test("a card follows whoever the game puts there, in combat too", function()
 	noErrors(client)
 end)
 
+test("debuffs of a party side by side reach from one end of the card to the other", function()
+	local T, client = start()
+	local many = {}
+	for i = 1, 12 do many[i] = { harmful = true, icon = { 1, 0, 0 } } end
+	T.Settings.Set("group.stack", "side")
+	client:join("party", { member("Kess", { auras = many }) })
+	local one = card(T.HUD.PartyCards, 1, 1)
+	local first, last
+	for _, b in ipairs(one.auras.groups[1].buttons) do
+		if b:IsShown() then first, last = first or b, b end
+	end
+	local l, b, r = one:rect()
+	near((first:rect()), l, 0.01); near((select(3, last:rect())), r, 0.01)
+	equal((select(4, first:rect())) < b, true, "below the card")
+	noErrors(client)
+end)
+
 test("too far away and offline fade, and do not add up", function()
 	local T, client = start()
 	client:join("party", { member("Near"), member("Far", { far = true }), member("Gone", { far = true, offline = true }), member("Self", { far = true, unchecked = true }) })
-	local expect = { 1, 0.45, 0.45, 1 }
+	local expect = { 1, 0.6, 0.6, 1 }
 	for i, alpha in ipairs(expect) do near(card(T.HUD.PartyCards, 1, i).alpha, alpha, 0.001, "card " .. i) end
 	equal(card(T.HUD.PartyCards, 1, 3).healthText.text, "Offline")
 	client.units.party2.far = false
@@ -190,5 +207,186 @@ test("the HUD waits while the interface is hidden", function()
 	client.env.UIParent:Show()
 	client:join("raid", raid(6))
 	equal(count(T.HUD.RaidCards), 6)
+	noErrors(client)
+end)
+
+test("the ready check sign does not cover the words of a card", function()
+	local client = Fake.new()
+	local T = client:loadAll()
+	client:event("PLAYER_LOGIN")
+	T.Settings.Set("group.portrait", false)
+	for _, kind in ipairs({ "raid", "party" }) do
+		local members = {}
+		for i = 1, kind == "raid" and 10 or 4 do members[i] = { name = "Ravensworth" .. i, class = "MAGE", level = 60, health = 900, most = 1000, power = 1, mostPower = 1, kind = "MANA", ready = "ready" } end
+		client:join(kind, members)
+		client:settle()
+		client:event("READY_CHECK", "x", 30)
+		local found = 0
+		for _, card in ipairs(client.widgets) do
+			if card.notice and card.notice:IsVisible() then
+				found = found + 1
+				local words = card.compact and card.nameText or card.healthText
+				local _, _, right = words:rect()
+				assert(right <= card.notice:rect(), kind .. ": the sign covers the words")
+			end
+		end
+		assert(found > 0, kind)
+		-- The words keep their place when the cards are laid out again under the sign.
+		local block
+		for _, mover in ipairs(T.HUD.Movers) do if mover.id == kind then block = mover end end
+		for _, again in ipairs({ function() T.Settings.Set("size.scale", 1.1) end, function() T.HUD.MoveTo(block, 300, 300) end, function() T.Settings.Set("size.scale", 1) end }) do
+			again()
+			client:settle()
+			for _, card in ipairs(client.widgets) do
+				if card.notice and card.notice:IsVisible() then
+					local _, _, right = (card.compact and card.nameText or card.healthText):rect()
+					assert(right <= card.notice:rect(), kind .. ": covered after a new layout")
+				end
+			end
+		end
+		for _, member in ipairs(members) do member.ready = nil end
+		client:event("READY_CHECK_FINISHED")
+		client:update(20)
+		client:settle()
+		for _, card in ipairs(client.widgets) do
+			if card.notice and card:IsVisible() and card.compact then
+				local _, _, right = card.nameText:rect()
+				local _, _, edge = card:rect()
+				near(edge - right, T.dp(24), 0.5)
+			end
+		end
+	end
+	equal(client.errors[1], nil)
+end)
+
+local BLUE = { 0.2, 0.6, 1 }
+local function curse() return { harmful = true, removable = true, icon = { 1, 0, 0 }, school = BLUE } end
+local function renew() return { hot = true, icon = { 0, 1, 0 } } end
+local function wall() return { defensive = true, icon = { 1, 1, 0 } } end
+
+local function shown(container)
+	local list = {}
+	for _, b in ipairs(container.groups[1] and container.groups[1].buttons or {}) do if b:IsShown() then list[#list + 1] = b end end
+	return list
+end
+
+local function edge(card)
+	local slot = card.auras.slots.removable
+	-- The last picture the game colors is the line around the card.
+	local line = slot.schools[#slot.schools][1]
+	return slot:IsShown() and line:IsVisible() and line or nil
+end
+
+test("a debuff you can remove colors the edge of the card, in combat too", function()
+	local T, client = start({ class = "PRIEST" })
+	for _, kind in ipairs({ "party", "raid" }) do
+		client.combat, client.secretAuras = false, false
+		local holder = kind == "party" and T.HUD.PartyCards or T.HUD.RaidCards
+		client:join(kind, { member("Torvald"), member("Kess", { auras = { curse() } }) })
+		equal(edge(card(holder, 1, 1)), nil, kind)
+		local line = edge(card(holder, 1, 2))
+		equal(line.painted, BLUE)
+		local l, b, r, t = line:rect()
+		local cl, cb, cr, ct = card(holder, 1, 2):rect()
+		near(cl - l, T.dp(2), 0.01); near(r - cr, T.dp(2), 0.01); near(cb - b, T.dp(2), 0.01); near(t - ct, T.dp(2), 0.01)
+		client.combat, client.secretAuras = true, true
+		client:join(kind, { member("Kess", { auras = { curse() } }), member("Torvald") })
+		equal(edge(card(holder, 1, 1)) ~= nil, true)
+		equal(edge(card(holder, 1, 2)), nil)
+	end
+	noErrors(client)
+end)
+
+test("a debuff nobody can remove leaves the edge alone", function()
+	local T, client = start({ class = "PRIEST" })
+	client:join("party", { member("Kess", { auras = { { harmful = true, icon = { 1, 0, 0 }, school = BLUE } } }) })
+	equal(edge(card(T.HUD.PartyCards, 1, 1)), nil)
+	client:join("party", { member("Kess", { auras = { { harmful = true, removable = true, icon = { 1, 0, 0 } } } }) })
+	equal(edge(card(T.HUD.PartyCards, 1, 1)), nil, "no kind, no color")
+	noErrors(client)
+end)
+
+test("your heals over time and a big defensive have their place on the card", function()
+	local T, client = start({ class = "DRUID" })
+	for _, scale in ipairs({ 0.8, 1, 1.4 }) do
+		client.combat = false
+		T.Settings.Set("size.scale", scale)
+		for kind, most in pairs({ party = 4, raid = 3 }) do
+			local holder = kind == "party" and T.HUD.PartyCards or T.HUD.RaidCards
+			client:join(kind, { member("Kess", { auras = { curse(), renew(), wall(), renew(), renew(), renew(), renew() } }), member("Torvald") })
+			local one, two = card(holder, 1, 1), card(holder, 1, 2)
+			local icons = shown(one.help)
+			equal(#icons, most, kind)
+			local cl, cb, cr, ct = one:rect()
+			local _, _, _, below = two:rect()
+			for _, icon in ipairs(icons) do
+				local l, b, r = icon:rect()
+				assert(l >= cl and r <= cr, kind .. ": beside the card")
+				assert(b >= below - 0.01, kind .. ": on the next card")
+			end
+			local guard = one.help.slots.defensive
+			equal(guard:IsShown(), true)
+			equal(guard.motion, false, "the card stays under the pointer")
+			equal(icons[1].motion, false)
+			local l, b, r, t = guard:rect()
+			assert(l >= cl and r <= cr and b >= cb and t <= ct, kind .. ": the defensive leaves the card")
+			local line = edge(one)
+			for _, icon in ipairs(icons) do assert(line.parent:GetFrameLevel() < icon:GetFrameLevel(), kind .. ": the line covers an icon") end
+			if kind == "raid" then assert(r <= one.auras.slot:rect(), "on the debuff") end
+			local tl = one.threat.parent:rect()
+			assert(tl >= cl + T.dp(1) - 0.01, kind .. ": the line of the debuff hides the one for threat")
+			equal(#shown(two.help), 0)
+			equal(two.help.slots.defensive:IsShown(), false)
+		end
+	end
+	noErrors(client)
+end)
+
+test("the defensive stands on the portrait, or above the health bar without one", function()
+	local T, client = start({ class = "WARRIOR" })
+	client:join("party", { member("Kess", { auras = { wall() } }) })
+	local one = card(T.HUD.PartyCards, 1, 1)
+	local function middle(frame) local l, b, r, t = frame:rect(); return (l + r) / 2, (b + t) / 2 end
+	local x, y = middle(one.help.slots.defensive)
+	local fx, fy = middle(one.ring)
+	near(x, fx, 1); near(y, fy, 1)
+	T.Settings.Set("group.portrait", false)
+	local l, b, r = one.help.slots.defensive:rect()
+	assert(b >= select(4, one.Health:rect()), "on the health bar")
+	assert(r <= select(3, one:rect()) - T.dp(44) and l > one.nameText:rect(), "on the number")
+	noErrors(client)
+end)
+
+test("only those who can heal over time get buttons for it", function()
+	local T, client = start({ class = "WARRIOR" })
+	client:join("raid", { member("Kess", { auras = { renew(), wall() } }) })
+	local one = card(T.HUD.RaidCards, 1, 1)
+	equal(#one.help.groups, 0)
+	equal(one.help.slots.defensive:IsShown(), true)
+	noErrors(client)
+end)
+
+test("each healing sign can be turned off, and a change waits while auras are hidden", function()
+	local T, client = start({ class = "PRIEST" })
+	client:join("raid", { member("Kess", { auras = { curse(), renew(), wall() } }) })
+	local one = card(T.HUD.RaidCards, 1, 1)
+	local signs = {
+		["group.dispel"] = function() return edge(one) ~= nil end,
+		["group.hots"] = function() return #shown(one.help) == 1 end,
+		["group.defensive"] = function() return one.help.slots.defensive:IsShown() end,
+	}
+	for key, on in pairs(signs) do
+		equal(on(), true, key)
+		T.Settings.Set(key, false)
+		equal(on(), false, key)
+		equal(one.auras.slot:IsShown(), true, "the icon of the debuff stays")
+		client.combat, client.secretAuras = true, true
+		T.Settings.Set(key, true)
+		equal(on(), false, key .. " waits")
+		client.combat, client.secretAuras = false, false
+		client:event("PLAYER_REGEN_ENABLED")
+		client:update(0.1)
+		equal(on(), true, key .. " after the fight")
+	end
 	noErrors(client)
 end)

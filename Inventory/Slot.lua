@@ -39,7 +39,7 @@ Inventory.Slot = Slot
 -- In dp.
 Slot.SIZE, Slot.GAP = 36, 4
 local RING, DOT, BACK, MARK, GLYPH = 2, 6, 8, 16, 12
-local HOVER, PRESSED = 0.08, 0.10
+local HOVER, PRESSED = Controls.Hover, Controls.Pressed
 
 local holders = {}                               -- bag -> holder frame
 local buttons = {}                               -- bag -> { [slot] = button }

@@ -53,7 +53,7 @@ function Controls.Swatches(parent, onPick)
 			swatch.hex = Color.ToHex(color.r, color.g, color.b)
 			local disc = swatch:CreateTexture(nil, "BACKGROUND")
 			disc:SetAllPoints(swatch)
-			disc:SetTexture(T.Media.Circle)
+			T.Media.Disc(disc, T.dp(40))
 			disc.color = color
 			Theme.Bind(disc, paintSwatch)
 			swatch.check = Controls.Glyph(swatch, "check", 24, "onPrimary")
@@ -188,7 +188,7 @@ function Controls.ColorPicker(parent, surface, onPick)
 				picker.hex = hex
 				onPick(hex)
 			end
-		end)
+		end, nil, self)
 	end)
 	picker.Arrange, picker.Set = arrangePicker, setPicker
 	return picker

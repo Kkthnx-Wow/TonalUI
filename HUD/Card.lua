@@ -7,6 +7,7 @@ local _, T = ...
 
 local HUD, Values, Controls, Theme, Media, dp = T.HUD, T.Values, T.Controls, T.Theme, T.Media, T.dp
 local UnitExists = UnitExists
+local ceil, max = math.ceil, math.max
 local issecretvalue = issecretvalue
 local Get = T.Settings.Get
 
@@ -15,9 +16,14 @@ local RING = 2
 
 -- Where things sit on a card, in dp. pad, face, gap and far go from the portrait's side to the
 -- other, the rest is the distance from the upper edge.
-local LARGE = { pad = 12, face = 48, gap = 12, far = 12, name = 9, text = 11, health = 32, power = 50 }
+-- mana: that of a druid in a form, below the other two.
+local LARGE = { pad = 12, face = 48, gap = 12, far = 12, name = 9, text = 11, health = 32, power = 50, mana = 60 }
 local PARTY = { pad = 8, face = 36, gap = 10, far = 12, name = 6, text = 7, health = 26, power = 38 }
-local FADED = 0.45
+-- A little higher than a party card, because the castbar of a boss covers its lower half.
+local BOSS = { pad = 8, face = 36, gap = 10, far = 12, name = 5, text = 6, health = 22, power = 38 }
+local FADED = 0.6
+-- The corners of the large and party cards, of the small ones, and of those of a raid.
+local LARGE_RADIUS, SMALL, RAID = 16, 12, 8
 
 -- small: only a name and health. x and y: from the middle of
 -- the screen to the middle of the card.
@@ -101,10 +107,14 @@ local function updatePower(power, unit, current, _, most)
 	-- most it can have, but it only shows the current amount when there is no such power.
 	local none = not issecretvalue(current) and current == 0 and (issecretvalue(most) or most == 0)
 	none = none or not UnitIsConnected(unit)
+	power.none = none
 	power:SetEmpty(none)
 	if none then
 		power:SetMinMaxValues(0, 1)
 		power:SetValue(0, power.smoothing)
+		power:ShowNone(nil)
+	else
+		power:ShowNone(unit)
 	end
 	local label = power.__owner.powerText
 	if label then
@@ -113,6 +123,9 @@ local function updatePower(power, unit, current, _, most)
 		else
 			Values.Power(label, current)
 		end
+	end
+	if power.fit then
+		power:fit()
 	end
 end
 
@@ -162,8 +175,9 @@ local function afterAll(self)
 	if self.mood then
 		HUD.UpdateMood(self)
 	end
-	if self.auras then
-		HUD.UpdateAuras(self)
+	HUD.UpdateAuras(self)
+	if self.mark then
+		HUD.UpdateBossMark(self)
 	end
 	updateFade(self)
 	setGlide(self, true)
@@ -203,6 +217,14 @@ end
 -- Drawing
 -- ---------------------------------------------------------------------------
 
+-- For a castbar: from the edge of a large card to an icon under the middle of the portrait, and
+-- to what stands beside the portrait.
+function HUD.FaceRoom(card, icon)
+	local form = card.form
+	local pad, face = dp(form.pad), T.dpEven(form.face)
+	return pad + (face - icon) / 2, pad + face + dp(form.gap)
+end
+
 -- The button is protected and waits for the end of combat, so what is inside waits with it.
 local function arrange(self)
 	local form = self.form
@@ -217,6 +239,7 @@ local function arrange(self)
 	self.Portrait:SetAlpha(faced and 1 or 0)
 	if faced then
 		self.ring:SetSize(face, face)
+		Media.Disc(self.ring, face)
 		self.ring:SetPoint(near, self, near, out * pad, 0)
 	else
 		-- The signs hang on the ring, so it stays as a place for them on the upper edge.
@@ -225,6 +248,10 @@ local function arrange(self)
 		self.ring:SetPoint("TOP" .. near, self, "TOP" .. near, out * pad, dp(8))
 	end
 	self.Portrait:SetSize(face - 2 * ring, face - 2 * ring)
+	if self.faceMask then
+		Media.Disc(self.faceMask, face - 2 * ring)
+	end
+	Media.Disc(self.classDisc, face - 2 * ring)
 	self.Portrait:SetPoint("CENTER", self.ring, "CENTER", 0, 0)
 	if self.chip then
 		self.chip:SetSize(dp(24), 2 * dp(8))
@@ -242,7 +269,7 @@ local function arrange(self)
 	self.healthText:SetPoint("TOPRIGHT", self, "TOPRIGHT", -right, -dp(form.text))
 	self.nameText:SetPoint("TOPLEFT", self, "TOPLEFT", left + (self.chip and not faced and dp(30) or 0), -dp(form.name))
 	self.nameText:SetPoint("RIGHT", self.healthText, "LEFT", -dp(8), 0)
-	for _, bar in ipairs({ self.Health, self.Power }) do
+	for _, bar in ipairs({ self.Health, self.Power, self.Mana }) do
 		bar:ClearAllPoints()
 		bar:SetPoint("TOP" .. near, self, "TOP" .. near, out * beside, -dp(form[bar.row]))
 		bar:SetPoint("TOP" .. far, self, "TOP" .. far, -out * edge, -dp(form[bar.row]))
@@ -253,13 +280,19 @@ local function arrange(self)
 		if shown then
 			self.powerText:SetPoint("RIGHT", self, "TOPRIGHT", -right, -dp(form.power + 3))
 			self.Power:SetPoint("TOPRIGHT", self, "TOPRIGHT", -right - dp(38), -dp(form.power))
+			if self.Mana then
+				self.Mana:SetPoint("TOPRIGHT", self, "TOPRIGHT", -right - dp(38), -dp(form.mana))
+			end
 		end
 	end
 	HUD.UpdateClass(self)
+	if self.notice then
+		HUD.MakeRoom(self)
+	end
 end
 
 local function circle(mask)
-	mask:SetTexture(Media.Circle, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	Media.Disc(mask, 64)
 end
 
 local function arrangeSmall(self)
@@ -279,19 +312,22 @@ end
 local function arrangeCompact(self)
 	local pad = dp(8)
 	self.nameText:SetPoint("TOPLEFT", self, "TOPLEFT", pad, -dp(6))
-	self.nameText:SetPoint("RIGHT", self, "RIGHT", -pad, 0)
+	self.nameText:SetPoint("RIGHT", self, "RIGHT", -dp(HUD.CORNER), 0)
 	self.Health:SetPoint("TOPLEFT", self, "TOPLEFT", pad, -dp(24))
 	self.Health:SetPoint("TOPRIGHT", self, "TOPRIGHT", -pad, -dp(24))
 	self.healthText:SetPoint("LEFT", self.Health, "LEFT", 0, 0)
+	if self.notice then
+		HUD.MakeRoom(self)
+	end
 end
 
--- What every card has. shadow: how large the shadow is, smaller for low cards.
-local function base(self, radius, style, thick, shadow)
+-- What every card has.
+local function base(self, radius, style, thick)
 	cards[#cards + 1] = self
-	HUD.Backdrop(self, radius, shadow)
+	HUD.Backdrop(self, radius)
 	local glow = Controls.Shape(self, "onSurface", radius, "BORDER")
 	glow:SetAlpha(0)
-	self.hover = T.Spring.New("effectsFast", 0, function(value)
+	self.hover = T.Tween.New("state", 0, function(value)
 		glow:SetAlpha(value)
 	end)
 	self.nameText = Controls.Label(self, style, "onSurface")
@@ -309,7 +345,7 @@ local function base(self, radius, style, thick, shadow)
 end
 
 local function buildSmall(self, unit)
-	base(self, 14, "labelMedium", 8, 0.5)
+	base(self, SMALL, "labelMedium", 8)
 	if unit == "pet" then
 		HUD.Mood(self)
 	end
@@ -326,6 +362,7 @@ local function addFace(self)
 		mask:ClearAllPoints()
 		mask:SetAllPoints(face)
 		circle(mask)
+		self.faceMask = mask
 		face.PostUpdate = cropFace
 	end
 	self.Portrait = face
@@ -347,7 +384,7 @@ end
 
 local function buildLarge(self, unit)
 	self.form, self.healthKey = LARGE, unit == "player" and "frame.health" or "frame.healthTarget"
-	base(self, 20, "titleSmall", 12)
+	base(self, LARGE_RADIUS, "titleSmall", 12)
 	addFace(self)
 	self.chip = CreateFrame("Frame", nil, self)
 	Controls.Shape(self.chip, "secondaryContainer", 8)
@@ -362,7 +399,7 @@ local function buildLarge(self, unit)
 
 	self:RegisterEvent("UNIT_NAME_UPDATE", updateName)
 	self:RegisterEvent("UNIT_LEVEL", updateLevel)
-	HUD.States(self, unit)
+	HUD.States(self, unit, LARGE_RADIUS)
 	if Get("cast." .. unit) then
 		HUD.Castbar(self, unit)
 	end
@@ -382,6 +419,7 @@ local function joinGroup(self, unit, kind, radius, place)
 	self.Health:AddHeal()
 	HUD.GroupStates(self, radius)
 	HUD.Auras(self, unit, kind)
+	HUD.Help(self, unit, kind)
 	self:RegisterEvent("UNIT_NAME_UPDATE", updateName)
 	self:RegisterEvent("UNIT_IN_RANGE_UPDATE", updateFade)
 	self:RegisterEvent("UNIT_FLAGS", updateLife)
@@ -392,36 +430,110 @@ end
 
 local function buildParty(self, unit)
 	self.form, self.healthKey = PARTY, "group.health"
-	base(self, 16, "labelMedium", 8, 0.5)
+	base(self, LARGE_RADIUS, "labelMedium", 8)
 	addFace(self)
 	addHealthText(self, "labelSmall")
 	addPower(self, 4)
-	joinGroup(self, unit, "party", 16, arrange)
+	joinGroup(self, unit, "party", LARGE_RADIUS, arrange)
 end
 
 local function buildRaid(self, unit)
 	self.compact = true
-	base(self, 10, "labelSmall", 8, 0.5)
+	base(self, RAID, "labelSmall", 8)
 	addHealthText(self, "labelSmall")
-	joinGroup(self, unit, "raid", 10, arrangeCompact)
+	joinGroup(self, unit, "raid", RAID, arrangeCompact)
+end
+
+local function buildBoss(self, unit)
+	self.form, self.healthKey, self.arrange = BOSS, "frame.healthTarget", arrange
+	base(self, LARGE_RADIUS, "labelMedium", 8)
+	addFace(self)
+	addHealthText(self, "labelSmall")
+	addPower(self, 4)
+	self:RegisterEvent("UNIT_NAME_UPDATE", updateName)
+	HUD.States(self, unit, LARGE_RADIUS)
+	HUD.BossParts(self, unit)
+	Theme.Bind(self, repaint)
 end
 
 local frames = {}
 HUD.Frames = frames
 
+local function sizeOf(card)
+	return card.small and 132 or HUD.CARD, card.small and 44 or 72
+end
+
+-- With a large UI or a large chat, the cards on the left would lie on the chat. Then all of them
+-- move up together, in dp. HIGHEST: further than that they would stand before the character.
+local ROOM, HIGHEST = 8, 96
+local function lift()
+	local chat = _G.TonalUIChat
+	if not (chat and chat.mover) then
+		return 0
+	end
+	local left, low, wide, high = HUD.Rect(chat.mover)
+	local across, down = HUD.Root:GetSize()
+	local need = 0
+	for _, card in ipairs(CARDS) do
+		if frames[card.unit] and card.y < 0 and not T.Settings.Position(card.unit) then
+			local width, height = sizeOf(card)
+			width, height = T.dpEven(width), T.dpEven(height)
+			local x, y = (across - width) / 2 - dp(-card.x), (down - height) / 2 - dp(-card.y)
+			if card.x < 0 and x < left + wide and x + width > left and y < low + high and y + height > low then
+				need = max(need, low + high - y)
+			end
+		end
+	end
+	if need == 0 then
+		return 0
+	end
+	need = ceil(need / dp(100) * 100) + ROOM
+	return need <= HIGHEST and need or 0
+end
+HUD.CardLift = lift
+
+local lifted = 0
+local function relift()
+	local now = lift()
+	if now ~= lifted then
+		lifted = now
+		for _, card in ipairs(CARDS) do
+			if frames[card.unit] then
+				frames[card.unit].mover.update()
+			end
+		end
+		if HUD.PartyCards then
+			HUD.PartyCards.mover.update()
+		end
+		if HUD.BossCards then
+			HUD.BossCards.mover.update()
+		end
+	end
+end
+
+local function checkLift()
+	HUD.WhenSafe(relift)
+end
+
 local function spawn(card)
 	T.oUF:SetActiveStyle(card.small and "TonalUISmall" or "TonalUI")
 	local frame = T.oUF:Spawn(card.unit, card.name)
+	local width, height = sizeOf(card)
 	frame.mirrored = card.mirrored
+	if frame.Castbar and card.unit ~= "player" then
+		HUD.ArrangeCast(frame)
+	end
 	frame:SetParent(HUD.Root)
 	HUD.Movable(frame, {
 		id = card.unit,
 		words = card.words,
 		x = card.x,
-		y = card.y,
-		width = card.small and 132 or 264,
-		height = card.small and 44 or 72,
-		radius = card.small and 14 or 20,
+		upwards = function()
+			return card.y + lift()
+		end,
+		width = width,
+		height = height,
+		radius = card.small and SMALL or LARGE_RADIUS,
 		inside = card.small and arrangeSmall or arrange,
 	})
 	Theme.Bind(frame, repaint)
@@ -435,11 +547,17 @@ HUD.Part(function()
 	T.oUF:RegisterStyle("TonalUISmall", buildSmall)
 	T.oUF:RegisterStyle("TonalUIParty", buildParty)
 	T.oUF:RegisterStyle("TonalUIRaid", buildRaid)
+	T.oUF:RegisterStyle("TonalUIBoss", buildBoss)
 	for _, card in ipairs(CARDS) do
 		-- The game shows its own target of target with its target frame.
 		if Get("frame." .. card.unit) and (card.unit ~= "targettarget" or Get("frame.target")) then
 			spawn(card)
 		end
+	end
+	-- The chat is built after the cards.
+	C_Timer.After(0, checkLift)
+	for _, message in ipairs({ "HudChanged", "PlacesChanged", "SizeChanged" }) do
+		T.Listen(message, checkLift)
 	end
 	if not frames.targettarget then
 		return

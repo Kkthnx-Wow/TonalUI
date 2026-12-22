@@ -1,6 +1,6 @@
 --[[-----------------------------------------------------------------------------
 	The small signs on a card: combat, resting, PvP, leader, elite and rare, raid
-	marker, the outline for threat, ready checks, resurrections, combo points and the
+	marker, the outline for threat, ready checks, resurrections and the
 	mood of a hunter's pet.
 -----------------------------------------------------------------------------]]
 
@@ -8,9 +8,6 @@ local _, T = ...
 
 local HUD, Values, Controls, Size, dp = T.HUD, T.Values, T.Controls, T.Size, T.dp
 local ipairs = ipairs
-
-local POINTS = 5
-local PILL, PILL_GAP, PILL_RADIUS = 40, 4, 4
 
 -- ---------------------------------------------------------------------------
 -- Signs at the portrait
@@ -23,6 +20,8 @@ end
 
 local function newSign(self, corner)
 	local sign = CreateFrame("Frame", nil, self)
+	-- Above the line and the icons of auras.
+	sign:SetFrameLevel(self:GetFrameLevel() + 5)
 	sign.ring, sign.corner = self.ring, corner
 	Controls.Shape(sign, "surfaceContainerHighest", 9)
 	sign.glyph = Controls.Glyph(sign, "star", 13, "onSurface", true)
@@ -54,23 +53,35 @@ end
 
 local function arrangeMarker(marker)
 	marker:SetSize(dp(marker.size), dp(marker.size))
-	marker:SetPoint("CENTER", marker.ring, marker.edge, 0, 0)
+	marker:SetPoint("CENTER", marker.ring, marker.edge, marker.left and -dp(marker.left) or 0, 0)
 end
 
--- It sits on an edge of another part, or in the middle of it.
-local function addMarker(self, on, edge, size)
+-- It sits on an edge of another part, or in the middle of it. left: how far beside that.
+local function addMarker(self, on, edge, size, left)
 	local above = CreateFrame("Frame", nil, self)
 	above:SetAllPoints(self)
 	above:SetFrameLevel(self:GetFrameLevel() + 5)
 	local marker = above:CreateTexture(nil, "OVERLAY")
-	marker.ring, marker.edge, marker.size = on, edge, size
+	marker.ring, marker.edge, marker.size, marker.left = on, edge, size, left
 	marker:Hide()
 	Size.Bind(marker, arrangeMarker)
 	self.RaidTargetIndicator = marker
 end
 
-local function addThreat(self, radius)
-	self.threat = Controls.Outline(self, "danger", radius, 2, 2)
+local function arrangeThreat(place)
+	place:SetPoint("TOPLEFT", place.card, "TOPLEFT", dp(place.inset), -dp(place.inset))
+	place:SetPoint("BOTTOMRIGHT", place.card, "BOTTOMRIGHT", -dp(place.inset), dp(place.inset))
+end
+
+-- inset: how far inside the card, which leaves room for the line of a debuff (see EDGE in Auras.lua).
+local function addThreat(self, radius, inset)
+	local place = self
+	if inset then
+		place = CreateFrame("Frame", nil, self)
+		place.card, place.inset = self, inset
+		Size.Bind(place, arrangeThreat)
+	end
+	self.threat = Controls.Outline(place, "danger", radius - (inset or 0), 2, 2)
 	self.threat:Hide()
 	self:RegisterEvent("UNIT_THREAT_SITUATION_UPDATE", updateThreat)
 	self:RegisterEvent("PLAYER_REGEN_ENABLED", updateThreat, true)
@@ -94,7 +105,24 @@ local ANSWERS = {
 	waiting = { "hourglass_top", "onSurfaceVariant" },
 }
 
+-- From the right edge of a card to the sign, in dp.
+local NOTICE_EDGE = 6
+-- A raid card keeps its upper right corner free, for the debuff the player can remove (see raid
+-- in Auras.lua) and for the sign, which covers it while it is there. In dp: what the name leaves
+-- free, half the sign, and how far it stands from the edges.
+HUD.CORNER = 24
+local TINY, TINY_EDGE = 9, 4
 local noticed, notices, clearing = {}, CreateFrame("Frame"), nil
+
+-- Without a portrait the sign stands at the right edge, and the words make room for it.
+local function makeRoom(self)
+	if self.compact or self.ring and T.Settings.Get("group.portrait") then
+		return
+	end
+	local shown = self.notice:IsShown()
+	local taken = dp(NOTICE_EDGE) + 2 * dp(12) + dp(4)
+	self.healthText:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(shown and taken or dp(self.form.far)), -dp(self.form.text))
+end
 
 local function updateNotice(self)
 	local answer = ANSWERS[self.answer]
@@ -103,6 +131,7 @@ local function updateNotice(self)
 	else
 		show(self.notice, Values.Rising(self.unit))
 	end
+	makeRoom(self)
 end
 
 local function askAll()
@@ -145,13 +174,15 @@ notices:SetScript("OnEvent", function(_, event)
 end)
 
 local function arrangeNotice(notice)
-	notice:SetSize(2 * dp(12), 2 * dp(12))
+	local half = dp(notice.card.compact and TINY or 12)
+	notice:SetSize(2 * half, 2 * half)
 	notice:ClearAllPoints()
-	if notice.card.ring and T.Settings.Get("group.portrait") then
+	if notice.card.compact then
+		notice:SetPoint("TOPRIGHT", notice.card, "TOPRIGHT", -dp(TINY_EDGE), -dp(TINY_EDGE))
+	elseif notice.card.ring and T.Settings.Get("group.portrait") then
 		notice:SetPoint("CENTER", notice.card.ring, "CENTER", 0, 0)
 	else
-		-- Leaves the name readable.
-		notice:SetPoint("RIGHT", notice.card, "RIGHT", -dp(6), 0)
+		notice:SetPoint("RIGHT", notice.card, "RIGHT", -dp(NOTICE_EDGE), 0)
 	end
 end
 
@@ -164,8 +195,9 @@ local function addNotice(self)
 	local notice = CreateFrame("Frame", nil, self)
 	notice:SetFrameLevel(self:GetFrameLevel() + 6)
 	notice.card = self
-	Controls.Shape(notice, "surfaceContainerHighest", 12)
-	notice.glyph = Controls.Glyph(notice, "check", 18, "onSurface", true)
+	-- On a raid card it covers the icon of a debuff, corners included.
+	Controls.Shape(notice, "surfaceContainerHighest", self.compact and 4 or 12)
+	notice.glyph = Controls.Glyph(notice, "check", self.compact and 14 or 18, "onSurface", true)
 	notice.glyph:SetPoint("CENTER")
 	notice:Hide()
 	Size.Bind(notice, arrangeNotice)
@@ -173,98 +205,45 @@ local function addNotice(self)
 	noticed[#noticed + 1] = self
 end
 
+HUD.MakeRoom = makeRoom
+
 T.Listen("HudChanged", function()
 	for _, card in ipairs(noticed) do
 		arrangeNotice(card.notice)
+		makeRoom(card)
 	end
 end)
-
--- ---------------------------------------------------------------------------
--- Combo points
--- ---------------------------------------------------------------------------
-
-local function arrangePills(combo)
-	local width, gap, height = dp(PILL), dp(PILL_GAP), 2 * dp(PILL_RADIUS)
-	combo:SetSize(POINTS * width + (POINTS - 1) * gap, height)
-	combo:SetPoint("BOTTOM", combo.card, "TOP", 0, dp(8))
-	for i, pill in ipairs(combo.pills) do
-		pill:SetSize(width, height)
-		pill:SetPoint("LEFT", combo, "LEFT", (i - 1) * (width + gap), 0)
-	end
-end
-
--- A status bar decides whether a pill is filled, so the number may be hidden.
-local function newPill(combo, i)
-	local pill = CreateFrame("StatusBar", nil, combo)
-	pill:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-	pill:GetStatusBarTexture():SetAlpha(0)
-	pill:SetMinMaxValues(i - 1, i)
-	Controls.Shape(pill, "surfaceContainerHighest", PILL_RADIUS)
-	local clip = CreateFrame("Frame", nil, pill)
-	clip:SetClipsChildren(true)
-	clip:SetAllPoints(pill:GetStatusBarTexture())
-	local full = CreateFrame("Frame", nil, clip)
-	full:SetAllPoints(pill)
-	Controls.Shape(full, "tertiary", PILL_RADIUS)
-	pill.clip = clip
-	return pill
-end
-
-local function updateCombo(self)
-	local points = Values.Combo()
-	self.combo:SetShown(points ~= nil)
-	if points ~= nil then
-		for _, pill in ipairs(self.combo.pills) do
-			pill:SetValue(points)
-		end
-	end
-end
-
-local function addCombo(self)
-	local combo = CreateFrame("Frame", nil, self)
-	combo.card, combo.pills = self, {}
-	for i = 1, POINTS do
-		combo.pills[i] = newPill(combo, i)
-	end
-	self.combo = combo
-	Size.Bind(combo, arrangePills)
-	self:RegisterEvent("UNIT_POWER_UPDATE", updateCombo)
-	self:RegisterEvent("UNIT_DISPLAYPOWER", updateCombo)
-	self:RegisterEvent("PLAYER_TARGET_CHANGED", updateCombo, true)
-	-- Points that move to another target keep their number, so no power event comes.
-	self:RegisterEvent("COMBO_TARGET_CHANGED", updateCombo, true)
-end
 
 -- ---------------------------------------------------------------------------
 -- For the cards
 -- ---------------------------------------------------------------------------
 
-function HUD.States(self, unit)
+-- radius: that of the card, for the line around it.
+function HUD.States(self, unit, radius)
 	self.status = newSign(self, "TOPLEFT")
 	self:RegisterEvent("UNIT_FLAGS", updateStatus)
 	self:RegisterEvent("UNIT_FACTION", updateStatus)
 	addRank(self)
 	addMarker(self, self.ring, "TOP", 20)
 	if unit == "player" then
-		addThreat(self, 20)
+		addThreat(self, radius)
 		self:RegisterEvent("PLAYER_UPDATE_RESTING", updateStatus, true)
 		self:RegisterEvent("PLAYER_REGEN_DISABLED", updateStatus, true)
 		self:RegisterEvent("PLAYER_REGEN_ENABLED", updateStatus, true)
-		if Values.HasCombo() then
-			addCombo(self)
-		end
+		HUD.Resources(self)
 	end
 end
 
 -- For party and raid cards. A card without a portrait has no room for the leader's crown.
 function HUD.GroupStates(self, radius)
-	addThreat(self, radius)
+	addThreat(self, radius, 1)
 	addNotice(self)
 	if self.ring then
 		addRank(self)
 		addMarker(self, self.ring, "TOP", 18)
 	else
-		addMarker(self, self.Health, "CENTER", 14)
+		-- Three heals over time begin right of the middle.
+		addMarker(self, self.Health, "CENTER", 14, 10)
 	end
 end
 
@@ -282,9 +261,7 @@ function HUD.UpdateStates(self)
 	if self.threat then
 		updateThreat(self)
 	end
-	if self.combo then
-		updateCombo(self)
-	end
+	HUD.UpdateResources(self)
 end
 
 -- ---------------------------------------------------------------------------

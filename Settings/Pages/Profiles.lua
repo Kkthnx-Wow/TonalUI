@@ -22,8 +22,31 @@ local function askName(title, suggestion, copyFrom)
 			name = name:gsub("|", ""):match("^%s*(.-)%s*$")
 			if name == "" then
 				return L["Enter a name"]
-			elseif not Settings.Create(name, copyFrom) then
+			elseif name == L["Default"] or not Settings.Create(name, copyFrom) then
 				return L["This name is already taken"]
+			end
+			Settings.Switch(name)
+			Controls.Snack(format(L["Profile %s created"], name))
+		end,
+	})
+end
+
+local function askImport()
+	Controls.OpenDialog({
+		title = L["Import a profile"],
+		text = L["Paste the text of a profile. It becomes a new profile, and yours stay as they are. Helpers stay off."],
+		field = "",
+		letters = 40000,
+		label = L["Text of the profile"],
+		yes = L["Import"],
+		onConfirm = function(text)
+			local name, n = L["Imported"], 1
+			while text ~= "" and Settings.Has(name) do
+				n = n + 1
+				name = L["Imported"] .. " " .. n
+			end
+			if not Settings.Import(name, text) then
+				return L["This is not the text of a profile"]
 			end
 			Settings.Switch(name)
 			Controls.Snack(format(L["Profile %s created"], name))
@@ -72,7 +95,7 @@ local function profileRow(page, i)
 		mark.check:SetPoint("CENTER")
 		row = Controls.ListItem(page.card, {
 			title = "",
-			height = 64,
+			height = 72,
 			trailing = mark,
 			onClick = function(self)
 				Settings.Switch(self.profile)
@@ -97,8 +120,13 @@ local function build(page, column)
 		local name = Settings.Current()
 		askName(L["Copy this profile"], format(L["%s copy"], shownName(name)), name)
 	end, "content_copy"))
+	buttons:Add(Controls.Button(buttons, "outlined", L["Export"], function()
+		T.Chat.CopyLine(shownName(Settings.Current()), Settings.Export())
+	end, "arrow_upward"))
+	buttons:Add(Controls.Button(buttons, "outlined", L["Import"], askImport, "arrow_downward"))
 	buttons:Add(Controls.Button(buttons, "outlined", L["Reset"], askReset, "refresh"))
 	page.delete = buttons:Add(Controls.Button(buttons, "outlined", L["Delete"], askDelete, "delete"))
+	page.why = column:Add(Layout.Text(column, "bodyMedium", "onSurfaceVariant", L["The Default profile cannot be deleted."]), 8)
 	page.card = column:Add(Layout.Card(column, 0, 4, 0), 16)
 end
 
@@ -114,6 +142,7 @@ local function refresh(page)
 		page.profiles[i].off = true
 	end
 	page.delete:SetUsable(current ~= "Default")
+	page.why.off = current ~= "Default"
 end
 
 T.Pages.Register({

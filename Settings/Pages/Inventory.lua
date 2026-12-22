@@ -18,7 +18,13 @@ T.Pages.Register({
 	build = function(page, column)
 		Layout.Options(page, column, L["Show"], { "inventory.on" })
 		Layout.Reload(page, column)
-		Layout.Options(page, column, L["Bags"], { "inventory.view", "inventory.columns" })
+		Layout.Options(page, column, L["Bags"], { "inventory.view", "inventory.columns" }, "inventory.on")
+		Layout.Options(page, column, L["Your characters"], { "records.on", "records.tip" })
+		local flow = column:Add(Layout.Flow(column), 16)
+		flow:Add(T.Controls.Button(flow, "tonal", L["Look through all items"], function()
+			T.Window.Toggle()
+			T.Inventory.Browse.Open()
+		end))
 		column:Add(Layout.Text(column, "bodyMedium", "onSurfaceVariant", L["Alt-click an item to make it a favorite, again to mark it as junk, and once more to clear the mark. Marked junk is never sold by TonalUI."]))
 	end,
 	refresh = Layout.RefreshReload,

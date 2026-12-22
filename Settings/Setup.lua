@@ -7,7 +7,7 @@
 local _, T = ...
 
 local Controls, Layout, L, dp = T.Controls, T.Layout, T.L, T.dp
-local ipairs = ipairs
+local ipairs, InCombatLockdown = ipairs, InCombatLockdown
 local add = T.Options.Register
 
 -- Only used here. Developer options and these have no page, so the search does not find them.
@@ -102,7 +102,14 @@ T.Pages.Register({
 	end,
 })
 
-local PARTS = { "bars.on", "status.on", "map.on", "chat.on", "tip.on", "buffs.on", "tracker.on", "plate.on", "notify.on", "character.on", "bags.on", "bank.on", "inspect.on", "gamemenu.on" }
+-- What is always there, what opens for the character, for other people, for trade, and the rest.
+local PARTS = {
+	{ L["On the screen"], { "bars.on", "status.on", "map.on", "chat.on", "tip.on", "buffs.on", "tracker.on", "plate.on", "notify.on", "boss.on", "meter.on", "loot.on", "notices.on" } },
+	{ L["Your character"], { "character.on", "bags.on", "bank.on", "spells.on", "professions.on", "collections.on", "legacy.on", "worldmap.on" } },
+	{ L["Other players"], { "friends.on", "guild.on", "vault.on", "finder.on", "inspect.on", "manager.on", "scoreboard.on" } },
+	{ L["In towns"], { "talk.on", "merchant.on", "mail.on", "trainer.on", "auction.on" } },
+	{ L["Menus and small windows"], { "gamemenu.on", "menus.on", "popups.on", "dialogs.on", "tools.on", "chatsettings.on" } },
+}
 
 T.Pages.Register({
 	id = "setup.parts",
@@ -113,17 +120,20 @@ T.Pages.Register({
 	desc = L["What TonalUI takes over"],
 	build = function(page, column)
 		text(column, L["Turn off what you would rather keep in the game's look or leave to another addon. These need a reload, which comes at the end."])
-		Layout.Options(page, column, L["Parts"], PARTS)
+		for _, part in ipairs(PARTS) do
+			Layout.Options(page, column, part[1], part[2])
+		end
 	end,
 })
 
--- The tabs the chat setup makes, as a row of small cards.
+-- The tabs the chat setup makes, as a row of small cards. Not in the colors of a button or a
+-- chosen chip, since they only show.
 local function tabs(column)
 	local flow = column:Add(Layout.Flow(column))
 	for _, words in ipairs({ L["General"], L["Log"], L["Whispers"], L["Trade"], L["Loot"] }) do
 		local chip = CreateFrame("Frame", nil, flow)
-		Controls.Shape(chip, "secondaryContainer", 8)
-		chip.label = Controls.Label(chip, "labelLarge", "onSecondaryContainer", words)
+		Controls.Shape(chip, "surfaceContainerHighest", 8)
+		chip.label = Controls.Label(chip, "labelLarge", "onSurface", words)
 		chip.label:SetPoint("CENTER")
 		T.Size.Bind(chip, function(self)
 			self:SetSize(math.ceil(self.label:GetStringWidth()) + 2 * dp(12), T.dpEven(32))
@@ -143,7 +153,7 @@ T.Pages.Register({
 		text(column, L["Your chat gets these tabs. Whispers, trade and loot each have their own, so the first tab stays readable."])
 		local card = column:Add(Layout.Card(column, 16, 16, 16))
 		tabs(card)
-		Layout.Options(page, column, L["Chat"], { "setup.chat", "game.chatClassColorOverride", "game.showTimestamps" })
+		Layout.Options(page, column, L["Chat"], { "setup.chat", "messages.on", "game.chatClassColorOverride", "game.showTimestamps" })
 	end,
 })
 
@@ -156,7 +166,8 @@ T.Pages.Register({
 	desc = L["A few the game leaves off"],
 	build = function(page, column)
 		text(column, L["Options of the game itself, for all your characters. They show how the game has them now."])
-		Layout.Options(page, column, L["Game settings"], { "game.autoLootDefault", "game.ActionButtonUseKeyDown", "game.cameraDistanceMaxZoomFactor", "game.nameplateShowEnemies" })
+		Layout.Options(page, column, L["Game settings"], { "game.autoLootDefault", "game.ActionButtonUseKeyDown", "game.cameraDistanceMaxZoomFactor" })
+		Layout.Options(page, column, L["Nameplates"], { "game.nameplateShowEnemies" })
 	end,
 })
 
@@ -181,7 +192,7 @@ T.Pages.Register({
 		end
 	end,
 	refresh = function(page)
-		local words = T.HUD.NeedsReload() and L["Some of your choices need a reload. The button below does it."] or L["Everything is in place."]
+		local words = (chatDone or T.HUD.NeedsReload()) and L["Some of your choices need a reload. The button below does it."] or L["Everything is in place."]
 		if chatDone then
 			words = L["Your chat windows are set up."] .. " " .. words
 		end
@@ -194,6 +205,12 @@ local STEPS = { "setup.welcome", "setup.size", "setup.parts", "setup.chat", "set
 -- ---------------------------------------------------------------------------
 -- Running it
 -- ---------------------------------------------------------------------------
+
+-- The chat setup changes tables of the game's chat windows. Until a reload the game would take
+-- them for ours, which can stop it from showing lines it keeps secret.
+local function needsReload()
+	return chatDone or T.HUD.NeedsReload()
+end
 
 local function last(at)
 	return at == #STEPS
@@ -213,7 +230,7 @@ function Setup.Start()
 		steps = STEPS,
 		next = function(at)
 			if last(at) then
-				return T.HUD.NeedsReload() and L["Reload now"] or L["Done"]
+				return needsReload() and L["Reload now"] or L["Done"]
 			end
 			return L["Next"]
 		end,
@@ -236,8 +253,9 @@ function Setup.Start()
 		done = function(skipped)
 			T.Settings.SetSetupDone()
 			if skipped then
-				print("TonalUI: " .. L["Setup closed. /tonal setup opens it again"])
-			elseif T.HUD.NeedsReload() then
+				-- The chat was set up on an earlier step.
+				print("TonalUI: " .. (needsReload() and L["Setup closed. What you changed takes effect after /reload. /tonal setup opens it again"] or L["Setup closed. /tonal setup opens it again"]))
+			elseif needsReload() then
 				ReloadUI()
 			end
 		end,
@@ -245,7 +263,7 @@ function Setup.Start()
 end
 
 -- Once for each character, a few seconds after the world appears, never in a fight or a film.
-local waiting = false
+local waiting, postponed = false, false
 
 local function startWhenCalm()
 	if T.Settings.IsSetupDone() or T.Window.InSetup() then
@@ -255,8 +273,25 @@ local function startWhenCalm()
 		waiting = true
 		return
 	end
-	T.HUD.WhenSafe(Setup.Start)
+	-- One question at a time: which interface should run comes first.
+	if T.HUD.IsAsking() then
+		postponed = true
+		return
+	end
+	-- After the fight everything above is asked again: the player may have opened it by hand.
+	if InCombatLockdown() then
+		T.HUD.WhenSafe(startWhenCalm)
+		return
+	end
+	Setup.Start()
 end
+
+T.Listen("ConflictAnswered", function()
+	if postponed then
+		postponed = false
+		startWhenCalm()
+	end
+end)
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")

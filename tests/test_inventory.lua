@@ -358,7 +358,9 @@ test("a slot shows its item, and changes while the window is open", function()
 end)
 
 test("while closed nothing is read; opening shows what came meanwhile", function()
-	local client, _, env = login()
+	local client, T, env = login()
+	-- What is kept for the other characters is read on its own.
+	T.Settings.Set("records.on", false)
 	env.ToggleBackpack()
 	env.ToggleBackpack()
 	client.reads = 0

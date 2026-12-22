@@ -41,11 +41,6 @@ function Lb.Short(t, now)
 	return shortDate(t)
 end
 
-function Lb.UntilMidnight(now)
-	local d = date("*t", now)
-	return time({ year = d.year, month = d.month, day = d.day + 1, hour = 0 }) - now
-end
-
 -- One line about a person from Contacts:Person, or nil when the game says nothing.
 function Lb.About(person)
 	if not person.known then
@@ -62,16 +57,3 @@ function Lb.About(person)
 	return who and where and L["%s, %s"]:format(who, where) or who or where
 end
 
-local LETTER = "^[%z\1-\127\194-\244][\128-\191]*"
-
--- The first letters of the first two words, or nil.
-function Lb.Initials(name)
-	if type(name) ~= "string" or issecretvalue(name) or name:find("|", 1, true) then
-		return nil
-	end
-	local first, second = name:match("^%s*(%S+)%s*(%S*)")
-	if not first then
-		return nil
-	end
-	return ((first:match(LETTER) or "") .. (second:match(LETTER) or "")):upper()
-end

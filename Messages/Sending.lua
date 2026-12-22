@@ -7,6 +7,12 @@ M.Sending = S
 S.MAX_BYTES = 255
 
 local drafts = {}
+-- What was sent last to each person.
+local lastSent = {}
+
+M:On("CHAT_REMOVED", function(key)
+	drafts[key], lastSent[key] = nil, nil
+end)
 -- The name to whisper for a chat that is not saved yet, by chat key.
 local known = {}
 
@@ -56,7 +62,14 @@ function S:GetDraft(key)
 	return drafts[key]
 end
 
-local function done(key)
+-- The game could not deliver it: the words are there to send again, unless new ones are written.
+function S:Returned(key)
+	drafts[key] = drafts[key] or lastSent[key]
+	lastSent[key] = nil
+end
+
+local function done(key, text)
+	lastSent[key] = text
 	M.Incoming:NoteSent(key, GetServerTime())
 	drafts[key] = nil
 	return true
@@ -88,7 +101,7 @@ function S:Send(key, text)
 		if not C_BattleNet.SendWhisper(id, text) then
 			return false, "failed"
 		end
-		return done(key)
+		return done(key, text)
 	end
 
 	local chat = M.History:Get(key)
@@ -97,5 +110,5 @@ function S:Send(key, text)
 		return false, "failed"
 	end
 	C_ChatInfo.SendChatMessage(text, "WHISPER", nil, name)
-	return done(key)
+	return done(key, text)
 end

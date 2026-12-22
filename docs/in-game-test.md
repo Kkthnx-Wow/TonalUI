@@ -279,8 +279,134 @@ New files and the changed icon fonts need a full restart of the game, not only `
 
 Type `/tonal gallery`. The page shows each control in each state. Type it again to hide the page.
 
+## After the improvement pass
+
+1. `/tonal setup`, press Next, then Skip. Type `/tonal`: it opens on Appearance, not on a setup step.
+2. `/tonal move`: the upright bars are marked with their number. Turn on bar 6, make it large and drag it away: bars 4 and 5 move at once.
+3. `/tonal bind`, then `/tonal move`: bind mode closes.
+4. Drag a slider in `/tonal`, press Escape with the mouse button still down and move the mouse: the option stops changing.
+5. Post a notification (a whisper with Messages off, for example) and keep the pointer away: it leaves by itself. Let more than three come in, clear the list, close a card: no old one follows.
+6. Messages on: open a conversation, hide the interface with Alt+Z, get a whisper, show it again: the whisper is there and counts as read. The "New messages" line stays above the first new one.
+7. In a raid, or a party without portraits, do a ready check: the sign does not cover the names.
+8. Hold a button of the Escape menu down: it gets lighter.
+9. With nameplates showing, change the game's own UI scale without a reload and click the outer edges of a nameplate. The bag numbers keep their size.
+10. Messages off: click a whisper card, press Escape, then type `/cast` and `/target` commands. Is one refused?
+11. Log in with old, unread mail. Does a "New mail" card appear?
+12. Open a conversation of a few hundred messages. Does the game stall for a moment?
+
+## After the Material 3 pass
+
+Close the game completely first: there are new files.
+
+1. `/tonal gallery`: click quickly on a few buttons. A circle grows from the pointer to the edge and fades, also after a short click. The corners stay as they are.
+2. Hold a button, move the pointer off it and let go. Nothing stays lit.
+3. Switches: the handle glides, with a soft disc around it under the pointer.
+4. Look at the corners of the settings window, quick settings, the Escape menu and the cards on the screen, on snow or sand. The shadow follows the corners and shows no dark edge beside them.
+5. Open the settings in German at UI size 140%. No button or row is cut off or lies on another.
+6. Delete a profile: the dialog is as wide as its words. Escape closes it.
+7. Turn the wheel in a long settings page, slowly and fast. It follows at once and does not swing past the end.
+8. Bars that show under the pointer: they fade in and out evenly.
+9. Options, "Reduce motion": everything jumps to its place.
+10. Character window, bags, bank and Escape menu: titles, corners and lit buttons match each other. Hold down the arrows of the item list, the model buttons and "New set": each gets lighter.
+11. Open the bags and the character window in a fight and click through them. No "blocked" message may appear.
+12. Move the experience bar with `/tonal move`: the upright bars follow a moment later, not on every step.
+
+## Friends, guild and conversations
+
+Turn Missive off and `Conversations window` on for steps 4 to 9.
+
+1. Point at the friends and the guild item in the status bar. A card opens below. Move onto the card: it stays. Move away: it closes.
+2. Click someone who is online. A conversation opens, or the chat field with their name while Messages is off. Right-click someone in this game: they are invited.
+3. Do step 1 and 2 in a fight. No "blocked" message may appear. A click on the item itself still opens the game's window.
+4. `/tonal messages`, then type part of a name in the search bar: conversations, friends and guild members show, and at the end "Write to ...".
+5. Write to someone you have no conversation with. The first message has to reach them, also with a surname.
+6. Right-click a conversation: pin it, then delete it. Escape closes the question first, then the window.
+7. Look at the head of a conversation with a friend: level, class and place are right, also a while after they moved.
+8. Right-click a player in the world, in the group and in the friends list: "Open in Messages" is there. Then invite someone from the same menu: it must still work.
+9. Key bindings, AddOns: set the key for the conversations and press it, also in a fight.
+
+## The game's windows
+
+Close the game completely first: there are new files. Options, Windows turns each of them off on its own.
+
+1. Friends: the dots lie inside the cards, search and Filter are equally high, invite buttons are ours, also dimmed. Scroll down and up: nothing is left over from another row. Look at the raid tab too.
+2. Guild without a guild: round portrait, blue "Join or Create Community", a panel on both sides. With a guild: chat, member list, information.
+3. Map: title beside the book, the button for the large map looks like the close button. Make it large and small again, also in a fight. Search field, number of quests and gear are on one line. Open a quest with rewards.
+4. Look at another zone: do the ornaments at the corners of the map change with it? If they stay, they are part of the window.
+5. Talk to someone with a quest, close the window, then open the same quest in the log. The text is readable both times. Again with "Quests and conversations" off, and with the map off.
+6. Spellbook and talents: spend a point and take it back, change the set, cast from the book, drag a spell onto a bar. Also open them for the first time in a fight.
+7. Professions: names are complete, bars match their numbers, also after closing and opening. Craft something, also several at once.
+8. Merchant: buy, sell, buy back, repair. Trade with someone: items on both sides, accept.
+9. Mail: read a letter, take what is in it, send one with an item and money. Open the mailbox for the first time in a fight if you can.
+10. Looking For Group: every page, choose roles, list yourself and take it back, search, whisper and invite someone, look up who is online.
+11. In all of them no "blocked" message may appear, and no text throws a shadow except on colored bars.
+
+## Auras, icons and coins
+
+Close the game completely first: there are new files.
+
+1. Target someone with many buffs. The first icon starts where the card starts, the eighth ends where it ends, with even gaps. The same for debuffs over a nameplate, also after changing the width of nameplates.
+2. Party cards side by side: debuffs lie below each card, from end to end.
+3. Every icon in a button, a switch and a tab stands in the middle, and none shows as three dots.
+4. Switches, color swatches and portraits have smooth round edges.
+5. Gold, silver and copper are our flat coins: in the bags, at a merchant, in the mail, in tooltips and in the status bar.
+6. Class icons are the new set (options, "Look of class icons": Bold).
+7. With guild names on, a friend's guild is smaller and grey below the name.
+8. Looking For Group: tank, healer, damage and newcomer have our round icons, on your own page, in the list and in its tooltip. The boxes to tick work.
+9. Target a warrior or rogue out of combat: the empty bar begins at the same place as the health bar.
+
+## After the second improvement pass
+
+1. Go into a dungeon with `/console scriptErrors 1`. Open Looking For Group, search, and point at a listing. Then point at the guild item in the status bar. No error may show.
+2. Whisper with someone in our messages window for a while. New lines appear at once, in order, none twice.
+3. Fight someone who casts: the castbar of your target has its icon under the portrait, and bar and name end where those of the card do. Your own castbar ends before the debuffs of the target.
+4. In a group: debuffs of a member stand in two rows of two beside the card and touch nothing else.
+5. Run `/tonal setup`, go two steps on, press Alt+Z twice. The setup is still at its step.
+6. In a fight, change an option of the game on our pages, such as the time of messages. The switch stays, and it applies after the fight.
+7. Accept a quest from someone with the quest log open beside it, then close either. The text is light on our card and dark on the game's paper, never the other way round.
+8. Out of combat, with an enemy nameplate and a debuff on it, type `/run local p=C_NamePlate.GetNamePlates()[1] print(p.unitFrame.card.auras:IsProtected())` and tell us the answer.
+
+## Healing on party and raid cards
+
+1. As someone who can remove debuffs, in a party and in a raid: when a member gets a debuff you can remove, the card gets a line in its color (magic, curse, poison, disease). It goes when the debuff goes. A debuff you cannot remove gives no line.
+2. Do that during a fight, and also while someone joins or leaves. The line stays with the right person.
+3. As a priest, druid, shaman or paladin, cast your heals over time on a member. They show on the lower edge of the card, only yours, and darken as they run out. Tell us which of your spells are missing.
+4. Let someone use a strong protection, such as Shield Wall. It shows on the portrait, in a raid left of the debuff. Tell us which ones are missing.
+5. Turn each of the three off under "Party and raid", "Healing", once out of combat and once in it. In combat the change comes after the fight.
+6. With a macro using `[@mouseover]`, point at one of these icons on a card and use it. It must reach the member. The icons on a card have no tooltip any more, for this reason.
+7. Let a member with such a debuff be attacked. The red line for threat shows inside the colored one.
+
+## Windows straightened
+
+1. Talk to a quest giver and open a merchant and a trainer. The X stands on the line of the title.
+2. Put several items up for auction in one go. Bar, icon and X stand on one line.
+3. Report a player. The text does not touch the left edge of its field.
+4. At a merchant look at a rare item, at a trainer at something you cannot afford. The colored words are easier to read on the darker cards.
+
 ## If something looks wrong
 
 Type `/tonal test` for the bare drawing test. It helps to tell whether a shape, a font or a control is at fault.
 
 Please send a screenshot of `/tonal` and one of the gallery, taken while a ripple shows if you can, and any error message.
+
+## Class resources and nameplates
+
+1. **Rogue, or druid in cat form:** hit an enemy. The points show above your card and below the plate of the target. Take another target: the row moves there. Let the enemy cast: its castbar stands below the points.
+2. **Shaman:** drop totems. Four pills above your card in the color of the element drain with the time left. Point at one for its name. Replace one, let one run out, use the recall.
+3. **Druid:** go into bear and cat form. A third, blue bar shows your mana. It goes away outside a form.
+4. **Crowd control:** a stun, fear or sheep, from you or from someone in the group, shows left of the plate with its time. Also try an enemy whose plate appears in the middle of a fight.
+5. **Buffs to remove:** with a priest, shaman or mage in the group, an enemy that buffs itself shows that buff at the right end of the row.
+6. **Casts:** below a castbar stands whom the spell is meant for. The line around it is red when that is you.
+7. **Group:** health bars are blue when all is well, yellow and orange when you are about to pull, red when you did. As a tank blue means you hold it.
+8. Turn each of these off under Nameplates and Player and target, also in a fight. There must be no error.
+
+## Questie's tracker
+
+Needs Questie. Do `/reload` first.
+
+1. Quests lie on a dark card, zones and the list have pills, and texts use our font. Nothing overlaps, also with long objectives.
+2. Click the pill of the list, of a zone and the arrow of a quest: each folds and opens, and the card follows.
+3. Click the round button beside a quest: it lights up and the map shows that quest. Click again to end it.
+4. With a quest item: use it from the tracker in and out of a fight. No "blocked" message.
+5. In a fight, get progress on a quest: the numbers change and keep their color.
+6. Hold Ctrl and drag the tracker, then change its text sizes in Questie's options.

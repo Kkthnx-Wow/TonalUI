@@ -273,7 +273,7 @@ HUD.Part(function()
 		return
 	end
 	card = CreateFrame("Button", "TonalUIExperience", HUD.Root)
-	HUD.Backdrop(card, 8, 0.2)
+	HUD.Backdrop(card, 8, 1)
 	card.lines = { newLine(), newLine() }
 	read()
 	shown = #rows

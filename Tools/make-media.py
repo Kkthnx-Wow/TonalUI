@@ -21,9 +21,9 @@ FONTS, SHAPES, LICENSES = (ROOT / "Media" / name for name in ("Fonts", "Shapes",
 
 ICONS = """account_circle chevron_left checkroom monitoring pets handshake logout power_settings_new code add apps map toolbar arrow_back arrow_downward arrow_drop_down arrow_forward arrow_upward assignment auto_stories back_hand backpack bedtime cardiology chat check
 chevron_right close collections_bookmark content_copy crown dark_mode delete diamond do_not_disturb_on edit extension flag grid_view group groups handyman help
-history_edu home hourglass_top info keyboard keyboard_arrow_down keyboard_arrow_up light_mode location_on location_searching lock mail menu menu_book more_vert music_note
+history_edu home hourglass_top info keyboard keyboard_arrow_down keyboard_arrow_up location_on location_searching lock mail menu menu_book more_vert music_note
 notifications open_with paid palette person refresh remove search sentiment_dissatisfied sentiment_neutral sentiment_satisfied settings shield shopping_cart skull sort zoom_in zoom_out undo redo restart_alt star
-swords tune volume_up warning wifi""".split()
+swords tune volume_up wifi""".split()
 
 # Radii in pixels. A file is exactly two corners wide, because the game shrinks the corners of one that is larger
 # than the place it is drawn in. Files have to be a power of two. Anything between uses the next larger one, scaled down.
@@ -47,6 +47,14 @@ def rename(font, name):
     for record in list(font["name"].names):
         if record.nameID in (1, 3, 4, 6, 16):
             font["name"].setName(name.replace(" ", "") if record.nameID == 6 else name, record.nameID, record.platformID, record.platEncID, record.langID)
+
+
+def narrow(font):
+    """An icon's text box is exactly as wide as the icon. The sign claims a little less, so that
+    rounding never makes it too wide for its box, which the game would answer with dots. Nothing
+    follows a sign, so its picture stays the same."""
+    for glyph, (advance, bearing) in font["hmtx"].metrics.items():
+        font["hmtx"].metrics[glyph] = (advance * 9 // 10, bearing)
 
 
 def save(mask, path):
@@ -83,6 +91,65 @@ def window_shapes():
     save(ring.resize((256, 256), Image.BOX), SHAPES / "Track.tga")
 
 
+def small_circles():
+    # For what is drawn small. The game takes no smaller copy of a picture by itself.
+    for size in (32, 64, 128):
+        big = Image.new("L", (size * 16,) * 2, 0)
+        ImageDraw.Draw(big).ellipse((8, 8, size * 16 - 9, size * 16 - 9), fill=255)
+        save(big.resize((size, size), Image.BOX), SHAPES / f"Circle{size}.tga")
+
+
+def menu_signs():
+    """The signs in the game's menus, 32 pixels because they are drawn at about 28."""
+    def sign(name, paint):
+        big = Image.new("L", (640, 640), 0)
+        paint(ImageDraw.Draw(big))
+        save(big.resize((32, 32), Image.BOX), SHAPES / f"Menu-{name}.tga")
+
+    # Checkbox: 18 dp in a square of 20, corners and line of 2. Radio button: 20 dp, line 2, dot 10.
+    box, corner = (32, 32, 607, 607), 64
+    circle = (4, 4, 635, 635)
+
+    def ticked(draw):
+        draw.rounded_rectangle(box, corner, fill=255)
+        draw.line([(150, 330), (265, 445), (490, 215)], fill=0, width=64, joint="curve")
+
+    def ring(draw):
+        draw.ellipse(circle, fill=255)
+        draw.ellipse((68, 68, 571, 571), fill=0)
+
+    def dot(draw):
+        ring(draw)
+        draw.ellipse((160, 160, 479, 479), fill=255)
+
+    def empty(draw):
+        draw.rounded_rectangle(box, corner, fill=255)
+        draw.rounded_rectangle((96, 96, 543, 543), 1, fill=0)
+
+    sign("Ticked", ticked)
+    sign("Box", empty)
+    sign("Ring", ring)
+    sign("Dot", dot)
+    sign("Line", lambda draw: draw.rectangle((0, 300, 639, 339), fill=255))
+    # arrow_right of the Material icons: a triangle from 10,7 to 15,12 to 10,17 in 24.
+    sign("Arrow", lambda draw: draw.polygon([(267, 187), (400, 320), (267, 453)], fill=255))
+
+
+# Rim, face and the bar on it.
+COINS = {"Gold": ("#B8860B", "#F2C14E", "#FFE7A6"), "Silver": ("#7C858C", "#C3CAD0", "#F1F4F6"), "Copper": ("#8F4A25", "#D0855A", "#F3BE9E")}
+
+
+def coins():
+    """Flat coins: a darker rim, the face, and an upright bar as the mark of a coin."""
+    for name, (rim, face, mark) in COINS.items():
+        big = Image.new("RGBA", (1024, 1024), rim + "00")
+        draw = ImageDraw.Draw(big)
+        draw.ellipse((32, 32, 991, 991), fill=rim)
+        draw.ellipse((144, 144, 879, 879), fill=face)
+        draw.rounded_rectangle((440, 320, 583, 703), 72, fill=mark)
+        big.convert("RGBa").resize((32, 32), Image.BOX).convert("RGBA").save(SHAPES / f"Coin-{name}.tga", format="TGA", compression=None)
+
+
 def main(source):
     for folder in (FONTS, SHAPES, LICENSES):
         folder.mkdir(parents=True, exist_ok=True)
@@ -103,6 +170,7 @@ def main(source):
         font = instantiateVariableFont(font, {"FILL": fill, "GRAD": 0, "opsz": 24, "wght": 400})
         fit_line(font)
         rename(font, "TonalUI Icons " + name)
+        narrow(font)
         font.save(FONTS / f"Icons-{name}.ttf")
 
     for old in (*SHAPES.glob("Round*.tga"), *SHAPES.glob("Ring*.tga")):
@@ -120,8 +188,11 @@ def main(source):
     # A clear edge, so nothing bleeds when the circle is used as a mask.
     ImageDraw.Draw(circle).ellipse((16, 16, 2031, 2031), fill=255)
     save(circle.resize((256, 256), Image.BOX), SHAPES / "Circle.tga")
+    small_circles()
+    coins()
 
     window_shapes()
+    menu_signs()
 
     # The tail of a speech bubble: twice as wide as high, with a round tip.
     tail = Image.new("L", (512, 256), 0)

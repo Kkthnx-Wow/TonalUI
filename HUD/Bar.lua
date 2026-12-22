@@ -8,7 +8,7 @@
 local _, T = ...
 
 local Theme, Size, Media, dp = T.Theme, T.Size, T.Media, T.dp
-local UnitHealthPercent = UnitHealthPercent
+local ipairs, UnitHealthPercent, UnitPowerPercent = ipairs, UnitHealthPercent, UnitPowerPercent
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local GAP, TRACK, COMING, LOW = 4, 0.3, 0.5, 0.25
@@ -26,6 +26,9 @@ local function layout(self)
 	self.track:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, 0)
 	Media.Round(self.activeShape, radius)
 	Media.Round(self.trackShape, radius)
+	if self.whole then
+		Media.Round(self.whole, radius)
+	end
 	if self.over then
 		Media.Round(self.over, radius)
 	end
@@ -46,6 +49,9 @@ local methods = {}
 function methods:SetLook(r, g, b)
 	self.activeShape:SetVertexColor(r, g, b)
 	self.trackShape:SetVertexColor(r, g, b)
+	if self.whole then
+		self.whole:SetVertexColor(r, g, b)
+	end
 	if self.coming then
 		self.comingShape:SetVertexColor(r, g, b)
 	end
@@ -85,6 +91,37 @@ function methods:ShowLow(unit)
 		self.over:SetAlpha(UnitHealthPercent(unit, true, lowCurve))
 	else
 		self.over:SetAlpha(0)
+	end
+end
+
+-- One curve for the whole track, one for the track behind a gap.
+local noneCurve
+
+-- For power whose amount the game hides: an empty bar has no gap before its track. unit nil
+-- goes back to the plain track.
+function methods:ShowNone(unit)
+	if not self.whole then
+		self.whole = shape(self.clip)
+		self.whole:SetVertexColor(self.trackShape:GetVertexColor())
+		Media.Round(self.whole, dp(self.thick / 2))
+		noneCurve = noneCurve or {}
+		for i, ends in ipairs({ { TRACK, 0 }, { 0, TRACK } }) do
+			if not noneCurve[i] then
+				local curve = C_CurveUtil.CreateCurve()
+				curve:SetType(Enum.LuaCurveType.Step)
+				curve:AddPoint(0, ends[1])
+				curve:AddPoint(0.001, ends[2])
+				noneCurve[i] = curve
+			end
+		end
+	end
+	-- The answer is hidden, so it must not pass through "and" or "or".
+	if unit then
+		self.whole:SetAlpha(UnitPowerPercent(unit, nil, true, noneCurve[1]))
+		self.trackShape:SetAlpha(UnitPowerPercent(unit, nil, true, noneCurve[2]))
+	else
+		self.whole:SetAlpha(0)
+		self.trackShape:SetAlpha(TRACK)
 	end
 end
 

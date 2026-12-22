@@ -5,18 +5,18 @@
 
 local _, T = ...
 
-local L, HUD, Shell, Controls, Size, dp = T.L, T.HUD, T.Shell, T.Controls, T.Size, T.dp
+local L, HUD, Shell, Size, dp = T.L, T.HUD, T.Shell, T.Size, T.dp
 local ipairs, max, min, ceil, floor, sort, hooksecurefunc = ipairs, math.max, math.min, math.ceil, math.floor, table.sort, hooksecurefunc
-local After, InCombatLockdown = C_Timer.After, InCombatLockdown
+local After = C_Timer.After
 
 -- In dp.
-local CELL, GAP, PAD, COLUMNS, RADIUS = 32, 4, 8, 4, 20
+local CELL, GAP, PAD, COLUMNS, RADIUS = 32, 4, 8, 4, 16
 -- Seconds until it closes by itself.
 local AWAY, TICK = 1.5, 0.25
 -- In the units of the game. Buttons around the map are this large.
 local LEAST, MOST = 15, 45
 
-local tray, corner
+local tray, corner, icons
 local held, list = {}, {}
 
 -- ---------------------------------------------------------------------------
@@ -24,10 +24,6 @@ local held, list = {}, {}
 -- ---------------------------------------------------------------------------
 
 local arranging, pending
-
-local function mayMove(frame)
-	return not (InCombatLockdown() and frame:IsProtected())
-end
 
 local function place(button, index)
 	local step, size = dp(CELL) + dp(GAP), dp(CELL)
@@ -38,6 +34,14 @@ local function place(button, index)
 		button:SetParent(tray)
 		button:SetFrameLevel(tray:GetFrameLevel() + 2)
 	end
+	-- Some are set to show only while the pointer is on the map, and would be holes in here.
+	local name = icons and button:GetName():match("^LibDBIcon10_(.+)")
+	if name and button.showOnMouseover then
+		icons:ShowOnEnter(name, false)
+	end
+	-- Dragging one along the edge of the map makes no sense in here, and some set it again.
+	button:SetScript("OnDragStart", nil)
+	button:SetScript("OnDragStop", nil)
 	button:SetScale(scale)
 	button:ClearAllPoints()
 	local x = dp(PAD) + (index - 1) % COLUMNS * step + size / 2
@@ -64,7 +68,7 @@ local function arrange()
 	for _, button in ipairs(list) do
 		if button:IsShown() then
 			count = count + 1
-			if mayMove(button) then
+			if HUD.MayMove(button) then
 				-- One odd button must not stop the others.
 				T.SafeCall(place, button, count)
 			else
@@ -109,14 +113,12 @@ local function hold(button)
 	for _, method in ipairs({ "Show", "Hide", "SetShown", "SetPoint", "SetParent" }) do
 		hooksecurefunc(button, method, later)
 	end
-	-- Dragging one along the edge of the map makes no sense any more.
-	button:SetScript("OnDragStart", nil)
-	button:SetScript("OnDragStop", nil)
 	later()
 end
 
+-- A protected button would make the tray protected too, which could not close in combat then.
 local function isButton(frame)
-	if held[frame] or frame:IsForbidden() or not mayMove(frame) then
+	if held[frame] or frame:IsForbidden() or frame:IsProtected() then
 		return false
 	end
 	local name = frame:GetName()
@@ -186,7 +188,7 @@ HUD.Part(function()
 	tray:SetFrameStrata("HIGH")
 	tray:SetClampedToScreen(true)
 	tray:EnableMouse(true)
-	HUD.Backdrop(tray, RADIUS, 0.5)
+	HUD.Backdrop(tray, RADIUS)
 	tray:Hide()
 	corner = Shell.Map.NewCorner("BOTTOMRIGHT", "extension", toggle, L["Buttons of addons"])
 	corner:Hide()
@@ -200,8 +202,6 @@ HUD.Part(function()
 			ticker = nil
 		end
 	end)
-	Size.Bind(tray, arrange)
-	T.Listen("PlacesChanged", later)
 
 	look()
 	-- Most addons make theirs while they load, some a little later.
@@ -212,8 +212,10 @@ HUD.Part(function()
 	watcher:SetScript("OnEvent", function()
 		After(1, look)
 	end)
-	local icons = LibStub and LibStub("LibDBIcon-1.0", true)
+	icons = LibStub and LibStub("LibDBIcon-1.0", true)
 	if icons then
 		icons.RegisterCallback(tray, "LibDBIcon_IconCreated", look)
 	end
+	Size.Bind(tray, arrange)
+	T.Listen("PlacesChanged", later)
 end)

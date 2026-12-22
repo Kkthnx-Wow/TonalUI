@@ -348,3 +348,38 @@ test("a click on a whisper starts the answer, from the card and from the list", 
 	equal(rows(env)[2].state.usable, true)
 	noErrors(client)
 end)
+
+test("cards that wait give way to clear all, do not disturb and a fight", function()
+	for _, case in ipairs({ "clear", "seen", "quiet", "combat" }) do
+		local T, client, env = start()
+		for i = 1, 5 do client:event("CHAT_MSG_WHISPER", "hello " .. i, "Friend" .. i) end
+		client:event("READY_CHECK", "Torvald", 30)
+		wait(client, 1)
+		if case == "clear" then T.Notify.Clear()
+		elseif case == "seen" then T.Notify.SeeAll()
+		elseif case == "quiet" then client.shell.quiet = true
+		else client.combat = true end
+		client:click(cards(env)[1])
+		wait(client, 1)
+		local shown = cards(env)
+		equal(#shown, case == "combat" and 3 or 2, case)
+		if case == "combat" then equal(shown[3].title.text, "Ready check") end
+		noErrors(client)
+	end
+end)
+
+test("a card that was closed early and used again stays its full time", function()
+	local T, client, env = start()
+	client:event("CHAT_MSG_WHISPER", "one", "Aelwyn")
+	wait(client, 2)
+	cards(env)[1].close:GetScript("OnClick")(cards(env)[1].close)
+	wait(client, 0.5)
+	equal(#cards(env), 0)
+	client:event("CHAT_MSG_WHISPER", "two", "Borin")
+	wait(client, T.Settings.Get("notify.time") - 1)
+	-- The time of the first card is over by now, that of the second is not.
+	equal(#cards(env), 1)
+	wait(client, 5)
+	equal(#cards(env), 0)
+	noErrors(client)
+end)

@@ -100,10 +100,6 @@ function Theme.Primary(r, g, b, dark)
 	return Color.FromHCT(hue, chroma < COLORLESS and 12 or 36, dark and 80 or 40)
 end
 
-function Theme.Seed()
-	return seed()
-end
-
 function seed()
 	if T.Settings.Get("theme.seed") == "custom" then
 		return Color.FromHex(T.Settings.Get("theme.color"))

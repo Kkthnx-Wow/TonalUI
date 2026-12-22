@@ -6,9 +6,9 @@
 
 local _, T = ...
 
-local L, HUD, Shell, Controls, Size, Spring, dp, dpEven = T.L, T.HUD, T.Shell, T.Controls, T.Size, T.Spring, T.dp, T.dpEven
+local L, HUD, Shell, Controls, Size, Tween, dp, dpEven = T.L, T.HUD, T.Shell, T.Controls, T.Size, T.Tween, T.dp, T.dpEven
 local ipairs, pairs, tinsert, tremove, floor, max, min = ipairs, pairs, table.insert, table.remove, math.floor, math.max, math.min
-local issecretvalue, InCombatLockdown, GetTime = issecretvalue, InCombatLockdown, GetTime
+local issecretvalue, InCombatLockdown, GetTime, After = issecretvalue, InCombatLockdown, GetTime, C_Timer.After
 local Get = T.Settings.Get
 
 local Notify = {}
@@ -34,7 +34,7 @@ local entries = {}
 
 -- The game hides this while it locks chat. Then the last known state counts.
 local quiet = false
-local function isQuiet()
+function Shell.IsQuiet()
 	local now = UnitIsDND("player")
 	if not issecretvalue(now) then
 		quiet = now and true or false
@@ -110,26 +110,30 @@ local function paintDisc(disc, glyph, danger)
 	Controls.Paint(glyph, danger and "onErrorContainer" or "onSecondaryContainer")
 end
 
--- The time a card stays runs out while the pointer is away.
-local function expire(timer)
-	local card = timer.card
-	if card.wait ~= timer then
-		return
-	end
-	if card:IsMouseOver() then
-		card.wait = C_Timer.NewTimer(1, expire)
-		card.wait.card = card
-	else
-		dismiss(card)
-	end
+-- The time a card stays runs out while the pointer is away. Each wait has a number, so one that
+-- the card no longer needs does nothing.
+local function await(card, seconds)
+	local turn = card.turn + 1
+	card.turn = turn
+	After(seconds, function()
+		if card.turn ~= turn then
+			return
+		end
+		if card:IsMouseOver() then
+			await(card, 1)
+		else
+			dismiss(card)
+		end
+	end)
 end
 
 local function newCard()
 	local card = CreateFrame("Button", nil, holder)
+	card.turn = 0
 	card:SetFrameLevel(holder:GetFrameLevel() + 2)
 	card:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	card.shape = Controls.Shape(card, "surfaceContainerHigh", RADIUS)
-	Controls.Shadow(card, 0.5, 0.8)
+	Controls.Elevate(card, 3)
 	card.disc = CreateFrame("Frame", nil, card)
 	card.discShape = Controls.Shape(card.disc, "secondaryContainer", DISC / 2)
 	card.glyph = Controls.Glyph(card.disc, "notifications", ICON, "onSecondaryContainer", true)
@@ -152,10 +156,10 @@ local function newCard()
 			entry.open()
 		end
 	end)
-	card.move = Spring.New("spatial", 0, function(value)
+	card.move = Tween.New("move", 0, function(value)
 		card:SetPoint("TOP", holder, "TOP", 0, -floor(value + 0.5))
 	end)
-	card.fade = Spring.New("effects", 0, function(value)
+	card.fade = Tween.New("appear", 0, function(value)
 		card:SetAlpha(value)
 		if value == 0 and card.leaving then
 			release(card)
@@ -190,12 +194,11 @@ local function show(entry)
 	card:Show()
 	placeCards()
 	card.fade:To(1)
-	card.wait = C_Timer.NewTimer(Get("notify.time"), expire)
-	card.wait.card = card
+	await(card, Get("notify.time"))
 end
 
 function release(card)
-	card.leaving, card.entry, card.wait = false, nil, nil
+	card.leaving, card.entry = false, nil
 	card:Hide()
 	spare[#spare + 1] = card
 	showNext()
@@ -205,7 +208,7 @@ function dismiss(card)
 	if card.leaving or not card.entry then
 		return
 	end
-	card.leaving, card.wait = true, nil
+	card.leaving, card.turn = true, card.turn + 1
 	for i, other in ipairs(cards) do
 		if other == card then
 			tremove(cards, i)
@@ -220,9 +223,26 @@ function dismiss(card)
 	end
 end
 
+local function isHeld(entry)
+	return Shell.IsQuiet() or (InCombatLockdown() and not entry.urgent)
+end
+
+local function isListed(entry)
+	for _, other in ipairs(entries) do
+		if other == entry then
+			return true
+		end
+	end
+	return false
+end
+
+-- What was seen or cleared in the list meanwhile needs no card any more.
 function showNext()
-	if #cards < MOST and queue[1] then
-		show(tremove(queue, 1))
+	while #cards < MOST and queue[1] do
+		local entry = tremove(queue, 1)
+		if not entry.seen and isListed(entry) and not isHeld(entry) then
+			show(entry)
+		end
 	end
 end
 
@@ -250,7 +270,7 @@ function Notify.Post(entry)
 	tinsert(entries, 1, entry)
 	entries[KEEP + 1] = nil
 	T.Fire("NotificationsChanged")
-	if isQuiet() or (InCombatLockdown() and not entry.urgent) then
+	if isHeld(entry) then
 		return
 	end
 	if #cards < MOST then
@@ -386,7 +406,7 @@ local EVENTS = {
 	READY_CHECK = function(name)
 		-- As the game's own ready check window: one the player starts is not told.
 		local mine = open(name) and UnitIsUnit("player", name)
-		if mine and not issecretvalue(mine) then
+		if not issecretvalue(mine) and mine then
 			return
 		end
 		Notify.Post({ kind = "ready", icon = "check", urgent = true, title = L["Ready check"], text = from(name) })
@@ -532,11 +552,11 @@ local function buildSheet(shade)
 	sheet:SetFrameLevel(shade:GetFrameLevel() + 5)
 	sheet:SetPoint("TOPRIGHT", shade, "TOPRIGHT")
 	Controls.Shape(sheet, "surfaceContainer", SHEET)
-	Controls.Shadow(sheet, 0.5)
+	Controls.Elevate(sheet, 3, 28)
 	sheet.heading = Controls.Label(sheet, "titleSmall", "primary", L["Notifications"])
 	sheet.empty = Controls.Label(sheet, "bodyMedium", "onSurfaceVariant", L["No notifications"])
 	sheet.clear = Controls.Button(sheet, "text", L["Clear all"], Notify.Clear)
-	local fade = Spring.New("effects", 1, function(value)
+	local fade = Tween.New("appear", 1, function(value)
 		sheet:SetAlpha(value)
 	end)
 	-- After the panel's secure script, which shows the shade, has run.

@@ -166,3 +166,61 @@ test("every step fits its window in every language and size", function()
 		end
 	end
 end)
+
+test("after the setup the window opens on the settings, not on its last step", function()
+	for _, last in ipairs({ "Skip", "Done" }) do
+		local T, client, env = start({ firstRun = false })
+		T.Setup.Start()
+		T.Settings.Set("setup.chat", false)
+		for _ = 1, last == "Skip" and 1 or 5 do client:click(client:button("Next")) end
+		client:click(client:button(last))
+		client:settle()
+		env.SlashCmdList.TONALUI("")
+		equal(env.TonalUIWindow.heading.text, "Appearance", last)
+		equal(env.TonalUIWindow.bar:IsShown(), false)
+		noErrors(client)
+	end
+end)
+
+test("a setup opened by hand in a fight is not started over when the fight ends", function()
+	local _, client, env = start()
+	client.combat = true
+	wait(client, 4)
+	env.SlashCmdList.TONALUI("setup")
+	client:click(client:button("Next"))
+	client:click(client:button("Next"))
+	local step, lines = env.TonalUIWindow.heading.text, #client.printed
+	client.combat = false
+	client:event("PLAYER_REGEN_ENABLED")
+	client:settle()
+	equal(env.TonalUIWindow.heading.text, step)
+	equal(#client.printed, lines)
+	noErrors(client)
+end)
+
+test("the setup waits for the answer to which interface should run", function()
+	local T, client, env = start({ addons = { KkthnxUI = true } })
+	wait(client, 5)
+	equal(env.TonalUIConflict:IsShown(), true)
+	equal(T.Window.InSetup(), false)
+	client:click(client:button("Keep KkthnxUI"))
+	client:settle()
+	equal(env.TonalUIConflict:IsShown(), false)
+	equal(T.Window.InSetup(), true)
+	noErrors(client)
+end)
+
+test("the setup stays at its step while the game hides everything, and a chat setup alone asks for a reload", function()
+	local T, client, env = start()
+	wait(client, 4)
+	client:click(client:button("Next"))
+	env.UIParent:Hide()
+	env.UIParent:Show()
+	equal(T.Window.InSetup(), true)
+	equal(T.Settings.IsSetupDone(), false)
+	client:click(client:button("Next")); client:click(client:button("Next")); client:click(client:button("Next"))
+	client:click(client:button("Set up"))
+	client:click(client:button("Next"))
+	assert(client:button("Reload now"), "the game's chat windows are clean only after a reload")
+	noErrors(client)
+end)

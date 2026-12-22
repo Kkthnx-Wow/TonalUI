@@ -126,6 +126,25 @@ test("the typing field is above the card, in the color of the channel, and count
 	noErrors(client)
 end)
 
+test("clicking away with words in it leaves no text behind, and typing again brings them back", function()
+	local _, client, env = start()
+	local box = env.ChatFrame1.editBox
+	client:typing(env.ChatFrame1, "Hello")
+	box:SetFocus()
+	equal(box:GetAlpha(), 1)
+	box:ClearFocus()
+	equal(box:GetAlpha(), 0)
+	equal(box:GetText(), "Hello")
+	box:SetText("Hello [Linen Cloth]")
+	equal(box:GetAlpha(), 1, "a link added later is seen")
+	box:SetFocus()
+	box:ClearFocus()
+	equal(box:GetAlpha(), 0)
+	box:SetFocus()
+	equal(box:GetAlpha(), 1)
+	noErrors(client)
+end)
+
 test("it goes below the card where there is no room above", function()
 	local T, client, env = start({ set = { ["places"] = nil } })
 	local card = env.TonalUIChat
@@ -195,11 +214,11 @@ test("a click on an address opens it to copy", function()
 	client:link("addon:TonalUI:url:example.com")
 	local window = env.TonalUIChatCopy
 	equal(window:IsShown(), true)
-	equal(window.box:GetText(), "example.com")
-	equal(client.focus, window.box)
-	window.box.text = "changed"
-	window.box.scripts.OnTextChanged(window.box, true)
-	equal(window.box:GetText(), "example.com")
+	equal(window.line:GetText(), "example.com")
+	equal(client.focus, window.line)
+	window.line.text = "changed"
+	window.line.scripts.OnTextChanged(window.line, true)
+	equal(window.line:GetText(), "example.com")
 	noErrors(client)
 end)
 
@@ -295,6 +314,20 @@ test("the names stay strong with the pointer away", function()
 	client:settle()
 	equal(env.ChatFrame2Tab.Text.alpha, 1)
 	equal(env.ChatFrame2Tab.Text.ownAlpha, true)
+end)
+
+test("the combat log's tab says Log, unless the player named it", function()
+	local T, client, env = start()
+	local tab = env.ChatFrame2Tab
+	equal(tab.Text.text, "Log")
+	local short = tab:GetWidth()
+	env.FCF_SetWindowName(env.ChatFrame2, "")
+	equal(tab.Text.text, "Log", "after the game sets its name again")
+	equal(env.ChatFrame2.name, "Combat Log", "the game keeps its own name")
+	env.FCF_SetWindowName(env.ChatFrame2, "My battle notes")
+	equal(tab.Text.text, "My battle notes")
+	assert(tab:GetWidth() > short, "the tab grows with the name")
+	noErrors(client)
 end)
 
 test("the filters of the combat log are chips", function()

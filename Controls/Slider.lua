@@ -1,11 +1,22 @@
 --[[-----------------------------------------------------------------------------
-	Slider with a bar handle. Sizes: _md-comp-slider.scss.
+	Slider with a bar handle. Sizes: SliderTokens.kt of Compose Material3 1.3.2.
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
 
 local Controls, Size, dp = T.Controls, T.Size, T.dp
-local ipairs, ceil, floor, max, min = ipairs, math.ceil, math.floor, math.max, math.min
+local ipairs, pairs, ceil, floor, max, min = ipairs, pairs, math.ceil, math.floor, math.max, math.min
+
+-- The end of a side at the handle is a piece of its own, because its corners are smaller.
+local INNER = 4
+
+local function cut(part, width)
+	local inner = min(width, dp(INNER))
+	part:SetWidth(max(1, width))
+	part.inner:SetWidth(inner)
+	part.outer:SetWidth(max(1, width - inner))
+	part.outer:SetShown(width > inner)
+end
 
 local function place(self)
 	local width = self:GetWidth()
@@ -18,9 +29,9 @@ local function place(self)
 	self.handle:SetSize(self.dragging and dp(2) or T.dpEven(4), T.dpEven(44))
 	self.handle:ClearAllPoints()
 	self.handle:SetPoint("CENTER", self, "LEFT", x, 0)
-	self.left:SetWidth(max(1, x - gap))
+	cut(self.left, max(1, x - gap))
 	self.left:SetShown(x > gap)
-	self.right:SetWidth(max(1, width - x - gap))
+	cut(self.right, max(1, width - x - gap))
 	self.right:SetShown(width - x > gap)
 	self.stop:SetShown(width - x > gap + dp(12))
 end
@@ -34,7 +45,7 @@ local function resize(self)
 	self.stopFrame:SetSize(T.dpEven(4), T.dpEven(4))
 	self.stopFrame:SetPoint("CENTER", self.track, "RIGHT", -dp(8), 0)
 	self.bubble:SetHeight(T.dpEven(32))
-	self.bubble:SetPoint("BOTTOM", self.handle, "TOP", 0, dp(4))
+	self.bubble:SetPoint("BOTTOM", self.handle, "TOP", 0, dp(12))
 	place(self)
 end
 
@@ -72,8 +83,10 @@ local function setUsable(self, usable)
 	self.usable = usable
 	self:EnableMouse(usable)
 	local content = usable and 1 or Controls.DisabledContent
-	Controls.Paint(self.leftShape, usable and "primary" or "onSurface", content)
-	Controls.Paint(self.rightShape, usable and "secondaryContainer" or "onSurface", usable and 1 or 0.12)
+	for i = 1, 2 do
+		Controls.Paint(self.left.shapes[i], usable and "primary" or "onSurface", content)
+		Controls.Paint(self.right.shapes[i], usable and "secondaryContainer" or "onSurface", usable and 1 or Controls.DisabledContainer)
+	end
 	Controls.Paint(self.handleShape, usable and "primary" or "onSurface", content)
 	Controls.Paint(self.stop, usable and "primary" or "onSurface", content)
 end
@@ -90,7 +103,7 @@ local function onMouseDown(self, mouse)
 		drag(self, x)
 	end, function()
 		finish(self)
-	end)
+	end, self)
 end
 
 -- options: min, max, clean(value) -> allowed value, show(value) -> text,
@@ -107,13 +120,28 @@ function Controls.Slider(parent, options)
 	slider.track:SetPoint("RIGHT")
 	-- Each side shows its part of one full-length bar, so the outer ends stay round.
 	for _, side in ipairs({ "left", "right" }) do
+		local far, near = side == "left" and "LEFT" or "RIGHT", side == "left" and "RIGHT" or "LEFT"
+		local role = side == "left" and "primary" or "secondaryContainer"
 		local part = CreateFrame("Frame", nil, slider)
-		part:SetPoint(side == "left" and "LEFT" or "RIGHT")
-		part:SetClipsChildren(true)
-		local bar = CreateFrame("Frame", nil, part)
+		part:SetPoint(far)
+		for name, edge in pairs({ outer = far, inner = near }) do
+			local piece = CreateFrame("Frame", nil, part)
+			piece:SetPoint("TOP" .. edge)
+			piece:SetPoint("BOTTOM" .. edge)
+			piece:SetClipsChildren(true)
+			part[name] = piece
+		end
+		local bar = CreateFrame("Frame", nil, part.outer)
 		bar:SetAllPoints(slider.track)
+		-- Twice as wide as what shows of it, so that only the corners at the handle are seen.
+		local tip = CreateFrame("Frame", nil, part.inner)
+		tip:SetPoint("TOP" .. near)
+		tip:SetPoint("BOTTOM" .. near)
+		Size.Bind(tip, function(self)
+			self:SetWidth(2 * dp(INNER))
+		end)
+		part.shapes = { Controls.Shape(bar, role, 8), Controls.Shape(tip, role, 2) }
 		slider[side] = part
-		slider[side .. "Shape"] = Controls.Shape(bar, side == "left" and "primary" or "secondaryContainer", 8)
 	end
 	local dot = CreateFrame("Frame", nil, slider)
 	dot:SetAllPoints(slider.track)

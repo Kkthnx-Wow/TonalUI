@@ -11,7 +11,7 @@ local ipairs, max, abs, hooksecurefunc, InCombatLockdown = ipairs, math.max, mat
 local Get = T.Settings.Get
 
 -- In dp. INSET is how far the corner buttons stay inside the map.
-local CORNER, GLYPH, INSET, RADIUS = 28, 18, 6, 20
+local CORNER, GLYPH, INSET, RADIUS = 28, 18, 6, 16
 local CLAMP = "CLAMPTOBLACKADDITIVE"
 
 local Map = {}

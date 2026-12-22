@@ -11,8 +11,8 @@ local pairs, After = pairs, C_Timer.After
 -- How often to look whether the pointer is still there, in seconds.
 local LOOK = 0.2
 
--- bar -> its spring, and the bars under the pointer.
-local springs, under = {}, {}
+-- bar -> its movement, and the bars under the pointer.
+local reveals, under = {}, {}
 local fighting, dragging = false, false
 
 local function wanted(bar)
@@ -24,11 +24,11 @@ local function wanted(bar)
 end
 
 local function update(bar)
-	springs[bar]:To(wanted(bar))
+	reveals[bar]:To(wanted(bar))
 end
 
 function Bars.UpdateFades()
-	for bar in pairs(springs) do
+	for bar in pairs(reveals) do
 		update(bar)
 	end
 end
@@ -62,13 +62,13 @@ local function onEnter(button)
 end
 
 function Bars.AddFade(bar)
-	springs[bar] = T.Spring.New("effectsSlow", 1, function(value)
+	reveals[bar] = T.Tween.New("reveal", 1, function(value)
 		bar:SetAlpha(value)
 	end)
 	for _, button in pairs(bar.buttons) do
 		button:HookScript("OnEnter", onEnter)
 	end
-	springs[bar]:Snap(wanted(bar))
+	reveals[bar]:Snap(wanted(bar))
 end
 
 local EVENTS = {

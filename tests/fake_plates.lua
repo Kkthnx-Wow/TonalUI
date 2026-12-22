@@ -1,5 +1,5 @@
 -- The game's nameplates. client:plate("nameplate1", unit, x, y) shows one, client:unplate("nameplate1") takes it away.
--- unit.held is the player's threat on it, unit.friend makes it one that cannot be attacked.
+-- unit.held is the player's threat on it, unit.wanted means a quest is about it, unit.friend makes it one that cannot be attacked.
 return function(Fake, client, env)
 	local pool, shown, count = {}, {}, 0
 	local function nothing() end
@@ -10,6 +10,19 @@ return function(Fake, client, env)
 	env.UnitCanAttack = function(_, t) return not client.units[t].friend end
 	env.UnitGroupRolesAssigned = function() return client.role or "NONE" end
 	env.IsInGroup = env.IsInGroup or function() return client.group ~= nil end
+	-- client.stance: in the stance of a tank without the role.
+	env.PlayerUtil = { IsPlayerEffectivelyTank = function() return client.stance or env.UnitGroupRolesAssigned("player") == "TANK" end }
+	env.C_QuestLog = env.C_QuestLog or {}
+	env.C_QuestLog.UnitIsRelatedToActiveQuest = function(t) return client.units[t].wanted or false end
+	env.QuestDifficultyColors = { impossible = { r = 1, g = 0.1, b = 0.1 }, verydifficult = { r = 1, g = 0.5, b = 0.25 }, difficult = { r = 1, g = 0.82, b = 0 }, standard = { r = 0.25, g = 0.75, b = 0.25 }, trivial = { r = 0.5, g = 0.5, b = 0.5 } }
+	env.GetCreatureDifficultyColor = function(level)
+		local d = level - env.UnitLevel("player")
+		return env.QuestDifficultyColors[d >= 5 and "impossible" or d >= 3 and "verydifficult" or d >= -4 and "difficult" or d >= -7 and "standard" or "trivial"]
+	end
+	-- Switches kept in one value, client.bits[name][index].
+	client.bits = {}
+	env.C_CVar.GetCVarBitfield = function(name, index) return client.bits[name] and client.bits[name][index] or false end
+	env.C_CVar.SetCVarBitfield = function(name, index, on) assert(not client.combat); client.bits[name] = client.bits[name] or {}; client.bits[name][index] = on; return true end
 	local threat = env.UnitThreatSituation
 	env.UnitThreatSituation = function(t, on)
 		if not on then return threat(t) end

@@ -89,25 +89,12 @@ local function decorateRun(run, out, color)
 	out[#out + 1] = plain(sub(run, from))
 end
 
--- A coloured link, with the look's colour where it gives one. Its data and label are
--- not touched, and a colour around anything but a link stays.
-local function recolour(piece, tone)
-	local code = match(piece, "^|c(%x%x%x%x%x%x%x%x)|H") or match(piece, "^|c(n[^:|]*):|H")
-	local new = code and tone(code)
-	if type(new) == "string" and match(new, "^%x%x%x%x%x%x%x%x$") then
-		return "|c" .. new .. sub(piece, (find(piece, "|H", 3, true)))
-	end
-	return piece
-end
-
 -- Call once, on the saved text. Our own links are made here and only here, so
 -- text that already holds one was typed by someone else. Every bar in it is
 -- doubled, none of it is markup, and nothing is cut out because cutting can join
 -- the text around it into a new link. A second call would find the links of the
 -- first, take them for forged and break them. `color` is eight hex digits, ffrrggbb.
--- `tone` gets the colour the game gave a link, eight hex digits or n and a name such as
--- nIQ4, and answers with eight digits to draw it in, or nil.
-function K.Decorate(text, color, tone)
+function K.Decorate(text, color)
 	if type(text) ~= "string" or issecretvalue(text) then
 		return text
 	end
@@ -117,7 +104,7 @@ function K.Decorate(text, color, tone)
 		low = lower(text)
 	end
 	local hasAddress = find(low, "http", 1, true) or find(low, "www.", 1, true)
-	if not hasAddress and not (tone and find(text, "|c", 1, true)) and not (M.Emoji and M.Emoji.Maybe(text)) then
+	if not hasAddress and not (M.Emoji and M.Emoji.Maybe(text)) then
 		return text
 	end
 	local out, len, pos = {}, #text, 1
@@ -140,8 +127,7 @@ function K.Decorate(text, color, tone)
 		else
 			stop = math.min(bar + 1, len)
 		end
-		local piece = sub(text, bar, stop)
-		out[#out + 1] = tone and kind == "c" and sub(piece, -2) == "|r" and recolour(piece, tone) or piece
+		out[#out + 1] = sub(text, bar, stop)
 		pos = stop + 1
 	end
 	return concat(out)

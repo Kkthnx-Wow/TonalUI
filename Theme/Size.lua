@@ -16,7 +16,9 @@ root:SetAllPoints(UIParent)
 root:SetIgnoreParentScale(true)
 Size.Root = root
 
-local factor, screenHeight, screenWidth = 1, 1080, nil
+-- scale: that of the game's own frames. Ours do not follow it, but some of the game's do that
+-- we size, such as nameplates and the buttons of bags.
+local factor, screenHeight, screenWidth, scale = 1, 1080, nil, nil
 
 -- A size in dp as whole pixels. Something that should be seen never becomes 0.
 function T.dp(n)
@@ -46,19 +48,27 @@ local function update()
 	if not height or height <= 0 then
 		return
 	end
-	local now = height / 1080 * T.Settings.Get("size.scale")
-	if now ~= factor or height ~= screenHeight or width ~= screenWidth then
-		factor, screenHeight, screenWidth = now, height, width
+	local now, theirs = height / 1080 * T.Settings.Get("size.scale"), UIParent:GetEffectiveScale()
+	if now ~= factor or height ~= screenHeight or width ~= screenWidth or theirs ~= scale then
+		factor, screenHeight, screenWidth, scale = now, height, width, theirs
 		root:SetScale(768 / height)
 		resize()
 		T.Fire("SizeChanged")
+		return true
 	end
+end
+
+-- Everything measures its texts again, although no size changed.
+function Size.Again()
+	resize()
+	T.Fire("SizeChanged")
 end
 
 T.Listen("Ready", function()
 	root:SetScale(768 / screenHeight)
-	update()
-	resize()
+	if not update() then
+		resize()
+	end
 	root:RegisterEvent("UI_SCALE_CHANGED")
 	root:RegisterEvent("DISPLAY_SIZE_CHANGED")
 	root:SetScript("OnEvent", update)

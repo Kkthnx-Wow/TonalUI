@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 160 160" width="1024" height="1024"><defs><filter id="o" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="3.6" result="d"/><feFlood flood-color="#14161a"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#o)">
+<path d="M22 66v36M38 78v40M90 78v40M106 66v36M54 96v24M74 96v24" stroke="#a51c22" stroke-width="9" stroke-linecap="round"/>
+<path d="M64 8l50 26-10 44-26 4-14 26-14-26-26-4L14 34z" fill="#d42a2c" stroke="#f7c93b" stroke-width="9" stroke-linejoin="round"/><path d="M64 20v66M34 40l18 8M94 40l-18 8" stroke="#8f1219" stroke-width="7" stroke-linecap="round"/>
+<circle cx="43" cy="56" r="10" fill="#f7c93b"/><circle cx="85" cy="56" r="10" fill="#f7c93b"/><circle cx="43" cy="56" r="4" fill="#3a0d10"/><circle cx="85" cy="56" r="4" fill="#3a0d10"/>
+</g></svg>

@@ -115,6 +115,7 @@ return function(Fake, client, env)
 		tab:SetSize(64, 32)
 		tab:CreateTexture():SetTexture("stone")
 		tab.Text = tab:CreateFontString(nil, nil, "GameFontNormalSmall")
+		tab.label = tab.Text
 		tab.Text:SetText(title)
 		tab.Text:SetPoint("CENTER", 0, -5)
 		env.CreateFrame("Frame", name .. "TabFlash", tab)
@@ -141,6 +142,12 @@ return function(Fake, client, env)
 	selected = first
 	env.FCFDock_AddChatFrame(dock, first)
 	env.FCFDock_AddChatFrame(dock, build(2, "Combat Log"))
+	env.COMBAT_LOG = "Combat Log"
+	env.FCF_SetWindowName = function(frame, title)
+		if not title or title == "" then title = env.COMBAT_LOG end
+		frame.name = title
+		env[frame:GetName() .. "Tab"].Text:SetText(title)
+	end
 
 	-- Windows beyond the second are closed and kept for later, as FCF_ResetChatWindows does.
 	local closed = {}

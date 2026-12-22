@@ -6,7 +6,7 @@ Roboto (Media/Fonts/Roboto-*.ttf)
 
 Material Symbols Rounded (Media/Fonts/Icons-*.ttf)
   Copyright Google LLC. Apache License 2.0, see Apache-2.0.txt.
-  Changed: reduced to the icons in use, one outlined and one filled version.
+  Changed: reduced to the icons in use, one outlined and one filled version, with narrower text widths.
 
 material-color-utilities (Theme/Color.lua, Theme/Palette.lua)
   Copyright 2021 Google LLC. Apache License 2.0, see Apache-2.0.txt.

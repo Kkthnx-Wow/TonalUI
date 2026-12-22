@@ -38,6 +38,7 @@ test("the experience bar shows experience and what is rested, under bar 1", func
 	equal(bar.most, 10000)
 	equal(bar.HealingAll.value, 3000)
 	equal(env.MainStatusTrackingBarContainer:IsVisible(), false)
+	env.SecondaryStatusTrackingBarContainer:UpdateShownState()
 	card.scripts.OnEnter(card)
 	has(client:tip(), "4,200 / 10,000 (42%)")
 	has(client:tip(), "3,000 (30%)")
@@ -146,6 +147,19 @@ local function items(env)
 	return found
 end
 
+-- What the card of people says, row by row.
+local function people(client, env, id)
+	local button = items(env)[id].button
+	button.scripts.OnEnter(button)
+	local card, lines = env.TonalUIPeople, {}
+	equal(card:IsShown(), true)
+	lines[1] = card.title:GetText() .. " | " .. card.count:GetText() .. (card.note:IsShown() and "\n" .. card.note:GetText() or "")
+	for _, row in ipairs(card.list.content.children) do
+		if row.person and row:IsShown() then lines[#lines + 1] = row.name:GetText() .. " | " .. row.place:GetText() end
+	end
+	return table.concat(lines, "\n") .. "\n" .. card.hint:GetText(), card
+end
+
 local function point(client, env, id)
 	local button = items(env)[id].button
 	button.scripts.OnEnter(button)
@@ -167,8 +181,8 @@ test("the status bar shows time, place and numbers", function()
 	equal(at.armor.label.text, "88%")
 	equal(at.latency.label.text, "50 ms")
 	equal(at.mail:IsVisible(), false)
-	has(point(client, env, "friends"), "Kess | Westfall")
-	has(point(client, env, "friends"), "Ilo | Friend#1")
+	has(people(client, env, "friends"), "Kess | Westfall")
+	has(people(client, env, "friends"), "Ilo | Friend#1")
 	equal(client:tip():find("Away#1"), nil)
 	has(point(client, env, "armor"), "[Item 1] | 88%")
 	has(point(client, env, "bags"), "23 / 34")
@@ -176,6 +190,87 @@ test("the status bar shows time, place and numbers", function()
 	has(point(client, env, "clock"), "15:32")
 	has(point(client, env, "zone"), "Stormwind City")
 	noErrors(client)
+end)
+
+test("items of the status bar can stand on any side and in any order", function()
+	local T, client, env = start()
+	local at, Shell = items(env), T.Shell
+	local function ids(zone) return table.concat(Shell.Order()[zone], ",") end
+	equal(ids("middle"), "")
+	assert(at.clock.x < at.date.x and at.date.x < at.zone.x)
+	Shell.MoveItem("date", -1)
+	equal(ids("left"), "date,clock,zone,coords,experience")
+	assert(at.date.x < at.clock.x)
+	Shell.MoveItem("date", -1)
+	equal(ids("left"), "date,clock,zone,coords,experience", "the first stays first")
+	Shell.MoveItem("clock", "middle")
+	equal(ids("middle"), "clock")
+	near(at.clock.x + at.clock.width / 2, T.HUD.Root:GetWidth() / 2, 1, "middle of the screen")
+	equal(select(2, at.clock.button:GetPoint()), env.TonalUIStatusBar)
+	Shell.MoveItem("fps", "left")
+	assert(at.fps.x > at.zone.x and at.fps.x < at.clock.x)
+	-- What a later version adds stands at the end of its own side, and nonsense does no harm.
+	T.Settings.Set("status.order", "zone,nothing,zone;clock;fps")
+	equal(ids("left"), "zone,date,coords,experience")
+	assert(ids("right"):find("^fps,mail"))
+	T.Settings.Set("status.order", "")
+	equal(ids("middle"), "")
+	noErrors(client)
+end)
+
+test("nothing on the status bar covers another item, wherever they stand", function()
+	local T, client, env = start({ shell = { ammo = 150 } })
+	for _, id in ipairs({ "experience", "itemlevel", "ammo" }) do T.Settings.Set("status." .. id, true) end
+	local at = items(env)
+	equal(at.itemlevel.label.text, "60.3"); equal(at.ammo.label.text, "150"); equal(at.ammo.label.role, "danger")
+	for _, order in ipairs({ "", "clock;date,zone,money,bags;", ";clock,date,zone,coords,mail,friends,guild,money,messages,bags,armor,latency,fps;", "clock,date,zone,coords,mail,friends,guild,money,bags,armor;latency;fps" }) do
+		T.Settings.Set("status.order", order)
+		client:settle()
+		local shown = {}
+		for _, item in pairs(at) do if item.x then shown[#shown + 1] = item end end
+		table.sort(shown, function(a, b) return a.x < b.x end)
+		for i = 2, #shown do assert(shown[i - 1].x + shown[i - 1].width <= shown[i].x, order .. ": " .. shown[i - 1].def.id .. " covers " .. shown[i].def.id) end
+	end
+	noErrors(client)
+end)
+
+test("the page moves items between its cards", function()
+	local T, client, env = start()
+	T.Window.Open("status")
+	client:settle()
+	local row
+	for _, w in ipairs(client.widgets) do if w.kind == "FontString" and w.text == "Coordinates" and w:IsVisible() then row = w.parent end end
+	local before = row.parent
+	T.Shell.MoveItem("coords", "middle")
+	client:settle()
+	assert(row.parent ~= before and row:IsVisible())
+	noErrors(client)
+end)
+
+test("texts that were measured before the fonts were there are measured again", function()
+	local T, client, env = start({ before = function(client) client.coldFonts = true end })
+	local at = items(env)
+	equal(at.money.wide, 0)
+	assert(at.clock:GetWidth() >= 1, "a frame without width never measures its text")
+	client:update(0.2)
+	equal(at.money.wide, 0)
+	client.coldFonts = false
+	client:update(0.2)
+	client:update(0.2)
+	for _, id in ipairs({ "clock", "date", "money", "bags", "armor" }) do
+		assert(at[id].wide >= at[id].label:GetStringWidth(), id .. " has room for its text")
+	end
+	assert(at.money.x + at.money.width <= at.bags.x, "the money ends before the bags begin")
+	noErrors(client)
+end)
+
+test("money has our coins, and letters for players who asked for them", function()
+	local T, client = start()
+	local function plain(copper) return (T.Coins.Text(copper):gsub("|T.-Coin%-(%a)%a+%.tga.-|t", "%1")) end
+	equal(plain(0), "0C"); equal(plain(7), "7C"); equal(plain(100), "1S")
+	equal(plain(10000), "1G"); equal(plain(10203), "1G 2S 3C"); equal(plain(10003), "1G 3C")
+	client.cvars.colorblindMode = true
+	equal(T.Coins.Text(10203):find("Coin", 1, true), nil)
 end)
 
 test("items change with the game's events", function()
@@ -198,8 +293,8 @@ test("items change with the game's events", function()
 	equal(at.coords:IsVisible(), false)
 	s.money = s.money - 10000
 	client:event("PLAYER_MONEY")
-	has(point(client, env, "money"), "-10000c")
-	has(point(client, env, "money"), "Tester Realm | 3114500c")
+	has(point(client, env, "money"), "-1" .. T.Coins.Text(10000):sub(2))
+	has(point(client, env, "money"), "Tester Realm | " .. T.Coins.Text(3114500))
 	s.minute = 33
 	wait(client, 3)
 	equal(at.clock.label.text, "14:33")
@@ -216,16 +311,14 @@ test("friends and guild show who, with class, level and where, in this game firs
 	client.units.player.guild = "Wolves of the North"
 	local at = items(env)
 	equal(at.friends.label.text, "4")
-	local tip = point(client, env, "friends")
+	local tip = people(client, env, "friends")
 	has(tip, "|cff3fc7ebIlo|r |cff99999960|r | Ironforge")
 	has(tip, "Torvald|r |cff99999958|r |cff999999Away|r | Duskwood")
 	has(tip, "Amy#2 | Battle.net app")
 	has(tip, "Bo#3 | In a rift")
 	assert(tip:find("Ilo", 1, true) < tip:find("Torvald", 1, true), "sorted by name")
 	assert(tip:find("Torvald", 1, true) < tip:find("Amy#2", 1, true), "this game first")
-	has(tip, "In this game")
-	has(tip, "Elsewhere")
-	tip = point(client, env, "guild")
+	tip = people(client, env, "guild")
 	has(tip, "Wolves of the North | 3")
 	has(tip, "Raid at eight")
 	has(tip, "Ash|r |cff99999960|r |cff999999Away|r | Orgrimmar")
@@ -233,6 +326,53 @@ test("friends and guild show who, with class, level and where, in this game firs
 	equal(tip:find("Gone", 1, true), nil)
 	equal(tip:find("Me|r", 1, true), nil)
 	assert(tip:find("Ash", 1, true) < tip:find("Phone", 1, true) and tip:find("Phone", 1, true) < tip:find("Wren", 1, true), "by rank")
+	noErrors(client)
+end)
+
+test("a click on someone in the card whispers, a right click invites, and it goes with the pointer", function()
+	local _, client, env = start({ shell = { friends = { { "Kess Vale", "Westfall" } }, battle = { { "Friend#1", "Ilo", class = "MAGE", level = 60, tag = "Friend#1" }, { "App#2", app = true }, { "Busy#3", "Torvald", class = "MAGE", level = 60, guid = "Player-GROUPED", dnd = true } } } })
+	has(people(client, env, "friends"), "|cff999999Busy|r")
+	local function row(name)
+		local _, card = people(client, env, "friends")
+		for _, r in ipairs(card.list.content.children) do
+			if r.person and r:IsShown() and r.person.name == name then return r end
+		end
+	end
+	row("Kess Vale"):Click()
+	equal(client.tell, "Kess Vale")
+	equal(env.TonalUIPeople:IsShown(), false)
+	row("App#2"):Click()
+	equal(client.tell, "bn:App#2")
+	row("Kess Vale"):Click("RightButton")
+	row("Ilo"):Click("RightButton")
+	row("Torvald"):Click("RightButton")
+	row("App#2"):Click("RightButton")
+	equal(env.TonalUIPeople:IsShown(), true, "nothing to do, so it stays")
+	equal(table.concat(client.invited, " "), "Kess Vale 101 join 103")
+	-- The pointer is somewhere else, so the card closes and stops looking.
+	row("Ilo")
+	client.cursorX, client.cursorY = 5, 5
+	wait(client, 1)
+	equal(env.TonalUIPeople:IsShown(), false)
+	-- On the item it stays and hears who came.
+	client.cursorX, client.cursorY = items(env).friends.button:GetCenter()
+	row("Ilo")
+	client.shell.friends[2] = { "Wren Holt", "Elwynn" }
+	wait(client, 10)
+	equal(env.TonalUIPeople:IsShown(), true)
+	local seen
+	for _, r in ipairs(env.TonalUIPeople.list.content.children) do seen = seen or r.person and r:IsShown() and r.person.name == "Wren Holt" end
+	equal(seen, true, "the new one shows")
+	noErrors(client)
+end)
+
+test("a large guild scrolls in the card", function()
+	local members = {}
+	for i = 1, 40 do members[i] = { ("Member%02d"):format(i), 8, 60, "Ironforge", 1, 1 } end
+	local _, client, env = start({ shell = { guild = 41, members = members } })
+	local _, card = people(client, env, "guild")
+	assert(card:GetHeight() < 520, "fits the screen: " .. card:GetHeight())
+	equal(card.list.bar:IsShown(), true)
 	noErrors(client)
 end)
 
@@ -254,7 +394,7 @@ test("friends that the game hides are not counted and break nothing", function()
 		client.env.C_FriendList.GetNumOnlineFriends = function() return Fake.hide(3) end
 	end })
 	equal(items(env).friends.label.text, "0")
-	point(client, env, "friends")
+	people(client, env, "friends")
 	noErrors(client)
 end)
 
@@ -316,7 +456,7 @@ test("nothing asks for the time while the interface is hidden", function()
 	local asked = 0
 	env.GameTime_GetTime = function() asked = asked + 1 return "1" end
 	env.TonalUIHUD:Hide()
-	wait(client, 5)
+	wait(client, 10)
 	equal(asked, 0)
 	env.TonalUIHUD:Show()
 	wait(client, 3)
@@ -478,6 +618,11 @@ test("buttons of other addons open from the corner", function()
 	button:SetParent(env.Minimap)
 	client:update(0.01)
 	equal(button:GetParent(), tray)
+	-- Or makes it something to drag again.
+	button:SetScript("OnDragStart", function() end)
+	button:Show()
+	client:update(0.01)
+	equal(button:GetScript("OnDragStart"), nil)
 	-- It closes a while after the pointer left.
 	client.cursorX, client.cursorY = 5, 5
 	for _ = 1, 8 do client:update(0.25) end
@@ -606,7 +751,7 @@ test("a locked menu button is dimmed and tells why, and a hint shows a dot", fun
 	client:click(env.TonalUIQuickToggle)
 	client:settle()
 	local cells = {}
-	for _, w in ipairs(client.widgets) do if w.game then cells[w.game:GetName()] = w end end
+	for _, w in ipairs(client.widgets) do if w.game and w.game.GetName then cells[w.game:GetName()] = w end end
 	equal(cells.TalentMicroButton.alpha < 1, true)
 	equal(cells.SpellbookMicroButton.alpha, 1)
 	equal(cells.GuildMicroButton.dot:IsVisible(), true)
@@ -836,4 +981,33 @@ test("without the game's aura container its own buffs stay", function()
 	equal(env.DebuffFrame:IsShown(), true)
 	equal(env.TonalUIBuffs:IsVisible(), false)
 	equal(next(client.private), nil)
+end)
+
+test("the names of the guild are asked for once and show without the guild window", function()
+	local _, client, env = start({ shell = { guild = 2, members = { { "Wren Holt", 1, 42, "Elwynn", 1, 1 } } } })
+	local _, card = people(client, env, "guild")
+	equal(client.clubAsks, 1)
+	client:event("CLUB_MEMBERS_UPDATED", 7)
+	has((people(client, env, "guild")), "Wren Holt")
+	equal(client.clubAsks, 1)
+	noErrors(client)
+end)
+
+test("guild members that the game hides are left out and break nothing", function()
+	for part = 1, 3 do
+		local T, client, env = start({ shell = { guild = 3, members = { { "Wren Holt", 1, 42, "Elwynn", 1, 1 } } } })
+		local C, ask = env.C_Club, env.C_Club.GetMemberInfo
+		if part == 1 then
+			C.GetClubMembers = function() return { Fake.hide(1) } end
+		elseif part == 2 then
+			C.GetMemberInfo = function() return Fake.hide(1) end
+		else
+			C.GetMemberInfo = function(...) local info = ask(...); info.isSelf = Fake.hide(false); return info end
+		end
+		equal(#T.People.Guild(true), 0)
+		C.GetMemberInfo = ask
+		C.GetClubMembers = function() return { 1 } end
+		equal(#T.People.Guild(true), 1)
+		noErrors(client)
+	end
 end)

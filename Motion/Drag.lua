@@ -6,14 +6,14 @@ local _, T = ...
 
 local GetCursorPosition, IsMouseButtonDown = GetCursorPosition, IsMouseButtonDown
 
-local onMove, onEnd
+local onMove, onEnd, owner
 local driver = CreateFrame("Frame")
 driver:Hide()
 
 local function finish()
 	driver:Hide()
 	local done = onEnd
-	onMove, onEnd = nil, nil
+	onMove, onEnd, owner = nil, nil, nil
 	if done then
 		T.SafeCall(done)
 	end
@@ -28,7 +28,7 @@ local function move()
 end
 
 driver:SetScript("OnUpdate", function()
-	if IsMouseButtonDown("LeftButton") then
+	if IsMouseButtonDown("LeftButton") and (not owner or owner:IsVisible()) then
 		move()
 	else
 		finish()
@@ -42,12 +42,13 @@ function T.StopDrag()
 	end
 end
 
--- onMove(x, y) in pixels of the screen, now and on every frame. onEnd() once.
-function T.Drag(move_, end_)
+-- onMove(x, y) in pixels of the screen, now and on every frame. onEnd() once. The drag also ends
+-- when owner_, the control it began on, is hidden.
+function T.Drag(move_, end_, owner_)
 	if onMove then
 		finish()
 	end
-	onMove, onEnd = move_, end_
+	onMove, onEnd, owner = move_, end_, owner_
 	driver:Show()
 	move()
 end

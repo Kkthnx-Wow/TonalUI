@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="TONALUI_MESSAGES" header="TONALUI" category="ADDONS">
+		TonalUIMessagesButton:Click()
+	</Binding>
+	<Binding name="TONALUI_ITEMS" category="ADDONS">
+		TonalUI_ToggleItems()
+	</Binding>
+</Bindings>

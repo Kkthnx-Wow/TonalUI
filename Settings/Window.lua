@@ -83,6 +83,7 @@ local function listRow(i)
 		row = Controls.ListItem(frame.list.content, {
 			icon = "settings",
 			title = "",
+			radius = 28,
 			onClick = function(self)
 				self.run()
 			end,
@@ -234,11 +235,7 @@ local function endSetup(skipped)
 	end
 end
 
-local function onDragStop(self)
-	frame:StopMovingOrSizing()
-	-- The position is saved here, so the game should not keep one too.
-	frame:SetUserPlaced(false)
-	self.moving = false
+local function dropped()
 	local root = Size.Root
 	local x = frame:GetLeft() + frame:GetWidth() / 2 - root:GetWidth() / 2
 	local y = frame:GetBottom() + frame:GetHeight() / 2 - root:GetHeight() / 2
@@ -257,22 +254,11 @@ local function build()
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	Controls.Shape(frame, "surface", 28)
-	Controls.Shadow(frame, 0.6)
+	Controls.Elevate(frame, 3, 28)
 	Controls.SetOverlayHost(frame)
 
 	local handle = CreateFrame("Frame", nil, frame)
-	handle:EnableMouse(true)
-	handle:RegisterForDrag("LeftButton")
-	handle:SetScript("OnDragStart", function(self)
-		self.moving = true
-		frame:StartMoving()
-	end)
-	handle:SetScript("OnDragStop", onDragStop)
-	handle:SetScript("OnHide", function(self)
-		if self.moving then
-			onDragStop(self)
-		end
-	end)
+	Controls.Drag(handle, frame, dropped)
 	frame.handle = handle
 
 	frame.title = Controls.Label(frame, "headlineMedium", "onSurface", "TonalUI")
@@ -290,7 +276,7 @@ local function build()
 
 	frame.main = CreateFrame("Frame", nil, frame)
 	frame.main:SetFrameLevel(handle:GetFrameLevel())
-	Controls.Shape(frame.main, "surfaceContainerLow", 20)
+	Controls.Shape(frame.main, "surfaceContainerLow", 16)
 	frame.heading = Controls.Label(frame.main, "headlineSmall", "onSurface")
 	frame.close = Controls.IconButton(frame.main, "close", function()
 		frame:Hide()
@@ -318,8 +304,9 @@ local function build()
 	end)
 	frame:HookScript("OnHide", function()
 		frame.search.box:ClearFocus()
-		-- Closed some other way before the end: the setup counts as skipped.
-		if setup then
+		-- Closed some other way before the end: the setup counts as skipped. Not when the game
+		-- hides everything for a while, as for a film.
+		if setup and not frame:IsShown() then
 			endSetup(true)
 			arrange()
 		end
@@ -330,6 +317,10 @@ end
 -- Opens a page, and lights up one option on it when a key is given.
 function Window.Open(id, key)
 	local def = byId[id] or byId[current] or list[1]
+	-- The setup is over, but its last step is still the current page.
+	if not id and not setup and def.hidden then
+		def = list[1]
+	end
 	if def.shown and not def.shown() then
 		def = list[1]
 	end
@@ -358,6 +349,10 @@ function Window.Open(id, key)
 		frame.scroll:ScrollTo(0, true)
 	end
 	local row = key and page.rows[key]
+	-- What is not there while another option is off: show that one.
+	if row and row.needs and not T.Settings.Get(row.needs) then
+		row = page.rows[row.needs]
+	end
 	if row then
 		frame.scroll:Reveal(row)
 		row:Flash()
@@ -367,6 +362,7 @@ end
 -- Runs the setup in this window. spec: steps (ids of hidden pages), next(at) -> words for the
 -- main button, leave(at) -> false to stay on a step, done(skipped).
 function Window.Setup(spec)
+	Controls.CloseOverlays()
 	if not frame then
 		build()
 	end

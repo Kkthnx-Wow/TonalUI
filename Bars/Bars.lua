@@ -6,7 +6,7 @@
 local _, T = ...
 
 local L, HUD, Bars, Size, dp = T.L, T.HUD, T.Bars, T.Size, T.dp
-local ipairs, pairs, ceil, floor, max, min, select, concat = ipairs, pairs, math.ceil, math.floor, math.max, math.min, select, table.concat
+local ipairs, pairs, ceil, floor, max, min, select, tostring, concat = ipairs, pairs, math.ceil, math.floor, math.max, math.min, select, tostring, table.concat
 local GetBindingKey, SetOverrideBindingClick, ClearOverrideBindings = GetBindingKey, SetOverrideBindingClick, ClearOverrideBindings
 
 -- In dp. LOW is how far bar 1 stays above the edge of the screen, EDGE how far the upright
@@ -181,7 +181,7 @@ end
 function Bars.Reach()
 	local top = 0
 	for _, mover in ipairs(HUD.Movers) do
-		if mover.upwards and HUD.IsUsed(mover) and not T.Settings.Position(mover.id) then
+		if mover.stacked and HUD.IsUsed(mover) and not T.Settings.Position(mover.id) then
 			local _, low, _, high = HUD.Rect(mover)
 			top = max(top, low + high)
 		end
@@ -272,7 +272,7 @@ local function create(row, def)
 	local bar = CreateFrame("Frame", name, HUD.Root, "SecureHandlerStateTemplate")
 	local _, _, size = shape(def)
 	bar.def, bar.buttons = def, {}
-	HUD.Backdrop(bar, RADIUS, 0.5)
+	HUD.Backdrop(bar, RADIUS)
 	for i = 1, COUNT do
 		local button = Bars.Kit:CreateButton(bar, i, name .. "Button" .. i, Bars.Options)
 		-- Leaves a level between the card and the buttons for a glow.
@@ -289,10 +289,12 @@ local function create(row, def)
 	HUD.Movable(bar, {
 		id = def.id,
 		words = L["Action bar %s"]:format(row),
+		short = tostring(row),
 		point = def.right and "RIGHT" or "BOTTOM",
 		x = 0,
 		y = 0,
 		upwards = not def.right and upwards(row) or nil,
+		stacked = not def.right,
 		inwards = def.right and inwards(row) or nil,
 		lift = def.right and lift or nil,
 		measure = function()
@@ -326,14 +328,25 @@ local function choose()
 	end
 end
 
+-- Where an upright bar stands depends on the others, so they are placed together.
+local function placeUpright()
+	for row = 4, #DEFS do
+		local bar = Bars.List[row]
+		if bar then
+			bar.mover.update()
+		end
+	end
+end
+
 -- Makes, shows and hides bars as the options say. Not in combat.
 local function sync()
 	choose()
+	local made = false
 	for row, def in ipairs(DEFS) do
 		local on, bar = isOn(def), Bars.List[row]
 		if on and not bar then
 			create(row, def)
-			bar = Bars.List[row]
+			bar, made = Bars.List[row], true
 		end
 		if bar and def.page and bar.on ~= on then
 			bar.on = on
@@ -345,6 +358,9 @@ local function sync()
 			end
 		end
 	end
+	if made then
+		placeUpright()
+	end
 	onEvent()
 	Bars.ShowPetKeys()
 	Bars.UpdateFades()
@@ -352,11 +368,7 @@ end
 
 -- The name of another addon that draws the bars.
 function Bars.Other()
-	for _, name in ipairs(OTHERS) do
-		if C_AddOns.IsAddOnLoaded(name) then
-			return name
-		end
-	end
+	return T.HUD.Running(OTHERS)
 end
 
 function Bars.Wanted()
@@ -376,6 +388,17 @@ HUD.Part(function()
 	Bars.WatchFades()
 	-- Before the game's bars follow the new sizes.
 	T.Listen("HudChanged", sync)
+	-- A part being moved says so on every frame, and each bar places twelve buttons.
+	local waiting = false
+	T.Listen("PlacesChanged", function()
+		if not waiting then
+			waiting = true
+			C_Timer.After(0.1, function()
+				waiting = false
+				HUD.WhenSafe(placeUpright)
+			end)
+		end
+	end)
 	Bars.DressGame()
 	Bars.DressBags()
 	Bars.PlaceGame()

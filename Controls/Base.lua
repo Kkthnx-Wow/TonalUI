@@ -5,16 +5,17 @@
 
 local _, T = ...
 
-local ipairs, pairs, max, sqrt = ipairs, pairs, math.max, math.sqrt
-local Theme, Size, Media, Spring, dp = T.Theme, T.Size, T.Media, T.Spring, T.dp
+local pairs, max, sqrt = pairs, math.max, math.sqrt
+local Theme, Size, Media, Tween, dp = T.Theme, T.Size, T.Media, T.Tween, T.dp
 
 local Controls = {}
 T.Controls = Controls
 
--- Material's state layer strengths (_md-sys-state.scss).
+-- Material's state layer strengths (StateTokens.kt), and those of what cannot be used.
 local HOVER, PRESSED, FOCUSED = 0.08, 0.1, 0.1
+Controls.Hover, Controls.Pressed = HOVER, PRESSED
 Controls.DisabledContent = 0.38
-Controls.DisabledContainer = 0.1
+Controls.DisabledContainer = 0.12
 
 -- ---------------------------------------------------------------------------
 -- Painted parts
@@ -67,9 +68,16 @@ function Controls.Outline(frame, role, radius, line, level)
 	return painted(texture, role, paintTexture)
 end
 
+local function sizeCircle(self, across)
+	self:SetSize(across, across)
+	Media.Disc(self, across)
+end
+
+-- Across sets its size. With a place of another kind it needs Media.Disc.
 function Controls.Circle(frame, role, layer, level)
 	local texture = frame:CreateTexture(nil, layer or "ARTWORK", nil, level)
 	texture:SetTexture(Media.Circle)
+	texture.Across = sizeCircle
 	return painted(texture, role, paintTexture)
 end
 
@@ -116,7 +124,7 @@ local function placeShadow(self)
 	Media.Shadow(self.texture, self.size)
 end
 
--- A shadow under a frame. The frame must be at least 72 dp wide and high, times size.
+-- A shadow under a frame. The frame must be at least 56 dp wide and high, times size.
 function Controls.Shadow(frame, alpha, size)
 	local shadow = CreateFrame("Frame", nil, frame)
 	shadow.size = size or 1
@@ -127,6 +135,21 @@ function Controls.Shadow(frame, alpha, size)
 	shadow.texture:SetAlpha(alpha)
 	Size.Bind(shadow, placeShadow)
 	return shadow
+end
+
+-- Material's levels of elevation: 1, 3 and 6 dp. The game has no light that casts a shadow, so
+-- strength and size are ours: one pair for each level, small enough for a frame of 12, 28 and
+-- 37 dp.
+local LEVELS = { { 0.4, 0.2 }, { 0.4, 0.5 }, { 0.5, 0.66 } }
+
+-- The corners of the shadow shrink with it, and have to stay as round as those of the frame, or
+-- they show beside them. At full size they are 28 dp.
+local ROUND = 28
+
+-- 1: low cards on the world. 2: cards on the world, menus. 3: windows, dialogs, messages.
+function Controls.Elevate(frame, level, radius)
+	local def = LEVELS[level]
+	return Controls.Shadow(frame, def[1], max(def[2], (radius or 0) / ROUND))
 end
 
 -- ---------------------------------------------------------------------------
@@ -146,8 +169,14 @@ local function settle(self)
 		end
 	end
 	state.fade:To(strength)
-	if state.corners then
-		state.corners:To(state.pressed and state.usable and state.pressedRadius or state.layer.radius)
+end
+
+-- A short click shows the whole circle before it fades.
+local function release(state)
+	if state.grow.moving then
+		state.over = true
+	else
+		state.shine:To(0)
 	end
 end
 
@@ -173,10 +202,13 @@ local function onMouseDown(self)
 		local x, y = GetCursorPosition()
 		local width, height = self:GetWidth(), self:GetHeight()
 		state.x, state.y = x / scale - self:GetLeft(), y / scale - self:GetBottom()
-		state.reach = 2 * sqrt(width * width + height * height)
-		state.grow:Snap(0.1)
+		state.toX, state.toY = width / 2, height / 2
+		state.first, state.last = 0.3 * max(width, height), sqrt(width * width + height * height) / 2 + dp(10)
+		state.over = false
+		state.grow:Snap(0)
 		state.grow:To(1)
-		state.shine:Snap(PRESSED)
+		state.shine:Snap(0)
+		state.shine:To(PRESSED)
 	end
 end
 
@@ -185,7 +217,7 @@ local function onMouseUp(self)
 	state.pressed = false
 	settle(self)
 	if state.ripple then
-		state.shine:To(0)
+		release(state)
 	end
 end
 
@@ -196,9 +228,6 @@ local function onHide(self)
 	if state.ripple then
 		state.grow:Stop()
 		state.shine:Snap(0)
-	end
-	if state.corners then
-		state.corners:Snap(state.layer.radius)
 	end
 end
 
@@ -214,7 +243,12 @@ function methods:SetUsable(usable)
 	self.state.usable = usable
 	self:SetEnabled(usable)
 	if not usable then
+		-- The game may not tell a button that is off when the pointer leaves.
+		self.state.hovered = false
 		self.state.pressed = false
+		if self.state.ripple then
+			release(self.state)
+		end
 	end
 	settle(self)
 	if self.Restyle then
@@ -222,10 +256,37 @@ function methods:SetUsable(usable)
 	end
 end
 
--- Adds hover, focus and press to a Button. role colors the layer. shapes are the textures
--- whose corners change to pressedRadius while the button is held.
-function Controls.Interactive(frame, radius, role, shapes, pressedRadius)
-	local state = { usable = true, pressedRadius = pressedRadius }
+-- The light of hover and press has the color of what lies on the control.
+function methods:SetContent(role)
+	Controls.Paint(self.state.layer, role)
+	Controls.Paint(self.state.circle, role)
+end
+
+-- Lets a part of a window move the window. dropped() runs after, to save the place itself, so
+-- the game should not keep one too.
+function Controls.Drag(handle, window, dropped)
+	local moving = false
+	local function stop()
+		if moving then
+			moving = false
+			window:StopMovingOrSizing()
+			window:SetUserPlaced(false)
+			dropped()
+		end
+	end
+	handle:EnableMouse(true)
+	handle:RegisterForDrag("LeftButton")
+	handle:SetScript("OnDragStart", function()
+		moving = true
+		window:StartMoving()
+	end)
+	handle:SetScript("OnDragStop", stop)
+	handle:SetScript("OnHide", stop)
+end
+
+-- Adds hover, focus and press to a Button. role colors the layer: that of what lies on it.
+function Controls.Interactive(frame, radius, role)
+	local state = { usable = true }
 	frame.state = state
 	for name, method in pairs(methods) do
 		frame[name] = method
@@ -234,48 +295,31 @@ function Controls.Interactive(frame, radius, role, shapes, pressedRadius)
 	local layer = Controls.Shape(frame, role, radius, "ARTWORK", 1)
 	layer:SetAlpha(0)
 	state.layer = layer
-	state.fade = Spring.New("effectsFast", 0, function(value)
+	state.fade = Tween.New("state", 0, function(value)
 		layer:SetAlpha(value)
 	end)
 
 	local ripple = Controls.Circle(frame, role, "ARTWORK", 2)
 	ripple:SetAlpha(0)
+	state.circle = ripple
 	local mask = Media.Clip(ripple, frame)
 	if mask then
 		mask.radius = radius
 		Size.Bind(mask, roundShape)
 		state.ripple = ripple
-		state.grow = Spring.New("spatialSlow", 0, function(value)
-			local size = max(1, state.reach * value)
-			ripple:SetSize(size, size)
-			ripple:SetPoint("CENTER", frame, "BOTTOMLEFT", state.x, state.y)
-		end, 0.005)
-		state.shine = Spring.New("effectsSlow", 0, function(value)
+		state.shine = Tween.New("rippleFade", 0, function(value)
 			ripple:SetAlpha(value)
 		end)
-		state.x, state.y, state.reach = 0, 0, 1
-	end
-
-	if pressedRadius then
-		local last
-		state.corners = Spring.New("spatialFast", radius, function(value)
-			local pixels = dp(value)
-			if pixels == last then
-				return
+		-- From where it was pressed to the middle, and past every corner.
+		state.grow = Tween.New("ripple", 0, function(value)
+			local size = 2 * (state.first + (state.last - state.first) * Tween.Ease(Tween.LEGACY, value))
+			ripple:Across(size)
+			ripple:SetPoint("CENTER", frame, "BOTTOMLEFT", state.x + (state.toX - state.x) * value, state.y + (state.toY - state.y) * value)
+			if value == 1 and state.over then
+				state.over = false
+				state.shine:To(0)
 			end
-			last = pixels
-			for _, shape in ipairs(shapes) do
-				if shape.line then
-					Media.Ring(shape, pixels, dp(shape.line))
-				else
-					Media.Round(shape, pixels)
-				end
-			end
-			Media.Round(layer, pixels)
-			if mask then
-				Media.Round(mask, pixels)
-			end
-		end, 0.05)
+		end)
 	end
 
 	frame:SetScript("OnEnter", onEnter)

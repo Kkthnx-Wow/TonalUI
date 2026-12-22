@@ -47,7 +47,7 @@ local function place(frame)
 end
 
 -- Makes a frame a part that the player can move. mover: id, words, x and y from the middle of
--- the screen or from point, width and height or measure(), radius, and inside(frame) to lay out
+-- the screen or from point, width and height or measure(), radius, short for a box too narrow for words, and inside(frame) to lay out
 -- what is in it. All in dp, only measure gives pixels.
 function HUD.Movable(frame, mover)
 	frame.mover, mover.frame = mover, frame

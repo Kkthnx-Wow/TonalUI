@@ -30,6 +30,18 @@ test("every shape exists and is a TGA the game can read", function()
 		return width
 	end
 	check(T.Media.Circle)
+	for _, role in ipairs({ "TANK", "HEALER", "DAMAGER", "NEWCOMER" }) do
+		for _, size in ipairs({ 16, 33, 65, 200 }) do T.Media.Role(client.env.CreateFrame("Frame"):CreateTexture(), role, size) end
+		for _, size in ipairs({ 32, 64, 128 }) do equal(check("Media/Roles/" .. role .. "-" .. size .. ".tga"), size) end
+	end
+	local disc = client.env.CreateFrame("Frame"):CreateTexture()
+	for _, size in ipairs({ 10, 32, 33, 100, 128, 129, 300 }) do
+		T.Media.Disc(disc, size)
+		local file = check(disc.texture)
+		equal(file >= math.min(size, 256), true, "never drawn larger than the file")
+		equal(size < 17 or file > 128 or file < 2 * size, true, "nor at less than half of it")
+	end
+	for _, coin in ipairs({ "Gold", "Silver", "Copper" }) do check("Media/Shapes/Coin-" .. coin .. ".tga") end
 	local texture = client.env.CreateFrame("Frame"):CreateTexture()
 	for radius = 1, 100 do
 		T.Media.Round(texture, radius)
@@ -89,4 +101,20 @@ test("a resized screen is noticed, a minimized one is ignored", function()
 	client.env.GetPhysicalScreenSize = function() return 0, 0 end
 	client:event("DISPLAY_SIZE_CHANGED")
 	equal(T.dp(10), 10)
+end)
+
+test("small sizes stay small: the game's SetFont lifts them to 14", function()
+	local client = Fake.new()
+	local T = client:loadAll()
+	client:event("PLAYER_LOGIN")
+	local text = client.env.UIParent:CreateFontString()
+	local field = client.env.CreateFrame("EditBox", nil, client.env.UIParent)
+	field:SetTextColor(0.1, 0.2, 0.3)
+	for _, size in ipairs({ 10, 13, 14, 20 }) do
+		for _, part in ipairs({ text, field }) do
+			T.Media.Font(part, T.Media.Regular, size)
+			equal(select(2, part:GetFont()), size)
+		end
+	end
+	equal(field:GetTextColor(), 0.1)
 end)

@@ -8,11 +8,6 @@ local _, T = ...
 
 local HUD, Shell, Bars, dp = T.HUD, T.Shell, T.Bars, T.dp
 local min, pairs, hooksecurefunc = math.min, pairs, hooksecurefunc
-local InCombatLockdown = InCombatLockdown
-
-local function mayMove(frame)
-	return not InCombatLockdown() or not frame:IsProtected()
-end
 
 -- ---------------------------------------------------------------------------
 -- The upper edge
@@ -48,7 +43,7 @@ local function onMoved(frame, point, to, toPoint, x, y)
 	wanted[frame] = { point, to, toPoint, x, y }
 	if EditModeManagerFrame:IsEditModeActive() then
 		return
-	elseif mayMove(frame) then
+	elseif HUD.MayMove(frame) then
 		lower(frame)
 	else
 		HUD.WhenSafe(Shell.PlaceEdges)
@@ -73,7 +68,7 @@ local shifting
 local function shift(frame)
 	if shifting then
 		return
-	elseif not mayMove(frame) then
+	elseif not HUD.MayMove(frame) then
 		return HUD.WhenSafe(Shell.PlaceEdges)
 	end
 	local scale = Bars.Scaled(frame)

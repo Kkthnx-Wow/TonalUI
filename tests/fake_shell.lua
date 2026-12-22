@@ -33,18 +33,28 @@ return function(Fake, client, env, options)
 		local f = s.battle[i]
 		if not f then return nil end
 		local here = not f.app and not f.game
-		return { accountName = f[1], isAFK = f.afk or false, isDND = false, gameAccountInfo = { characterName = f[2], isOnline = not f.offline,
+		return { accountName = f[1], battleTag = f.tag, isAFK = f.afk or false, isDND = f.dnd or false, gameAccountInfo = { characterName = f[2], isOnline = not f.offline, gameAccountID = 100 + i, playerGuid = f.guid,
 			clientProgram = f.app and "App" or f.game and "D4" or "WoW", wowProjectID = here and 1 or nil, richPresence = f.game,
 			classFilename = here and f.class or nil, characterLevel = f.level, areaName = f.zone, isGameAFK = false, isGameBusy = false } }
 	end }
 	-- members: { name, class id, level, zone, presence (1 online, 2 app, 3 offline, 4 away), rank }
 	env.Enum.ClubMemberPresence = { Unknown = 0, Online = 1, OnlineMobile = 2, Offline = 3, Away = 4, Busy = 5 }
+	-- Without names until someone asks for them: client.clubAsked, then CLUB_MEMBERS_UPDATED.
 	env.C_Club = { GetGuildClubId = function() return s.guild and 7 or nil end,
+		AreMembersReady = function(club) return client.clubAsked == club end,
+		FocusMembers = function(club) client.clubAsked = club; client.clubAsks = (client.clubAsks or 0) + 1 end,
 		GetClubMembers = function() local ids = {}; for i = 1, #(s.members or {}) do ids[i] = i end; return ids end,
-		GetMemberInfo = function(_, i) local m = s.members[i]; return m and { isSelf = m.self or false, name = m[1], classID = m[2], level = m[3], zone = m[4], presence = m[5], guildRankOrder = m[6] } end }
+		GetMemberInfo = function(_, i) local m = s.members[i]; if client.clubAsked ~= 7 then return m and {} end; return m and { isSelf = m.self or false, name = m[1], classID = m[2], level = m[3], zone = m[4], presence = m[5], guildRankOrder = m[6] } end }
 	env.C_CreatureInfo = { GetClassInfo = function(id) return ({ { classFile = "WARRIOR" }, [8] = { classFile = "MAGE" } })[id] end }
-	env.C_FriendList = { IsLegacyFriendSystemEnabled = function() return true end, GetNumOnlineFriends = function() return #s.friends end,
-		GetFriendInfoByIndex = function(i) return s.friends[i] and { name = s.friends[i][1], area = s.friends[i][2] } end }
+	client.invited = {}
+	env.GetDisplayedInviteType = function(guid) return guid == "Player-GROUPED" and "REQUEST_INVITE" or "INVITE" end
+	env.BNRequestInviteFriend = function(id) client.invited[#client.invited + 1] = "join " .. id end
+	env.C_BattleNet.InviteFriend = function(id) client.invited[#client.invited + 1] = id end
+	env.C_PartyInfo = env.C_PartyInfo or {}
+	env.C_PartyInfo.InviteUnit = function(name) client.invited[#client.invited + 1] = name end
+	env.C_PartyInfo.RequestInviteFromUnit = function(name) client.invited[#client.invited + 1] = "join " .. name end
+	env.C_FriendList = { IsLegacyFriendSystemEnabled = function() return true end, GetNumFriends = function() return #s.friends end, GetNumOnlineFriends = function() return #s.friends end,
+		GetFriendInfoByIndex = function(i) return s.friends[i] and { name = s.friends[i][1], area = s.friends[i][2], guid = s.friends[i].guid, connected = not s.friends[i].offline } end }
 	env.IsInGuild, env.GetNumGuildMembers = function() return s.guild ~= nil end, function() return 50, s.guild or 0 end
 	env.C_GuildInfo = { GuildRoster = nothing, GetMOTD = function() return s.motd or "" end }
 	env.UnitIsDND = function() return s.quiet or false end
@@ -55,13 +65,20 @@ return function(Fake, client, env, options)
 	env.GetMoneyString = function(copper) assert(copper >= 0); return copper .. "c" end
 	env.BreakUpLargeNumbers = function(n) return (tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) end
 	env.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5
-	env.C_Container = { GetContainerNumFreeSlots = function(bag) local b = s.bags[bag]; return b and b[1] or 0, b and b[3] or 0 end,
+	env.C_Container = { GetContainerItemInfo = function() end,
+		GetContainerNumFreeSlots = function(bag) local b = s.bags[bag]; return b and b[1] or 0, b and b[3] or 0 end,
 		GetContainerNumSlots = function(bag) return s.bags[bag] and s.bags[bag][2] or 0 end }
 	env.GetInventoryItemDurability = function(slot) if s.worn[slot] then return unpack(s.worn[slot]) end end
 	env.GetInventoryItemLink = function(_, slot) return "[Item " .. slot .. "]" end
 	env.GetFramerate = function() return s.fps or 143.6 end
 
 	-- Experience. faction is what C_Reputation.GetWatchedFactionData gives. major, paragon, friend and honor fill the special kinds.
+	-- s.ammo: how many of the ammunition in use, s.itemLevel: { with the bags, worn }.
+	env.INVSLOT_AMMO = 0
+	local itemOf, countOf = env.GetInventoryItemID, env.GetInventoryItemCount
+	env.GetInventoryItemID = function(u, slot) if slot == 0 then return s.ammo and 2515 end return itemOf and itemOf(u, slot) end
+	env.GetInventoryItemCount = function(u, slot) if slot == 0 then return s.ammo or 0 end return countOf and countOf(u, slot) or 0 end
+	env.GetAverageItemLevel = function() local l = s.itemLevel or { 61.4, 60.25 }; return l[1], l[2], l[2] end
 	env.GameRulesUtil = { CanShowExperienceBar = function() return s.canLevel end }
 	env.UnitXP, env.UnitXPMax, env.GetXPExhaustion = function() return s.xp[1] end, function() return s.xp[2] end, function() return s.xp[3] end
 	env.C_Reputation = { GetWatchedFactionData = function() return s.faction end, IsFactionParagonForCurrentPlayer = function() return s.paragon ~= nil end,
@@ -73,7 +90,15 @@ return function(Fake, client, env, options)
 	env.IsWatchingHonorAsXP, env.IsInActiveWorldPVP = function() return s.honorShown or false end, function() return false end
 	env.UnitHonor, env.UnitHonorMax, env.UnitHonorLevel = function() return 30 end, function() return 100 end, function() return Fake.hide(7) end
 	env.ToggleCharacter = function(tab) assert(not client.combat, "ToggleCharacter in combat"); client.opened = tab end
-	env.CreateFrame("Frame", "StatusTrackingBarManager", env.UIParent)
+	local manager = env.CreateFrame("Frame", "StatusTrackingBarManager", env.UIParent)
+	function manager:CheckForLayoutChange() end
+	for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
+		if env[name] then
+			env[name]:SetParent(manager)
+			-- What Edit Mode calls for each of them.
+			env[name].UpdateShownState = function(self) self:GetParent():CheckForLayoutChange() end
+		end
+	end
 
 	-- Minimap
 	local function button(name, parent, size)
@@ -153,22 +178,8 @@ return function(Fake, client, env, options)
 	button("HelpOpenWebTicketButton", env.CharacterMicroButton, 34)
 	env.CreateFrame("Frame", "FramerateFrame", env.UIParent):SetSize(60, 14)
 	env.FramerateFrame.UpdatePosition = function(self) self:ClearAllPoints(); self:SetPoint("BOTTOMRIGHT", env.MicroMenuContainer, "BOTTOMLEFT", -5, 0) end
-	-- The game's yellow notes, reused for other things. client:note(system) shows one.
-	local notes = {}
-	env.HelpTip = { framePool = { EnumerateActive = function()
-		local active = {}
-		for _, note in ipairs(notes) do if note:IsShown() then active[note] = true end end
-		return pairs(active)
-	end }, Show = function(_, _, info)
-		local note = notes[1] or env.CreateFrame("Frame", nil, env.UIParent)
-		notes[1] = note
-		function note:MatchesSystem(system) return info.system == system end
-		note:Show()
-	end }
-	function client:note(system)
-		env.HelpTip:Show(env.UIParent, { system = system })
-		return notes[1]
-	end
+	-- One of the game's bubbles for a part of the interface, see fake_notices.
+	function client:note(system) return client:explain("", "Down", { system = system }) end
 	button("MainMenuBarBackpackButton", env.BagsBar)
 	button("QuickJoinToastButton", env.UIParent)
 

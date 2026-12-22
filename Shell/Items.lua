@@ -1,15 +1,18 @@
 --[[-----------------------------------------------------------------------------
 	What the status bar can show. An item has:
-	id, side, icon, events, and every (seconds) when no event tells of a change
+	id, side (unless the player moved it), icon, events, and every (seconds) when no event tells of a change
 	read() -> text and a color role, or nothing while there is nothing to show
-	tell(tooltip), press and pressRight (names of the game's buttons that a click presses)
+	tell(tooltip), or people(): what the card of PeopleCard.lua shows, and refresh() before it opens
+	press (names of the game's buttons that a click presses)
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
 
 local L, Shell = T.L, T.Shell
-local ipairs, pairs, floor, min, max, sort, select = ipairs, pairs, math.floor, math.min, math.max, table.sort, select
+local ipairs, pairs, floor, min, max, sort = ipairs, pairs, math.floor, math.min, math.max, table.sort
 local issecretvalue, GetMoney, GetNetStats, GetFramerate = issecretvalue, GetMoney, GetNetStats, GetFramerate
+local UnitXP, UnitXPMax, GetXPExhaustion, GetAverageItemLevel = UnitXP, UnitXPMax, GetXPExhaustion, GetAverageItemLevel
+local GetInventoryItemID, GetInventoryItemCount = GetInventoryItemID, GetInventoryItemCount
 local C_Map, C_Container = C_Map, C_Container
 
 -- In the tooltips.
@@ -21,6 +24,12 @@ Shell.Items = Items
 
 local function add(item)
 	Items[#Items + 1] = item
+end
+
+-- What a line is about, in gray, and what it says, in white.
+local function pair(tip, words, value)
+	local r, g, b = T.Theme.Color("onNightVariant")
+	tip:AddDoubleLine(words, value, r, g, b, 1, 1, 1)
 end
 
 local function hint(tip, words)
@@ -49,8 +58,8 @@ end
 
 local function tellTime(tip)
 	tip:AddLine(Shell.Date(), 1, 1, 1)
-	tip:AddDoubleLine(L["Local time"], (GameTime_GetLocalTime(true)))
-	tip:AddDoubleLine(L["Server time"], (GameTime_GetGameTime(true)))
+	pair(tip, L["Local time"], (GameTime_GetLocalTime(true)))
+	pair(tip, L["Server time"], (GameTime_GetGameTime(true)))
 	hint(tip, L["Click for the calendar"])
 end
 
@@ -138,7 +147,7 @@ add({
 })
 
 -- ---------------------------------------------------------------------------
--- Mail and people
+-- Mail, friends and guild
 -- ---------------------------------------------------------------------------
 
 add({
@@ -160,168 +169,23 @@ add({
 	end,
 })
 
--- A number the addon may read, or 0. The game hides some while chat is locked.
-local function open(value)
-	return value and not issecretvalue(value) and value or 0
-end
-
--- A text the addon may show, or nil.
-local function word(value)
-	if value == nil or issecretvalue(value) or value == "" then
-		return nil
-	end
-	return value
-end
-
-local function yes(value)
-	return value ~= nil and not issecretvalue(value) and value and true or false
-end
-
--- The game's colors of the classes: they are data of the game, not of our theme.
-local function painted(name, class)
-	local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-	if not color or issecretvalue(color.r) then
-		return name
-	end
-	return ("|cff%02x%02x%02x%s|r"):format(floor(color.r * 255 + 0.5), floor(color.g * 255 + 0.5), floor(color.b * 255 + 0.5), name)
-end
-
-local GRAY_CODE = "|cff999999"
-
--- Name, level in gray, and a note when someone is away or busy.
-local function person(name, class, level, away, busy)
-	local text = painted(name, class)
-	if level and level > 0 then
-		text = text .. " " .. GRAY_CODE .. level .. "|r"
-	end
-	if busy then
-		text = text .. " " .. GRAY_CODE .. L["Busy"] .. "|r"
-	elseif away then
-		text = text .. " " .. GRAY_CODE .. L["Away"] .. "|r"
-	end
-	return text
-end
-
-local function grayLine(tip, left, right)
-	tip:AddDoubleLine(left, right or "", 1, 1, 1, GRAY, GRAY, GRAY)
-end
-
--- Friends that are online.
-local function countFriends()
-	local count = open((select(2, BNGetNumFriends())))
-	if C_FriendList.IsLegacyFriendSystemEnabled() then
-		count = count + open(C_FriendList.GetNumOnlineFriends())
-	end
-	return count
-end
-
-local function countGuild()
-	if not IsInGuild() then
-		return 0
-	end
-	-- One of them is the player.
-	return max(0, open((select(2, GetNumGuildMembers()))) - 1)
-end
-
-local function more(tip, count, shown)
-	shown = shown or MOST
-	if count > shown then
-		hint(tip, L["and %s more"]:format(count - shown))
+local function more(tip, count)
+	if count > MOST then
+		hint(tip, L["and %s more"]:format(count - MOST))
 	end
 end
 
--- The localized names of classes in the old friend list, back to the game's file names.
-local function classFile(localized)
-	if not localized then
-		return nil
+-- What the card below the item shows: friends in this game first, then the others.
+local function friends()
+	local here, away = { title = L["In this game"] }, { title = L["Elsewhere"] }
+	for _, person in ipairs(T.People.Friends()) do
+		local list = person.here and here or away
+		list[#list + 1] = person
 	end
-	for file, name in pairs(LOCALIZED_CLASS_NAMES_MALE or {}) do
-		if name == localized then
-			return file
-		end
+	if #here == 0 or #away == 0 then
+		here.title, away.title = nil, nil
 	end
-	for file, name in pairs(LOCALIZED_CLASS_NAMES_FEMALE or {}) do
-		if name == localized then
-			return file
-		end
-	end
-end
-
--- What a Battle.net friend does outside this game.
-local function elsewhere(game)
-	local program = word(game.clientProgram)
-	if program == BNET_CLIENT_APP or program == "BSAp" then
-		return L["Battle.net app"]
-	end
-	return word(game.richPresence) or program or ""
-end
-
--- Two lists: friends in this game, with class, level and zone, and those elsewhere.
-local function gatherFriends()
-	local here, away = {}, {}
-	for i = 1, open((BNGetNumFriends())) do
-		local friend = C_BattleNet.GetFriendAccountInfo(i)
-		local game = friend and friend.gameAccountInfo
-		if game and yes(game.isOnline) then
-			local account = word(friend.accountName) or "?"
-			local playing = word(game.clientProgram) == BNET_CLIENT_WOW and WOW_PROJECT_ID and game.wowProjectID == WOW_PROJECT_ID
-			local character = word(game.characterName)
-			if playing and character then
-				here[#here + 1] = {
-					left = person(character, word(game.classFilename), game.characterLevel, yes(friend.isAFK) or yes(game.isGameAFK), yes(friend.isDND) or yes(game.isGameBusy)),
-					right = word(game.areaName) or account,
-					sort = character,
-				}
-			else
-				away[#away + 1] = { left = account, right = elsewhere(game), sort = account }
-			end
-		end
-	end
-	if C_FriendList.IsLegacyFriendSystemEnabled() then
-		for i = 1, open(C_FriendList.GetNumOnlineFriends()) do
-			local friend = C_FriendList.GetFriendInfoByIndex(i)
-			local name = friend and word(friend.name)
-			if name then
-				here[#here + 1] = {
-					left = person(name, classFile(word(friend.className)), friend.level, yes(friend.afk), yes(friend.dnd)),
-					right = word(friend.area) or "",
-					sort = name,
-				}
-			end
-		end
-	end
-	local function byName(a, b)
-		return a.sort < b.sort
-	end
-	sort(here, byName)
-	sort(away, byName)
-	return here, away
-end
-
-local function tellFriends(tip)
-	local here, away = gatherFriends()
-	local count = #here + #away
-	tip:AddDoubleLine(L["Friends online"], count, 1, 1, 1, 1, 1, 1)
-	if count == 0 then
-		hint(tip, L["No one is online"])
-	end
-	local shown = 0
-	for _, list in ipairs({ here, away }) do
-		if list[1] and shown < MOST then
-			if #here > 0 and #away > 0 then
-				hint(tip, list == here and L["In this game"] or L["Elsewhere"])
-			end
-			for _, row in ipairs(list) do
-				grayLine(tip, row.left, row.right)
-				shown = shown + 1
-				if shown == MOST then
-					break
-				end
-			end
-		end
-	end
-	more(tip, count, shown)
-	hint(tip, L["Click for friends"])
+	return { title = L["Friends online"], count = #here + #away, groups = { here, away } }
 end
 
 add({
@@ -331,104 +195,39 @@ add({
 	filled = true,
 	events = { "FRIENDLIST_UPDATE", "BN_FRIEND_ACCOUNT_ONLINE", "BN_FRIEND_ACCOUNT_OFFLINE", "BN_FRIEND_INFO_CHANGED", "PLAYER_ENTERING_WORLD" },
 	read = function()
-		return ("%d"):format(countFriends())
+		return ("%d"):format(T.People.CountFriends())
 	end,
-	tell = tellFriends,
+	people = friends,
 	press = "QuickJoinToastButton",
 })
 
--- ---------------------------------------------------------------------------
--- Guild
--- ---------------------------------------------------------------------------
-
-local CLASS_FILES = {}
-
-local function classOf(id)
-	if not id or issecretvalue(id) then
-		return nil
-	end
-	if CLASS_FILES[id] == nil then
-		local info = C_CreatureInfo and C_CreatureInfo.GetClassInfo(id)
-		CLASS_FILES[id] = info and info.classFile or false
-	end
-	return CLASS_FILES[id] or nil
-end
-
-
--- Members online, from the guild's club: the game's own guild window reads the same.
-local function gatherGuild()
-	local list = {}
-	local PRESENT = Enum.ClubMemberPresence
-	local club = C_Club and C_Club.GetGuildClubId and C_Club.GetGuildClubId()
-	if not club or issecretvalue(club) or not PRESENT then
-		return list
-	end
-	local members = C_Club.GetClubMembers(club)
-	if not members or issecretvalue(members) then
-		return list
-	end
-	for _, id in ipairs(members) do
-		local info = C_Club.GetMemberInfo(club, id)
-		local presence = info and info.presence
-		if info and not info.isSelf and not issecretvalue(presence) and presence ~= PRESENT.Offline and presence ~= PRESENT.Unknown then
-			local name = word(info.name)
-			if name then
-				local mobile = presence == PRESENT.OnlineMobile
-				list[#list + 1] = {
-					left = person(name, classOf(info.classID), not issecretvalue(info.level) and info.level or nil, presence == PRESENT.Away, presence == PRESENT.Busy),
-					right = mobile and L["Battle.net app"] or word(info.zone) or "",
-					rank = not issecretvalue(info.guildRankOrder) and info.guildRankOrder or 99,
-					sort = name,
-				}
-			end
-		end
-	end
-	sort(list, function(a, b)
-		if a.rank ~= b.rank then
-			return a.rank < b.rank
-		end
-		return a.sort < b.sort
-	end)
-	return list
-end
-
-local function tellGuild(tip)
-	local name = word((GetGuildInfo("player")))
-	local list = gatherGuild()
-	local count = max(#list, countGuild())
-	tip:AddDoubleLine(name or L["Guild"], count, 1, 1, 1, 1, 1, 1)
-	local motd = C_GuildInfo.GetMOTD and word(C_GuildInfo.GetMOTD())
-	if motd then
-		tip:AddLine(motd, GRAY, GRAY, GRAY, true)
-	end
-	if count == 0 then
-		hint(tip, L["No one is online"])
-	end
-	for i = 1, min(MOST, #list) do
-		grayLine(tip, list[i].left, list[i].right)
-	end
-	more(tip, count, min(MOST, #list))
-	hint(tip, L["Click for the guild"])
+local function guild()
+	local name, motd = GetGuildInfo("player"), C_GuildInfo.GetMOTD and C_GuildInfo.GetMOTD()
+	local list = T.People.Guild()
+	return {
+		title = name and not issecretvalue(name) and name or L["Guild"],
+		count = max(#list, T.People.CountGuild()),
+		note = motd and not issecretvalue(motd) and motd ~= "" and motd or nil,
+		groups = { list },
+	}
 end
 
 add({
 	id = "guild",
 	side = "right",
-	icon = "shield",
+	icon = "groups",
 	filled = true,
-	events = { "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "CLUB_MEMBER_PRESENCE_UPDATED", "PLAYER_ENTERING_WORLD" },
+	events = { "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "CLUB_MEMBER_PRESENCE_UPDATED", "CLUB_MEMBERS_UPDATED", "PLAYER_ENTERING_WORLD" },
 	read = function()
 		if IsInGuild() then
-			return ("%d"):format(countGuild())
+			return ("%d"):format(T.People.CountGuild())
 		end
 	end,
-	tell = function(tip)
-		-- The game asks the server at most every few seconds.
-		if C_GuildInfo.GuildRoster then
-			C_GuildInfo.GuildRoster()
-		end
-		tellGuild(tip)
+	-- The game asks the server at most every few seconds.
+	refresh = function()
+		C_GuildInfo.GuildRoster()
 	end,
+	people = guild,
 	press = "GuildMicroButton",
 })
 
@@ -467,7 +266,7 @@ add({
 		local now = GetMoney()
 		local change = now - (started or now)
 		tip:AddLine(L["Money"], 1, 1, 1)
-		tip:AddDoubleLine(L["This session"], (change < 0 and "-" or "+") .. GetMoneyString(change < 0 and -change or change, true))
+		pair(tip, L["This session"], (change < 0 and "-" or "+") .. T.Coins.Text(change < 0 and -change or change))
 		tip:AddLine(" ")
 		local purse = T.Settings.Purse()
 		local names, total = {}, 0
@@ -482,11 +281,11 @@ add({
 			return a < b
 		end)
 		for i = 1, min(MOST, #names) do
-			tip:AddDoubleLine(names[i], GetMoneyString(purse[names[i]], true), nil, nil, nil, 1, 1, 1)
+			pair(tip, names[i], T.Coins.Text(purse[names[i]]))
 		end
 		more(tip, #names)
 		if #names > 1 then
-			tip:AddDoubleLine(L["Together"], GetMoneyString(total, true), 1, 1, 1, 1, 1, 1)
+			tip:AddDoubleLine(L["Together"], T.Coins.Text(total), 1, 1, 1, 1, 1, 1)
 		end
 		hint(tip, L["Click for your bags"])
 	end,
@@ -616,6 +415,75 @@ if GetInventoryItemDurability then
 end
 
 -- ---------------------------------------------------------------------------
+-- The character. These are off until someone wants them.
+-- ---------------------------------------------------------------------------
+
+add({
+	id = "experience",
+	side = "left",
+	icon = "star",
+	filled = true,
+	events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION", "PLAYER_ENTERING_WORLD" },
+	read = function()
+		if GameRulesUtil.CanShowExperienceBar() then
+			local now, most = UnitXP("player"), UnitXPMax("player")
+			if not issecretvalue(now) and most > 0 then
+				return ("%.1f%%"):format(floor(now / most * 1000) / 10)
+			end
+		end
+	end,
+	tell = function(tip)
+		local now, most, rested = UnitXP("player"), UnitXPMax("player"), GetXPExhaustion() or 0
+		tip:AddLine(L["Experience"], 1, 1, 1)
+		pair(tip, L["Level %s"]:format(UnitLevel("player")), ("%s / %s"):format(BreakUpLargeNumbers(now), BreakUpLargeNumbers(most)))
+		pair(tip, L["To the next level"], BreakUpLargeNumbers(most - now))
+		if rested > 0 then
+			pair(tip, L["Rested"], BreakUpLargeNumbers(rested))
+		end
+	end,
+})
+
+add({
+	id = "itemlevel",
+	side = "right",
+	icon = "checkroom",
+	filled = true,
+	events = { "PLAYER_EQUIPMENT_CHANGED", "PLAYER_AVG_ITEM_LEVEL_UPDATE", "PLAYER_ENTERING_WORLD" },
+	read = function()
+		local _, worn = GetAverageItemLevel()
+		if worn and not issecretvalue(worn) and worn > 0 then
+			return ("%.1f"):format(worn)
+		end
+	end,
+	tell = function(tip)
+		local all, worn = GetAverageItemLevel()
+		tip:AddLine(L["Item level"], 1, 1, 1)
+		pair(tip, L["Worn"], ("%.1f"):format(worn))
+		pair(tip, L["With the best from your bags"], ("%.1f"):format(all))
+		hint(tip, L["Click for your character"])
+	end,
+	press = "CharacterMicroButton",
+})
+
+add({
+	id = "ammo",
+	side = "right",
+	icon = "location_searching",
+	events = { "UNIT_INVENTORY_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" },
+	read = function()
+		if GetInventoryItemID("player", INVSLOT_AMMO) then
+			local count = GetInventoryItemCount("player", INVSLOT_AMMO)
+			return ("%d"):format(count), count < 200 and "danger" or nil
+		end
+	end,
+	tell = function(tip)
+		tip:AddDoubleLine(GetInventoryItemLink("player", INVSLOT_AMMO) or L["Ammunition"], ("%d"):format(GetInventoryItemCount("player", INVSLOT_AMMO)), 1, 1, 1, 1, 1, 1)
+		hint(tip, L["Click for your character"])
+	end,
+	press = "CharacterMicroButton",
+})
+
+-- ---------------------------------------------------------------------------
 -- Connection
 -- ---------------------------------------------------------------------------
 
@@ -631,9 +499,9 @@ add({
 	tell = function(tip)
 		local _, _, home, world = GetNetStats()
 		tip:AddLine(L["Connection"], 1, 1, 1)
-		tip:AddDoubleLine(L["Home"], L["%s ms"]:format(home))
-		tip:AddDoubleLine(L["World"], L["%s ms"]:format(world))
-		tip:AddDoubleLine(L["Frames per second"], floor(GetFramerate() + 0.5))
+		pair(tip, L["Home"], L["%s ms"]:format(home))
+		pair(tip, L["World"], L["%s ms"]:format(world))
+		pair(tip, L["Frames per second"], floor(GetFramerate() + 0.5))
 	end,
 })
 

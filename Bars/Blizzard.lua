@@ -9,7 +9,7 @@ local _, T = ...
 
 local Bars, HUD, dp = T.Bars, T.HUD, T.dp
 local ceil, max, min, ipairs, pairs, hooksecurefunc = math.ceil, math.max, math.min, ipairs, pairs, hooksecurefunc
-local InCombatLockdown, After = InCombatLockdown, C_Timer.After
+local After = C_Timer.After
 
 local HIDE = {
 	"MainActionBar",
@@ -23,7 +23,8 @@ local HIDE = {
 	"OverrideActionBar",
 }
 
--- The game's experience bars. They go too when ours is on.
+-- The game's experience bars. They go too when ours is on, but with the frame they lie in: in
+-- Edit Mode they call functions of their parent.
 local TRACKING = { "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }
 
 -- The events that make the game turn the pages of its main bar. On a page change it also
@@ -130,6 +131,16 @@ local function stackStart()
 	return up
 end
 
+-- Where the chat is, those bars would lie on it. That happens on screens that are not wide.
+local function hitsChat(x, bottom, width)
+	local chat = _G.TonalUIChat
+	if not (chat and chat.mover) then
+		return false
+	end
+	local left, low, wide, high = HUD.Rect(chat.mover)
+	return x < left + wide and x + width > left and bottom < low + high
+end
+
 -- The same sums as EditModeManagerFrame:UpdateBottomActionBarPositions, so that nothing jumps
 -- when the game does them again in combat.
 local function placeStack()
@@ -154,7 +165,7 @@ local function placeStack()
 	local left, bottom, long = HUD.Rect(Bars.List[1].mover)
 	local wide, tall = HUD.Root:GetSize()
 	local x = left - dp(GAP) - width * scale
-	if x < 0 then
+	if x < 0 or hitsChat(x, bottom, width * scale) then
 		-- No room on the left.
 		x = max(0, min(wide - width * scale, left + long + dp(GAP)))
 	end
@@ -168,10 +179,6 @@ local function placeStack()
 		end
 		up = up + frame:GetHeight() + BOTTOM_ACTION_BARS_SPACER_Y
 	end
-end
-
-local function mayMove(frame)
-	return not InCombatLockdown() or not frame:IsProtected()
 end
 
 local function place(frame)
@@ -190,7 +197,7 @@ local placing, rearrange
 local function raise(frame)
 	if placing then
 		return
-	elseif not mayMove(frame) then
+	elseif not HUD.MayMove(frame) then
 		return rearrange()
 	end
 	placing = true
@@ -273,7 +280,7 @@ local function onMoved(frame)
 	if EditModeManagerFrame:IsEditModeActive() then
 		return
 	end
-	if ours[frame] and mayMove(frame) then
+	if ours[frame] and HUD.MayMove(frame) then
 		place(frame)
 	end
 	later()
@@ -287,10 +294,13 @@ function Bars.HideGame()
 
 	if T.Shell.IsOn("experience") then
 		for _, name in ipairs(TRACKING) do
-			HIDE[#HIDE + 1] = name
 			PLACES[name] = nil
+			if _G[name] then
+				_G[name]:UnregisterAllEvents()
+			end
 		end
 		_G.StatusTrackingBarManager:UnregisterAllEvents()
+		_G.StatusTrackingBarManager:SetParent(hidden)
 	end
 	if T.Shell.IsOn("status") then
 		PLACES.MicroMenuContainer = nil

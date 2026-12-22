@@ -7,7 +7,7 @@
 
 local _, T = ...
 
-local HUD, Shell, Bars, Controls, Media, Theme, dp, dpEven = T.HUD, T.Shell, T.Bars, T.Controls, T.Media, T.Theme, T.dp, T.dpEven
+local HUD, Shell, Bars, Controls, Media, Theme, dp = T.HUD, T.Shell, T.Bars, T.Controls, T.Media, T.Theme, T.dp
 local ipairs, max, hooksecurefunc, After = ipairs, math.max, hooksecurefunc, C_Timer.After
 
 -- In dp. How far the card reaches past the tracker at the right, and above it.
@@ -259,7 +259,7 @@ end
 local function addCard(tracker)
 	card = HUD.Layer(tracker)
 	card:SetFrameLevel(max(0, tracker:GetFrameLevel() - 1))
-	HUD.Backdrop(card, RADIUS, 1, "night")
+	HUD.Backdrop(card, RADIUS, 2, "night")
 	-- What the game lets the player set as a background.
 	HUD.Strip(tracker.NineSlice)
 	card.fit = place
@@ -273,7 +273,7 @@ local function setFonts()
 		local font = _G["ObjectiveTrackerFont" .. size]
 		if font then
 			local _, high, flags = font:GetFont()
-			font:SetFont(Media.Regular, high or size, flags or "")
+			Media.Font(font, Media.Regular, high or size, flags or "")
 		end
 	end
 end

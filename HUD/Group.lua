@@ -13,7 +13,7 @@ local Get = T.Settings.Get
 local MEMBERS, GROUPS = 5, 8
 
 -- In dp. y is from the middle of the screen. x and y are for the whole block.
-local PARTY = { width = 200, height = 52, gap = 8, x = 32, y = 16 }
+local PARTY = { width = T.HUD.PARTY, height = 52, gap = 8, x = 32, y = 16 }
 local RAID = { width = 92, height = 40, gap = 4, x = 32, y = 248 }
 
 local function across(form)
@@ -111,7 +111,8 @@ HUD.Part(function()
 	local holder = newHolder(PARTY, mover)
 	-- A row of cards would cover the focus card, so it starts where the raid stands.
 	mover.upwards = function()
-		return Get("group.stack") == "side" and RAID.y or PARTY.y
+		-- A column stands above the pet card, and rises with it.
+		return Get("group.stack") == "side" and RAID.y or PARTY.y + HUD.CardLift()
 	end
 	T.oUF:SetActiveStyle("TonalUIParty")
 	local header = newHeader(holder, "TonalUIParty", "showParty", nil, MEMBERS)
@@ -130,7 +131,7 @@ HUD.Part(function()
 	if not Get("group.raid") then
 		return
 	end
-	local mover = { id = "raid", words = T.L["Raid"], radius = 10 }
+	local mover = { id = "raid", words = T.L["Raid"], radius = 8 }
 	local holder = newHolder(RAID, mover)
 	T.oUF:SetActiveStyle("TonalUIRaid")
 	if Get("group.sort") == "role" then

@@ -20,9 +20,9 @@ local EVENTS = {
 	MESSAGE = true,
 	CHAT_CHANGED = true,
 	CHAT_REMOVED = true, -- key, and true when it went to make room
-	CHATS_CLEARED = true,
 	LOCK_CHANGED = true,
 	MISSED_CHANGED = true,
+	PRESENCE_CHANGED = true, -- a friend or guild member came, left or moved
 }
 
 local listeners = {}
@@ -53,9 +53,6 @@ end
 
 -- Until the window is built: nothing is on screen.
 M.Window = { IsOnScreen = function() return false end }
--- The reply key comes later (plan, step 5). Until then the game's own reply key is untouched.
-M.ReplyKey = { NoteUnread = function() end }
-
 -- The per character table, set by History:Load.
 M.char = nil
 

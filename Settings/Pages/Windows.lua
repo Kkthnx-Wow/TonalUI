@@ -16,7 +16,8 @@ T.Pages.Register({
 		return T.HUD.IsOn()
 	end,
 	build = function(page, column)
-		Layout.Options(page, column, L["Show our look on"], { "character.on", "bags.on", "bank.on", "inspect.on", "gamemenu.on" })
+		Layout.Options(page, column, L["Show our look on"], { "character.on", "bags.on", "bank.on", "inspect.on", "friends.on", "guild.on", "spells.on", "professions.on", "worldmap.on", "talk.on", "merchant.on", "mail.on", "finder.on", "gamemenu.on", "menus.on", "popups.on", "meter.on", "loot.on", "notices.on", "trainer.on", "auction.on", "tools.on", "dialogs.on", "vault.on", "legacy.on", "collections.on", "manager.on", "chatsettings.on", "scoreboard.on" })
+		Layout.Options(page, column, L["Inside them"], { "gear.levels", "worldmap.coords" })
 		Layout.Reload(page, column)
 	end,
 	refresh = Layout.RefreshReload,

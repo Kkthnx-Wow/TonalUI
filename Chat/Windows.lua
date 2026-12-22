@@ -7,9 +7,9 @@
 
 local _, T = ...
 
-local HUD, Bars, Shell, Controls, Media, Spring, L, dp, dpEven = T.HUD, T.Bars, T.Shell, T.Controls, T.Media, T.Spring, T.L, T.dp, T.dpEven
+local HUD, Bars, Shell, Controls, Media, Tween, L, dp, dpEven = T.HUD, T.Bars, T.Shell, T.Controls, T.Media, T.Tween, T.L, T.dp, T.dpEven
 local Get, strip = T.Settings.Get, HUD.Strip
-local ipairs, pairs, hooksecurefunc, max, min = ipairs, pairs, hooksecurefunc, math.max, math.min
+local ipairs, pairs, hooksecurefunc = ipairs, pairs, hooksecurefunc
 
 local Chat = {}
 T.Chat = Chat
@@ -42,7 +42,7 @@ local function smallButton(parent, icon, tip, onClick)
 	local button = CreateFrame("Button", nil, parent)
 	button.glyph = Controls.Glyph(button, icon, 18, "onNightVariant")
 	button.glyph:SetPoint("CENTER")
-	Controls.Interactive(button, SMALL / 2, "onNight", {}, 8)
+	Controls.Interactive(button, SMALL / 2, "onNight")
 	T.Size.Bind(button, fitSmall)
 	button:SetScript("OnClick", onClick)
 	Controls.Tip(button, tip)
@@ -101,7 +101,7 @@ local function fillCard(card, of)
 	card.body = CreateFrame("Frame", nil, card)
 	card.body:SetAllPoints(card)
 	card.body:SetFrameStrata("BACKGROUND")
-	HUD.Backdrop(card.body, RADIUS, 1, "night")
+	HUD.Backdrop(card.body, RADIUS, 2, "night")
 	card.head = CreateFrame("Frame", nil, card)
 	card.head:SetAllPoints(card)
 	card.head:SetFrameStrata("LOW")
@@ -109,7 +109,7 @@ local function fillCard(card, of)
 	card.copy = smallButton(card.head, "content_copy", L["Copy chat"], function()
 		Chat.CopyFrom(of())
 	end)
-	card.near = Spring.New("effects", 0, function(value)
+	card.near = Tween.New("reveal", 0, function(value)
 		drawCard(card, value)
 	end)
 	drawCard(card, 0)
@@ -150,10 +150,10 @@ local function addArrow(frame)
 	layer:SetAllPoints(frame)
 	layer:SetFrameLevel(frame:GetFrameLevel() + 5)
 	local arrow = CreateFrame("Button", nil, layer)
-	local shape = Controls.Shape(arrow, "nightContainer", 12)
+	Controls.Shape(arrow, "nightContainer", 12)
 	arrow.glyph = Controls.Glyph(arrow, "arrow_downward", 20, "onNight")
 	arrow.glyph:SetPoint("CENTER")
-	Controls.Interactive(arrow, 12, "onNight", { shape }, 8)
+	Controls.Interactive(arrow, 12, "onNight")
 	T.Size.Bind(arrow, fitArrow)
 	arrow:Hide()
 	if frame.ScrollToBottomButton then

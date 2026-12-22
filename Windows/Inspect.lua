@@ -55,7 +55,7 @@ local function dressFrame(window)
 	local title = window.TitleContainer.TitleText
 	title:SetJustifyH("LEFT")
 	title:SetHeight(C.TITLE + 4)
-	Look.Words(title, "onNight", false, C.TITLE)
+	Look.Words(title, "onNight", true, C.TITLE)
 	placeTitle()
 	local doll = _G.InspectPaperDollFrame
 	doll:HookScript("OnShow", placeTitle)
@@ -121,7 +121,7 @@ local function dressHonor()
 	info.Line:SetAlpha(0)
 	Look.Words(page.SeasonTimerField, "onNightVariant")
 	Look.Words(info.CurrentSeasonField, "onNightVariant")
-	Look.Words(info.CurrentRankField, "onNight", false, 20)
+	Look.Words(info.CurrentRankField, "onNight", false, 22)
 	for _, key in ipairs({ "CurrentRankProgressField", "HonorableKillsField", "LifetimeHKsField", "TodayHKsField" }) do
 		Look.Words(info[key], "onNightVariant")
 	end

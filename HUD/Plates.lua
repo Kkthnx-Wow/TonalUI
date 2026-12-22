@@ -8,27 +8,48 @@
 local _, T = ...
 
 local HUD, Values, Controls, Theme, Media, dp = T.HUD, T.Values, T.Controls, T.Theme, T.Media, T.dp
-local pairs, ipairs, issecretvalue, After = pairs, ipairs, issecretvalue, C_Timer.After
+local pairs, ipairs, select, issecretvalue, After = pairs, ipairs, select, issecretvalue, C_Timer.After
 local UnitExists, UnitCanAttack, UnitIsPlayer, UnitReaction = UnitExists, UnitCanAttack, UnitIsPlayer, UnitReaction
 local UnitInParty, UnitInRaid = UnitInParty, UnitInRaid
 local UnitThreatSituation, UnitAffectingCombat, UnitGroupRolesAssigned, IsInGroup = UnitThreatSituation, UnitAffectingCombat, UnitGroupRolesAssigned, IsInGroup
+local UnitIsRelatedToActiveQuest = C_QuestLog.UnitIsRelatedToActiveQuest
 local plateOf = C_NamePlate.GetNamePlateForUnit
 local Get = T.Settings.Get
 
 -- In dp. SIDE: the pictures beside the card.
-local HIGH, RADIUS, PAD, THICK, SIDE, GAP = 32, 10, 10, 6, 20, 4
+local HIGH, RADIUS, PAD, THICK, SIDE, GAP = 34, 8, 10, 8, 20, 4
+-- The line under the name of a friend who is the target, and how high such a name is to click.
+local MARK, LINE, NAME = 24, 3, 20
 -- How strong the others are drawn while there is a target, and how often to look whether the
 -- pointer is still there, in seconds.
-local DIMMED, LOOK = 0.65, 0.1
+local DIMMED, LOOK = 0.8, 0.1
+-- How long to wait for the quest log to calm down, in seconds.
+local QUESTS = 0.3
 
 -- Addons that only make nameplates. With one of them TonalUI leaves the plates alone.
 local OTHERS = { "Plater", "Platynator", "Kui_Nameplates", "NeatPlates", "TidyPlates_ThreatPlates" }
 
 local DEBUFFS = {
-	size = 22,
+	-- Wide enough for a time such as "28 m".
+	size = 26,
 	radius = 4,
-	count = 5,
-	groups = { { key = "debuffs", filter = "HARMFUL|PLAYER", harmful = true } },
+	lift = 4,
+	refresh = function(kind)
+		kind.across = Get("plate.width")
+	end,
+	across = 170,
+	groups = { { key = "debuffs", filter = "HARMFUL|PLAYER|INCLUDE_NAME_PLATE_ONLY", harmful = true, option = "plate.auras",
+		-- What has a place of its own does not come twice.
+		without = { "plate.control", "|!CROWD_CONTROL" } } },
+	-- The last place of the row is for a buff that someone in the group can take off the enemy.
+	spare = function()
+		return Get("plate.purge") and 1 or 0
+	end,
+	slots = {
+		{ key = "purge", filter = "HELPFUL|RAID_PLAYER_DISPELLABLE", option = "plate.purge", asRow = true, ringRole = "onNight", radius = 4, lift = 4, timed = true, point = "BOTTOMRIGHT", to = "TOPRIGHT", x = 0, y = 4 },
+		-- From anyone, over the class icon or the quest sign, and wide enough for its time.
+		{ key = "control", filter = "HARMFUL|CROWD_CONTROL", harmful = true, option = "plate.control", size = 28, radius = 4, timed = true, point = "RIGHT", to = "LEFT", x = -4, y = 0 },
+	},
 	point = "BOTTOMLEFT",
 	to = "TOPLEFT",
 	x = 0,
@@ -57,42 +78,66 @@ local function isFriend(unit)
 	return not yes(UnitIsPlayer(unit)) and not issecretvalue(attackable) and not attackable
 end
 
--- Whether the plate needs the player's eye. For a tank that is a creature that hits someone
--- else, for the rest of a group one that hits them. Alone there is nothing to tell.
-local function isAlarm(unit)
-	if not Get("plate.threat") or not IsInGroup() or yes(UnitIsPlayer(unit)) or isFriend(unit) then
-		return false
+-- Someone the game gave the role, and also one in the stance or form of a tank, because most
+-- groups here never hand out roles.
+local function amTank()
+	local role = UnitGroupRolesAssigned("player")
+	return not issecretvalue(role) and yes(PlayerUtil.IsPlayerEffectivelyTank())
+end
+
+-- How the threat stands: 0 when all is as it should be, 1 to 3 in the steps of the game as it goes
+-- wrong, or nil when there is nothing to tell, as alone. For a tank it is wrong when a creature
+-- hits someone else, for the rest of a group when it hits them. The second value says whether the
+-- plate needs the player's eye.
+local function threatOf(unit)
+	if not IsInGroup() or yes(UnitIsPlayer(unit)) or isFriend(unit) then
+		return nil
 	end
 	local threat = UnitThreatSituation("player", unit)
 	if issecretvalue(threat) then
-		return false
+		return nil
 	end
-	local held = threat ~= nil and threat >= 2
-	local role = UnitGroupRolesAssigned("player")
-	if not issecretvalue(role) and role == "TANK" then
-		if held or not yes(UnitAffectingCombat(unit)) then
-			return false
-		end
-		-- Without any threat it may be a stranger's fight, unless it goes for one of the group.
-		local victim = unit .. "target"
-		return threat ~= nil or yes(UnitInParty(victim)) or yes(UnitInRaid(victim))
+	if not amTank() then
+		return threat, threat ~= nil and threat >= 2
+	elseif threat ~= nil and threat >= 2 then
+		return threat == 3 and 0 or 2, false
+	elseif not yes(UnitAffectingCombat(unit)) then
+		return nil
 	end
-	return held
+	-- Without any threat it may be a stranger's fight, unless it goes for one of the group.
+	local victim = unit .. "target"
+	if threat ~= nil or yes(UnitInParty(victim)) or yes(UnitInRaid(victim)) then
+		return 3, true
+	end
 end
 
-local function isTarget(self)
-	local plate = plateOf("target")
+local function isUnit(self, unit)
+	local plate = plateOf(unit)
 	return plate ~= nil and plate == self:GetParent()
 end
 
-local function updateEdge(self)
+-- asked: whether alarm is known already, because looking at the threat costs the most here.
+local function updateEdge(self, _, _, asked, alarm)
 	local card = self.card
-	local target, alarm = isTarget(self), isAlarm(self.unit)
-	if target or alarm then
-		Controls.Paint(card.edge, alarm and "danger" or "primary")
+	if asked ~= true then
+		alarm = select(2, threatOf(self.unit))
 	end
-	card.edge:SetShown(target or alarm)
-	card:SetAlpha(Get("plate.dim") and not card.plain and not target and UnitExists("target") and DIMMED or 1)
+	alarm = Get("plate.threat") and alarm or false
+	local target, focus = isUnit(self, "target"), isUnit(self, "focus")
+	local shown = target or focus or alarm
+	if shown then
+		-- Thicker, so that it is not only the color that tells it from the target.
+		local line = alarm and 3 or 2
+		if card.edge.line ~= line then
+			card.edge.line = line
+			Media.Ring(card.edge, dp(RADIUS), dp(line))
+		end
+		Controls.Paint(card.edge, alarm and "danger" or target and "primary" or "tertiary")
+		Controls.Paint(card.markShape, target and "nightPrimary" or "onNightVariant")
+	end
+	card.edge:SetShown(shown)
+	card.mark:SetShown(card.plain and (target or focus))
+	card:SetAlpha(Get("plate.dim") and not card.plain and not target and not alarm and UnitExists("target") and DIMMED or 1)
 end
 
 local function updateName(self)
@@ -102,13 +147,21 @@ local function updateName(self)
 		card.alone:SetTextColor(Values.Color(self.unit, true))
 		local player = Get("plate.guild") and yes(UnitIsPlayer(self.unit))
 		card.guild:SetShown(player and Values.Guild(card.guild, self.unit) or false)
+		card.mark:SetPoint("TOP", card.guild:IsShown() and card.guild or card.alone, "BOTTOM", 0, -dp(2))
 	else
 		Values.Name(card.nameText, self.unit)
 	end
 end
 
 local function updateLevel(self)
-	Values.Level(self.card.levelText, self.unit)
+	local label = self.card.levelText
+	Values.Level(label, self.unit)
+	label:SetTextColor(Values.LevelColor(self.unit))
+end
+
+local function updateQuest(self)
+	local card = self.card
+	card.quest:SetShown(not card.plain and Get("plate.quest") and yes(UnitIsRelatedToActiveQuest(self.unit)))
 end
 
 local function updateClass(self)
@@ -131,10 +184,24 @@ local function updateRank(self)
 	card.nameText:SetPoint("LEFT", icon and card.rank or card.levelText, "RIGHT", dp(GAP), 0)
 end
 
+local function paintHealth(self, threat)
+	if threat and Get("plate.threatBar") then
+		self.Health:SetLook(Values.ThreatColor(threat))
+	else
+		self.Health:SetLook(Values.Color(self.unit))
+	end
+end
+
 local function colorHealth(self, _, unit)
 	if unit == self.unit then
-		self.Health:SetLook(Values.Color(unit))
+		paintHealth(self, (threatOf(unit)))
 	end
+end
+
+local function onThreat(self)
+	local threat, alarm = threatOf(self.unit)
+	updateEdge(self, nil, nil, true, alarm)
+	paintHealth(self, threat)
 end
 
 local function updateHealth(health, unit, current)
@@ -151,10 +218,19 @@ end
 -- Icons cost the most time to make, so there is one row of them a frame when many enemies
 -- show up at once. Friends carry what the player cannot help with and get none.
 local queue = {}
+local function wantsIcons()
+	return Get("plate.auras") or Get("plate.purge") or Get("plate.control")
+end
+
+-- Whether anything stands in the row above the card.
+local function hasRow()
+	return Get("plate.auras") or Get("plate.purge")
+end
+
 local function makeNext()
 	local self = table.remove(queue, 1)
 	local card = self.card
-	if live[self] and not card.plain and Get("plate.auras") then
+	if live[self] and not card.plain and wantsIcons() then
 		HUD.Auras(card, self.unit, DEBUFFS)
 	else
 		card.asked = false
@@ -174,14 +250,55 @@ local function isPlain(self)
 	return Get("plate.names") and isFriend(self.unit)
 end
 
+-- What can be clicked, and what keeps plates apart: the card with the row of icons over it, or
+-- only the line of a name. The castbar comes and goes and would make the plates jump.
+local function claim(self)
+	local plate, card = self:GetParent(), self.card
+	if plate:CanChangeHitTestPoints() then
+		plate:ClearAllHitTestPoints()
+		plate:SetAllHitTestPoints(card.plain and card.line or card)
+	end
+	T.SafeCall(plate.SetStackingBoundsFrame, plate, card.plain and card.line or card.bounds)
+end
+
+local showAllIcons
+
 -- The game's sign for what a key would act on, above all that is ours.
 local function raiseSign(self)
 	if self.sign then
 		local card = self.card
-		local up = not card.plain and Get("plate.auras") and DEBUFFS.y + DEBUFFS.size + GAP or card.marker:IsShown() and SIDE + 2 * GAP or GAP
-		self.sign:SetPoint("BOTTOM", card.plain and card.alone or card, "TOP", 0, dp(up) / T.Bars.Scaled(self.sign))
+		local up = not card.plain and hasRow() and dp(DEBUFFS.y) + HUD.AuraSize(DEBUFFS) + dp(GAP) or dp(card.plain and card.marker:IsShown() and SIDE + 2 * GAP or GAP)
+		self.sign:SetPoint("BOTTOM", card.plain and card.alone or card, "TOP", 0, up / T.Bars.Scaled(self.sign))
 	end
 end
+
+-- The game's documents do not say whether its icons lock the frame around them in a fight. If
+-- they do, the row goes see-through at once and is put away after.
+local function showIcons(self)
+	local card = self.card
+	if card.auras then
+		local wanted = not card.plain and wantsIcons()
+		card.auras:SetAlpha(wanted and 1 or 0)
+		if card.auras:IsShown() == wanted then
+			return
+		elseif HUD.MayMove(card.auras) then
+			card.auras:SetShown(wanted)
+		else
+			HUD.WhenSafe(showAllIcons)
+		end
+	end
+end
+
+function showAllIcons()
+	for self in pairs(live) do
+		showIcons(self)
+		-- While it was hidden, the plate may have gone to another unit.
+		showAuras(self.card)
+	end
+end
+
+-- Moves the combo points to the plate of the target, for classes that have them.
+local lookAtCombo
 
 -- With a card, or only a name. Who was a friend can turn, and the plate stays.
 local function setForm(self)
@@ -193,7 +310,9 @@ local function setForm(self)
 		card.alone:SetShown(plain)
 		if not plain then
 			card.guild:Hide()
+			card.mark:Hide()
 		end
+		claim(self)
 		card.class:ClearAllPoints()
 		card.marker:ClearAllPoints()
 		if plain then
@@ -203,8 +322,11 @@ local function setForm(self)
 			card.class:SetPoint("RIGHT", card, "LEFT", -dp(GAP), 0)
 			card.marker:SetPoint("LEFT", card, "RIGHT", dp(GAP), 0)
 		end
+		if lookAtCombo and isUnit(self, "target") then
+			lookAtCombo()
+		end
 	end
-	local icons = not plain and Get("plate.auras")
+	local icons = not plain and wantsIcons()
 	if icons and not card.asked then
 		card.asked = true
 		queue[#queue + 1] = self
@@ -212,9 +334,7 @@ local function setForm(self)
 			After(0, makeNext)
 		end
 	end
-	if card.auras then
-		card.auras:SetShown(icons)
-	end
+	showIcons(self)
 	raiseSign(self)
 end
 
@@ -224,6 +344,7 @@ local function updateAll(self)
 	updateLevel(self)
 	updateClass(self)
 	updateRank(self)
+	updateQuest(self)
 	updateEdge(self)
 end
 
@@ -247,10 +368,11 @@ end
 local function onSide(self)
 	local card = self.card
 	if isPlain(self) == card.plain then
-		colorHealth(self, nil, self.unit)
-		updateEdge(self)
+		onThreat(self)
 		if card.plain then
 			updateName(self)
+		elseif lookAtCombo and isUnit(self, "target") then
+			lookAtCombo()
 		end
 		return
 	end
@@ -265,17 +387,22 @@ end
 
 local function fit(card)
 	local pad = dp(PAD)
-	card:SetSize(dp(Get("plate.width")), T.dpEven(HIGH))
+	card:SetSize(T.dpEven(Get("plate.width")), T.dpEven(HIGH))
 	card.levelText:SetPoint("TOPLEFT", card, "TOPLEFT", pad, -dp(5))
 	card.rank:SetPoint("LEFT", card.levelText, "RIGHT", dp(2), 0)
 	card.health.text:SetPoint("TOPRIGHT", card, "TOPRIGHT", -pad, -dp(5))
 	card.nameText:SetPoint("RIGHT", card.health.text, "LEFT", -dp(GAP), 0)
 	card.health:SetPoint("TOPLEFT", card, "TOPLEFT", pad, -dp(21))
 	card.health:SetPoint("TOPRIGHT", card, "TOPRIGHT", -pad, -dp(21))
+	card.line:SetSize(card:GetWidth(), T.dpEven(NAME))
+	card.bounds:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, hasRow() and dp(DEBUFFS.y) + HUD.AuraSize(DEBUFFS) or 0)
+	card.mark:SetSize(dp(MARK), dp(LINE))
+	card.quest:SetSize(T.dpEven(SIDE), T.dpEven(SIDE))
+	card.quest:SetPoint("RIGHT", card, "LEFT", -dp(GAP), 0)
 	card.class:SetSize(T.dpEven(SIDE), T.dpEven(SIDE))
 	card.marker:SetSize(T.dpEven(SIDE), T.dpEven(SIDE))
-	Media.Text(card.alone, "labelMedium", "OUTLINE")
-	Media.Text(card.guild, "labelSmall", "OUTLINE")
+	Media.Text(card.alone, "titleSmall", "OUTLINE")
+	Media.Text(card.guild, "bodySmall", "OUTLINE")
 	-- The places beside the card are set with its form.
 	card.plain = nil
 end
@@ -283,13 +410,13 @@ end
 local function build(self)
 	local card = HUD.Layer(self)
 	card:SetPoint("CENTER", self, "CENTER", 0, 0)
-	self.card = card
+	self.card, card.owner = card, self
 	plates[#plates + 1] = self
 
 	local body = CreateFrame("Frame", nil, card)
 	body:SetAllPoints(card)
 	card.body = body
-	HUD.Backdrop(body, RADIUS, 0.5)
+	HUD.Backdrop(body, RADIUS)
 	card.glow = Controls.Shape(body, "onSurface", RADIUS, "BORDER")
 	card.glow:SetAlpha(0)
 	card.edge = Controls.Outline(body, "primary", RADIUS, 2, 2)
@@ -309,16 +436,39 @@ local function build(self)
 
 	card.alone = card:CreateFontString(nil, "OVERLAY")
 	card.alone:SetPoint("CENTER")
-	-- Under the name, in the color the tooltip gives a guild.
+	-- Under the name, smaller, lighter and gray: a color of its own was easily taken for that of
+	-- a class, and guild and name for one text (2026-12-21).
 	card.guild = card:CreateFontString(nil, "OVERLAY")
-	card.guild:SetPoint("TOP", card.alone, "BOTTOM", 0, 0)
+	card.guild:SetPoint("TOP", card.alone, "BOTTOM", 0, -2)
 	card.guild:SetWordWrap(false)
 	card.guild:Hide()
-	T.Theme.Bind(card.guild, function(label) label:SetTextColor(T.Theme.Color("nightPrimary")) end)
+	T.Theme.Bind(card.guild, function(label) label:SetTextColor(T.Theme.Color("onNightVariant")) end)
+	card.mark = CreateFrame("Frame", nil, card)
+	card.mark:Hide()
+	card.markShape = Controls.Shape(card.mark, "nightPrimary", LINE / 2)
+	card.line, card.bounds = CreateFrame("Frame", nil, card), CreateFrame("Frame", nil, card)
+	card.line:SetPoint("CENTER")
+	card.bounds:SetPoint("BOTTOMLEFT")
+	-- The game measures what a frame draws. Without this it takes its own plate (seen in the
+	-- game, 2026-12-21).
+	for _, area in ipairs({ card.line, card.bounds }) do
+		local drawn = area:CreateTexture(nil, "BACKGROUND")
+		drawn:SetColorTexture(0, 0, 0, 0)
+		drawn:SetAllPoints(area)
+	end
+	-- In the place of the class icon, which only players have.
+	card.quest = CreateFrame("Frame", nil, card)
+	Controls.Shape(card.quest, "tertiary", SIDE / 2)
+	Controls.Glyph(card.quest, "assignment", 14, "onTertiary", true):SetPoint("CENTER")
+	card.quest:Hide()
 	card.class = card:CreateTexture(nil, "ARTWORK")
 	card.marker = card:CreateTexture(nil, "OVERLAY")
 	card.marker:Hide()
 	self.RaidTargetIndicator = card.marker
+	-- Set or taken away later, it moves the sign above it.
+	self.RaidTargetIndicator.PostUpdate = function()
+		raiseSign(self)
+	end
 
 	card.fit = fit
 	fit(card)
@@ -326,10 +476,10 @@ local function build(self)
 	self:RegisterEvent("UNIT_NAME_UPDATE", updateName)
 	self:RegisterEvent("UNIT_LEVEL", updateLevel)
 	self:RegisterEvent("UNIT_CLASSIFICATION_CHANGED", updateRank)
-	self:RegisterEvent("UNIT_TARGET", updateEdge)
+	self:RegisterEvent("UNIT_TARGET", onThreat)
 	self:RegisterEvent("UNIT_FACTION", onSide)
 	self:RegisterEvent("UNIT_FLAGS", onSide)
-	self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", updateEdge)
+	self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", onThreat)
 end
 
 -- ---------------------------------------------------------------------------
@@ -367,21 +517,13 @@ local driver
 -- A little more, because the game can draw plates of minor enemies smaller.
 local function sizePlates()
 	local scale = HUD.Root:GetEffectiveScale() / UIParent:GetEffectiveScale() * 1.25
-	driver:SetSize(dp(Get("plate.width")) * scale, T.dpEven(HIGH) * scale)
-end
-
--- The card is what can be clicked and what keeps plates apart.
-local function claim(plate, self)
-	if plate:CanChangeHitTestPoints() then
-		plate:ClearAllHitTestPoints()
-		plate:SetAllHitTestPoints(self.card)
-	end
+	driver:SetSize(T.dpEven(Get("plate.width")) * scale, T.dpEven(HIGH) * scale)
 end
 
 -- The game lays its own plate out again after some changes, and takes the clicks back.
 local hooked = {}
 local function hook(theirs)
-	if hooked[theirs] or not theirs.UpdateHitTestArea then
+	if not theirs or hooked[theirs] or not theirs.UpdateHitTestArea then
 		return
 	end
 	hooked[theirs] = true
@@ -389,7 +531,7 @@ local function hook(theirs)
 		local plate = theirs:GetNamePlateFrame()
 		local self = plate and plate.unitFrame
 		if self and live[self] and not theirs.widgetsOnlyMode then
-			claim(plate, self)
+			claim(self)
 		end
 	end)
 end
@@ -409,10 +551,12 @@ end
 local function onAdded(self, _, unit)
 	local plate = self:GetParent()
 	live[self] = unit
-	claim(plate, self)
+	claim(self)
 	hook(plate.UnitFrame)
 	placeSign(self, plate.UnitFrame)
-	T.SafeCall(plate.SetStackingBoundsFrame, plate, self.card)
+	if lookAtCombo then
+		lookAtCombo()
+	end
 end
 
 local function onRemoved(self)
@@ -422,6 +566,16 @@ local function onRemoved(self)
 		self.sign:SetPoint("BOTTOM", self.theirs, "TOP", 0, -8)
 		self.sign, self.theirs = nil, nil
 	end
+	if lookAtCombo then
+		lookAtCombo()
+	end
+end
+
+-- The card of the target, or nil without one.
+local function targetCard()
+	local plate = plateOf("target")
+	local self = plate and plate.unitFrame
+	return self and live[self] and not isFriend(self.unit) and self.card or nil
 end
 
 local function eachLive(fn)
@@ -430,11 +584,35 @@ local function eachLive(fn)
 	end
 end
 
-local function onEvent(_, event)
-	if event == "UPDATE_MOUSEOVER_UNIT" then
+-- The quest log tells of every step several times over.
+local asked
+local function lookAtQuests()
+	asked = false
+	eachLive(updateQuest)
+end
+
+local function onEvent(_, event, unit)
+	if event == "QUEST_LOG_UPDATE" then
+		if not asked then
+			asked = true
+			After(QUESTS, lookAtQuests)
+		end
+	elseif event == "UNIT_FACTION" then
+		-- The player switched the fight with other players on or off.
+		if unit == "player" then
+			eachLive(onSide)
+		end
+	elseif event == "PLAYER_LEVEL_UP" then
+		-- The new level is not in place yet.
+		After(0, function()
+			eachLive(updateLevel)
+		end)
+	elseif event == "UPDATE_MOUSEOVER_UNIT" then
 		if not looking then
 			look()
 		end
+	elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ROLES_ASSIGNED" or event == "UPDATE_SHAPESHIFT_FORM" then
+		eachLive(onThreat)
 	else
 		eachLive(updateEdge)
 	end
@@ -469,24 +647,24 @@ end
 local function refit()
 	HUD.WhenSafe(sizePlates)
 	for _, self in ipairs(plates) do
+		if not HUD.MayMove(self.card) then
+			return HUD.WhenSafe(refit)
+		end
+	end
+	for _, self in ipairs(plates) do
 		fit(self.card)
 		HUD.ArrangePlateCast(self)
 	end
 	eachLive(function(self)
 		self:UpdateAllElements("HudChanged")
 	end)
-end
-
-local function other()
-	for _, name in ipairs(OTHERS) do
-		if C_AddOns.IsAddOnLoaded(name) then
-			return true
-		end
+	if lookAtCombo then
+		lookAtCombo()
 	end
 end
 
 HUD.Part(function()
-	if not Get("plate.on") or other() then
+	if not Get("plate.on") or HUD.Running(OTHERS) then
 		return
 	end
 	T.oUF:RegisterStyle("TonalUIPlate", build)
@@ -494,6 +672,9 @@ HUD.Part(function()
 	driver = T.oUF:SpawnNamePlates("TonalUIPlate")
 	driver:SetAddedCallback(onAdded)
 	driver:SetRemovedCallback(onRemoved)
+	lookAtCombo = HUD.PlateCombo(targetCard, function(card, room)
+		HUD.LowerPlateCast(card.owner, room)
+	end)
 	-- Those that were there before the HUD, which waits for combat to end.
 	addAll()
 	sizePlates()
@@ -504,7 +685,7 @@ HUD.Part(function()
 	options:RegisterEvent("CVAR_UPDATE")
 	options:SetScript("OnEvent", onOption)
 	local watcher = CreateFrame("Frame")
-	for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED" }) do
+	for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UPDATE_MOUSEOVER_UNIT", "QUEST_LOG_UPDATE", "UNIT_FACTION", "PLAYER_LEVEL_UP", "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "UPDATE_SHAPESHIFT_FORM" }) do
 		watcher:RegisterEvent(event)
 	end
 	watcher:SetScript("OnEvent", onEvent)
@@ -514,6 +695,7 @@ HUD.Part(function()
 		eachLive(function(self)
 			colorHealth(self, nil, self.unit)
 			updateName(self)
+			updateLevel(self)
 		end)
 	end)
 end)

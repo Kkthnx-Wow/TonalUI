@@ -47,8 +47,10 @@ toggle("frames", "frame.pet", L["Pet"], L["The game's own only shows when Player
 toggle("frames", "frame.focus", L["Focus"], OWN, "reload")
 toggle("frames", "frame.portrait", L["Portrait"], L["Shows the face"], "hud")
 choice("frames", "frame.class", CLASS, CLASS_LABELS, L["Class icon"], L["Shown for players, next to the portrait or in its place"], "hud")
-choice("frames", "class.style", { "color", "white" }, { L["Colorful"], L["In the class color"] }, L["Look of class icons"], L["For your cards, the party and nameplates"], "hud")
+choice("frames", "class.style", { "bold", "color", "white" }, { L["Bold"], L["Colorful"], L["In the class color"] }, L["Look of class icons"], L["For your cards, the party and nameplates"], "hud")
 toggle("frames", "frame.auras", L["Buffs and debuffs"], L["Shown below target and focus"], "hud")
+toggle("frames", "frame.totems", L["Totems"], L["For shamans: which ones stand and for how long, above your card"], "hud")
+toggle("frames", "frame.mana", L["Mana in a form"], L["For druids: a third bar on your card"], "hud")
 toggle("frames", "frame.power", L["Power as a number"], L["Adds mana, rage or energy next to its bar"], "hud", false)
 choice("frames", "frame.health", HEALTH, HEALTH_LABELS, L["Your health"], L["What the text on your card shows"], "hud")
 choice("frames", "frame.healthTarget", HEALTH, HEALTH_LABELS, L["Health of target and focus"], L["What the text on their cards shows"], "hud", "percent")
@@ -59,10 +61,14 @@ choice("frames", "frame.healthTarget", HEALTH, HEALTH_LABELS, L["Health of targe
 
 toggle("groups", "group.party", L["Party"], OWN, "reload")
 toggle("groups", "group.raid", L["Raid"], OWN, "reload")
+toggle("groups", "boss.on", L["Bosses"], OWN, "reload")
 toggle("groups", "group.self", L["Show yourself"], L["Adds your own card to the party"], "hud", false)
 toggle("groups", "group.portrait", L["Portrait"], L["Shows the face"], "hud")
 choice("groups", "group.class", CLASS, CLASS_LABELS, L["Class icon"], L["On the cards of the party"], "hud")
 toggle("groups", "group.fade", L["Fade when out of range"], L["Dims the cards of members who are too far away"], "hud")
+toggle("groups", "group.dispel", L["Color of removable debuffs"], L["Outlines the card in the color of a debuff you can remove"], "hud")
+toggle("groups", "group.hots", L["Your heals over time"], L["Shown on the lower edge of the card, for classes that have them"], "hud")
+toggle("groups", "group.defensive", L["Big defensives"], L["Shows on the card when a member is strongly protected"], "hud")
 choice("groups", "group.stack", { "down", "side" }, { L["Stacked"], L["Side by side"] }, L["Party layout"], L["How the party cards are lined up"], "hud")
 choice("groups", "group.health", HEALTH, HEALTH_LABELS, L["Health in the party"], L["What the text on party cards shows"], "hud")
 choice("groups", "group.sort", { "group", "role" }, { L["Group"], L["Role"] }, L["Raid order"], L["What the raid cards are sorted by"], "reload")
@@ -104,17 +110,35 @@ gameToggle("bars", "lockActionBars", L["Lock the bars"], L["Spells only move whi
 -- ---------------------------------------------------------------------------
 
 toggle("plates", "plate.on", L["Nameplates"], L["Cards over the units around you. Turn off to use the game's own"], "reload")
-gameToggle("plates", "nameplateShowEnemies", L["Enemies"], L["An option of the game, for all profiles"])
-gameToggle("plates", "nameplateShowFriendlyPlayers", L["Friendly players"], L["An option of the game, for all profiles"])
-gameToggle("plates", "nameplateShowFriendlyNpcs", L["Friendly characters of the game"], L["An option of the game, for all profiles"])
-gameToggle("plates", "nameplateShowAll", L["Also outside combat"], L["An option of the game, for all profiles"])
+gameToggle("plates", "nameplateShowEnemies", L["Enemies"], L["Shows plates over enemies. An option of the game, for all profiles"])
+gameToggle("plates", "nameplateShowFriendlyPlayers", L["Friendly players"], L["Shows plates over players on your side. An option of the game, for all profiles"])
+gameToggle("plates", "nameplateShowFriendlyNpcs", L["Friendly characters of the game"], L["Shows plates over guards, traders and the like. An option of the game, for all profiles"])
+gameToggle("plates", "nameplateShowAll", L["Also outside combat"], L["Shows plates while you are not fighting, too. An option of the game, for all profiles"])
+-- One of several switches the game keeps in one value.
+add({
+	key = "game.nameplateStackingTypes",
+	type = "toggle",
+	cvar = "nameplateStackingTypes",
+	bit = Enum.NamePlateStackType.Enemy,
+	default = false,
+	page = "plates",
+	name = L["Keep enemies apart"],
+	desc = L["Moves cards up so that none covers another. An option of the game, for all profiles"],
+})
 toggle("plates", "plate.names", L["Friends as a name only"], L["Without a card, in the color of their class"], "hud")
 choice("plates", "plate.health", HEALTH, HEALTH_LABELS, L["Health"], L["What the text on nameplates shows"], "hud", "percent")
 toggle("plates", "plate.guild", L["Guild under the name"], L["For players shown as a name only"], "hud", false)
 toggle("plates", "plate.auras", L["Your debuffs"], L["Shown above the card"], "hud")
 toggle("plates", "plate.cast", L["Castbar"], L["Shown below the card"], "hud")
 toggle("plates", "plate.class", L["Class icon"], L["Beside players"], "hud")
+toggle("plates", "plate.quest", L["Quest sign"], L["Beside enemies that one of your quests is about"], "hud")
 toggle("plates", "plate.threat", L["Threat outline"], L["In a group: red when an enemy attacks you, or for a tank, when it attacks someone else"], "hud")
+toggle("plates", "plate.combo", L["Combo points"], L["For rogues and druids: on the card of your target"], "hud")
+toggle("plates", "plate.control", L["Crowd control"], L["Stuns, fears and the like from anyone, left of the card"], "hud")
+toggle("plates", "plate.purge", L["Buffs to remove"], L["What you or your group can take off an enemy, above the card"], "hud")
+toggle("plates", "plate.castTarget", L["Target of a cast"], L["Shown below the castbar"], "hud")
+toggle("plates", "plate.castAlert", L["Dangerous casts"], L["A line around the castbar: red when it is meant for you, another color when the game calls the spell important. Also on bosses"], "hud")
+toggle("plates", "plate.threatBar", L["Threat colors"], L["In a group: the health bar is blue when all is well, then yellow, orange and red"], "hud")
 toggle("plates", "plate.dim", L["Dim the others"], L["While you have a target"], "hud")
 add({
 	key = "plate.width",
@@ -122,7 +146,7 @@ add({
 	min = 110,
 	max = 200,
 	step = 10,
-	default = 150,
+	default = 170,
 	page = "plates",
 	name = L["Width"],
 	desc = L["Of the cards over units"],
@@ -178,6 +202,11 @@ toggle("status", "status.bags", L["Free bag slots"], L["Turns red when fewer tha
 toggle("status", "status.armor", L["Durability"], L["Of your most damaged item. Turns red below 30%"], "hud")
 toggle("status", "status.latency", L["Latency"], L["How fast the server answers"], "hud")
 toggle("status", "status.fps", L["Frames per second"], L["Turns red below 20"], "hud")
+toggle("status", "status.experience", L["Experience"], L["How much of this level is done. Gone at the highest level"], "hud", false)
+toggle("status", "status.itemlevel", L["Item level"], L["The average of what you wear"], "hud", false)
+toggle("status", "status.ammo", L["Ammunition"], L["What is left of the kind you use. Turns red below 200"], "hud", false)
+-- Three lists of ids, see Shell/Order.lua.
+add({ key = "status.order", type = "text", default = "", hud = true })
 gameToggle("status", "timeMgrUseMilitaryTime", L["24 hours"], L["An option of the game, for all profiles"])
 gameToggle("status", "timeMgrUseLocalTime", L["Local time"], L["Turn off for the time of the server. An option of the game, for all profiles"])
 
@@ -285,7 +314,7 @@ kind("notify.waits", L["Changes after combat"], L["When a change waits for the f
 -- Quest tracker
 -- ---------------------------------------------------------------------------
 
-toggle("tracker", "tracker.on", L["Quest tracker"], L["Turn off for the look of the game"], "reload")
+toggle("tracker", "tracker.on", L["Quest tracker"], L["Also for Questie's tracker. Turn off for their own look"], "reload")
 toggle("tracker", "tracker.card", L["Card behind it"], L["Without it only the texts show"], "reload")
 
 -- ---------------------------------------------------------------------------
@@ -296,4 +325,39 @@ toggle("windows", "character.on", L["Character window"], L["Your gear and values
 toggle("windows", "bags.on", L["Bags"], L["One window for each bag, or one for all. Click the picture of a bag to choose"], "reload")
 toggle("windows", "bank.on", L["Bank"], L["Your bank, in the look of the bags"], "reload")
 toggle("windows", "inspect.on", L["Inspect"], L["Other players' gear, PvP and guild"], "reload")
+toggle("windows", "friends.on", L["Friends"], L["Friends, who you ignore, and the raid"], "reload")
+toggle("windows", "guild.on", L["Guild and communities"], L["Members, chat and news of your guild"], "reload")
+toggle("windows", "spells.on", L["Spells and talents"], L["Your spellbook and your talents"], "reload")
+toggle("windows", "professions.on", L["Professions"], L["Your professions and what you can make"], "reload")
+toggle("windows", "worldmap.on", L["World map and quest log"], L["The map and the quests beside it"], "reload")
+toggle("windows", "talk.on", L["Quests and conversations"], L["When you talk to someone or read something"], "reload")
+toggle("windows", "merchant.on", L["Merchant and trade"], L["Buying, selling and trading with players"], "reload")
+toggle("windows", "mail.on", L["Mail"], L["Your letters and sending one"], "reload")
+toggle("windows", "finder.on", L["Group finder"], L["Looking for a group, listing your own, and who is online"], "reload")
 toggle("windows", "gamemenu.on", L["Game menu"], L["What opens with Escape"], "reload")
+toggle("windows", "menus.on", L["Menus"], L["What opens with a right-click or drops from a list"], "reload")
+toggle("windows", "popups.on", L["Questions"], L["Small windows that ask you something, such as before you destroy an item"], "reload")
+toggle("windows", "meter.on", L["Damage meter"], L["The game's own list of damage, healing and interrupts"], "reload")
+toggle("windows", "gear.levels", L["Item level on your gear"], L["In the character window, on each piece you wear"], "hud", false)
+toggle("windows", "worldmap.coords", L["Coordinates on the world map"], L["Where you are, and where the pointer is"], "hud")
+toggle("windows", "loot.on", L["Loot and rolls"], L["What you pick up, and rolling for it"], "reload")
+toggle("windows", "notices.on", L["Notices on the screen"], L["Errors, names of places, and the bars for breath and fatigue"], "reload")
+toggle("windows", "trainer.on", L["Trainers, stable and flights"], L["Learning from a trainer, your pets in the stable, and the flight master"], "reload")
+toggle("windows", "auction.on", L["Auction house"], L["Buying, selling and your own auctions"], "reload")
+toggle("windows", "tools.on", L["Macros, addons and clock"], L["Also the stopwatch and the window for colors"], "reload")
+toggle("windows", "dialogs.on", L["Small windows"], L["Splitting a stack, ready checks, choosing a role, and petitions"], "reload")
+toggle("windows", "vault.on", L["Guild bank, calendar and channels"], L["Also what an officer sets for the guild"], "reload")
+toggle("windows", "legacy.on", L["Legacy and dressing room"], L["Your Legacy, and trying on what you find"], "reload")
+toggle("windows", "collections.on", L["Collections"], L["Mounts, pets, toys and appearances you have"], "reload")
+toggle("windows", "manager.on", L["Group panel"], L["At the left edge: ready check, roles, countdown and markers"], "reload")
+toggle("windows", "chatsettings.on", L["Chat settings"], L["The game's window for tabs, colors and the combat log"], "reload")
+toggle("windows", "scoreboard.on", L["Battleground scores"], L["The scores during a battleground and at its end"], "reload")
+
+-- ---------------------------------------------------------------------------
+-- What TonalUI does by itself
+-- ---------------------------------------------------------------------------
+
+toggle("helpers", "auto.repair", L["Repair your gear"], L["At a merchant who can, with your own money. Hold Shift to skip it once"], "live", false)
+toggle("helpers", "auto.junk", L["Sell gray items"], L["At any merchant. The last 12 can be bought back. Hold Shift to skip it once"], "live", false)
+toggle("helpers", "auto.invite", L["Accept invitations"], L["From friends and your guild, while you are not in a group or a queue"], "live", false)
+toggle("helpers", "auto.quiet", L["Hide errors in combat"], L["The red lines about rage, range and the like. Notifications still tell when your bags are full"], "live", false)

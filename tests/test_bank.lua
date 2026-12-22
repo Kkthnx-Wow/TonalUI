@@ -135,7 +135,7 @@ test("pages stand on a rail only when there is more than one", function()
 	-- After the game selected and pressed tabs, every icon still sits small in its pill.
 	for tab in w.bankPageTabPool:EnumerateActive() do
 		local width = tab.Icon:GetWidth()
-		equal(width, 22)
+		equal(width, 24)
 		local _, to = tab.Icon:GetPoint(1)
 		equal(to ~= tab, true)
 	end

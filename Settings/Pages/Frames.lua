@@ -17,6 +17,8 @@ local function build(page, column)
 		"frame.class",
 		"class.style",
 		"frame.auras",
+		"frame.totems",
+		"frame.mana",
 	})
 end
 

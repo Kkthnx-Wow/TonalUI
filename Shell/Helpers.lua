@@ -1,0 +1,138 @@
+--[[-----------------------------------------------------------------------------
+	What TonalUI does by itself when the player turned it on: repairs, selling gray items,
+	accepting an invitation, and keeping errors off the screen in combat.
+-----------------------------------------------------------------------------]]
+
+local _, T = ...
+
+local L = T.L
+local Get = T.Settings.Get
+local issecretvalue, print, pairs = issecretvalue, print, pairs
+
+local function say(words)
+	print("TonalUI: " .. words)
+end
+
+-- ---------------------------------------------------------------------------
+-- At a merchant
+-- ---------------------------------------------------------------------------
+
+local warned
+
+local function repair()
+	if not (Get("auto.repair") and CanMerchantRepair()) then
+		return
+	end
+	local cost, needed = GetRepairAllCost()
+	if not needed or issecretvalue(cost) or cost <= 0 then
+		return
+	elseif cost > GetMoney() then
+		-- Once, not at every merchant on the way.
+		if not warned then
+			warned = true
+			say(L["Not enough money to repair everything"])
+		end
+		return
+	end
+	RepairAllItems()
+	say(L["Repaired for %s"]:format(C_CurrencyInfo.GetCoinTextureString(cost)))
+end
+
+-- The game's own "sell all junk", which also keeps what its bag filters protect.
+local function sellJunk()
+	if not Get("auto.junk") or not C_MerchantFrame.IsSellAllJunkEnabled() then
+		return
+	end
+	local count = C_MerchantFrame.GetNumJunkItems()
+	if count > 0 then
+		C_MerchantFrame.SellAllJunkItems()
+		say(L["Gray items sold: %d"]:format(count))
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Invitations
+-- ---------------------------------------------------------------------------
+
+local lastInviter
+
+local function isKnown(guid)
+	-- The game may know an account that is not a friend.
+	local account = C_BattleNet.GetAccountInfoByGUID(guid)
+	return C_FriendList.IsFriend(guid) or account and account.isFriend or IsGuildMember(guid)
+end
+
+-- Through the button of the game's question: when that closes in another way, it declines.
+local function accept()
+	local popup = StaticPopup_FindVisible("PARTY_INVITE")
+	local button = popup and popup:GetButton1()
+	if button and button:IsEnabled() then
+		button:Click()
+	end
+end
+
+-- An invitation that asks for a role is the player's to answer. Someone who invites again after
+-- the player left or declined has to wait for an answer too.
+local function onInvite(_, tank, healer, damage, _, _, guid)
+	if not Get("auto.invite") or not guid or issecretvalue(guid) or tank or healer or damage then
+		return
+	end
+	local queue = _G.QueueStatusButton
+	if IsInGroup() or queue and queue:IsShown() or guid == lastInviter or not isKnown(guid) then
+		return
+	end
+	lastInviter = guid
+	-- The question opens on the same event.
+	C_Timer.After(0, accept)
+end
+
+-- ---------------------------------------------------------------------------
+-- Errors in combat
+-- ---------------------------------------------------------------------------
+
+local quiet = false
+
+local function setQuiet(wanted)
+	if wanted ~= quiet then
+		quiet = wanted
+		if wanted then
+			UIErrorsFrame:UnregisterEvent("UI_ERROR_MESSAGE")
+		else
+			UIErrorsFrame:RegisterEvent("UI_ERROR_MESSAGE")
+		end
+	end
+end
+
+-- ---------------------------------------------------------------------------
+
+local on = {
+	MERCHANT_SHOW = function()
+		if not IsShiftKeyDown() then
+			T.SafeCall(sellJunk)
+			T.SafeCall(repair)
+		end
+	end,
+	PARTY_INVITE_REQUEST = onInvite,
+	PLAYER_REGEN_DISABLED = function()
+		setQuiet(Get("auto.quiet"))
+	end,
+	PLAYER_REGEN_ENABLED = function()
+		setQuiet(false)
+	end,
+}
+
+T.Listen("Ready", function()
+	local frame = CreateFrame("Frame")
+	for event in pairs(on) do
+		frame:RegisterEvent(event)
+	end
+	frame:SetScript("OnEvent", function(_, event, ...)
+		on[event](...)
+	end)
+end)
+
+T.Listen("SettingChanged", function(key)
+	if key == "auto.quiet" then
+		setQuiet(Get(key) and InCombatLockdown())
+	end
+end)

@@ -6,8 +6,8 @@
 
 local _, T = ...
 
-local L, HUD, Shell, Controls, Size, Spring, dp = T.L, T.HUD, T.Shell, T.Controls, T.Size, T.Spring, T.dp
-local ipairs, floor, tonumber, issecretvalue = ipairs, math.floor, tonumber, issecretvalue
+local L, HUD, Shell, Controls, Size, Tween, dp = T.L, T.HUD, T.Shell, T.Controls, T.Size, T.Tween, T.dp
+local ipairs, floor, tonumber = ipairs, math.floor, tonumber
 local GetCVarBool, SetCVar, InCombatLockdown = C_CVar.GetCVarBool, C_CVar.SetCVar, InCombatLockdown
 local Get = T.Settings.Get
 
@@ -39,16 +39,6 @@ local function setDark(on)
 	T.Settings.Set("theme.dark", on)
 end
 
--- The game hides this while it locks chat. The tile then keeps what it showed last.
-local quiet = false
-local function isQuiet()
-	local now = UnitIsDND("player")
-	if not issecretvalue(now) then
-		quiet = now
-	end
-	return quiet
-end
-
 -- safe: the game refuses a change in combat. macro: only a protected button may do it.
 local function defs()
 	local sound, setSound = cvar("Sound_EnableAllSound")
@@ -59,7 +49,7 @@ local function defs()
 		{ icon = "dark_mode", words = L["Dark theme"], read = dark, write = setDark },
 		{ icon = "volume_up", words = L["Sound"], read = sound, write = setSound },
 		{ icon = "music_note", words = L["Music"], read = music, write = setMusic },
-		{ icon = "do_not_disturb_on", words = L["Do not disturb"], read = isQuiet, macro = SLASH_CHAT_DND1 or "/dnd" },
+		{ icon = "do_not_disturb_on", words = L["Do not disturb"], read = Shell.IsQuiet, macro = SLASH_CHAT_DND1 or "/dnd" },
 		{ icon = "back_hand", words = L["Auto loot"], read = loot, write = setLoot, safe = true },
 		{ icon = "lock", words = L["Lock the bars"], read = lock, write = setLock, safe = true },
 	}
@@ -73,10 +63,9 @@ local function showTile(tile)
 	Controls.Paint(tile.glyph, role)
 	Controls.Paint(tile.name, role)
 	Controls.Paint(tile.word, on and "onPrimary" or "onSurfaceVariant")
-	Controls.Paint(tile.state.layer, role)
+	tile:SetContent(role)
 	tile.word:SetText(on and L["On"] or L["Off"])
 	tile:SetAlpha(tile.def.safe and InCombatLockdown() and Controls.DisabledContent or 1)
-	tile.corner:To(on and 16 or TILE / 2)
 end
 
 local function showTiles()
@@ -99,8 +88,6 @@ local function fitTile(tile)
 	local high = tile.name:GetStringHeight()
 	tile.name:SetPoint("TOPLEFT", tile, "LEFT", dp(46), floor((high + dp(16)) / 2))
 	tile.word:SetPoint("TOPLEFT", tile.name, "BOTTOMLEFT", 0, 0)
-	local pixels = dp(tile.corner.value)
-	T.Media.Round(tile.shape, pixels)
 end
 
 local function newTile(def)
@@ -111,11 +98,6 @@ local function newTile(def)
 	tile.name = Controls.Label(tile, "labelMedium", "onSurface", def.words)
 	tile.word = Controls.Label(tile, "bodySmall", "onSurfaceVariant")
 	Controls.Interactive(tile, TILE / 2, "onSurface")
-	tile.corner = Spring.New("spatialFast", TILE / 2, function(value)
-		local pixels = dp(value)
-		T.Media.Round(tile.shape, pixels)
-		T.Media.Round(tile.state.layer, pixels)
-	end, 0.05)
 	tile:SetScript("OnClick", onClick)
 	if def.macro then
 		local press = CreateFrame("Button", nil, panel, "SecureActionButtonTemplate")
@@ -321,15 +303,15 @@ HUD.Part(function()
 	content = CreateFrame("Frame", nil, panel)
 	content:SetFrameLevel(panel:GetFrameLevel() + 5)
 	Controls.Shape(content, "surfaceContainer", RADIUS)
-	Controls.Shadow(content, 0.5)
+	Controls.Elevate(content, 3, 28)
 	Shell.Quick = panel
 
-	slide = Spring.New("spatial", 0, function(value)
+	slide = Tween.New("enter", 0, function(value)
 		local away = floor(dp(SLIDE) * value + 0.5)
 		content:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, away)
 		content:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, away)
 	end)
-	fade = Spring.New("effects", 1, function(value)
+	fade = Tween.New("appear", 1, function(value)
 		content:SetAlpha(value)
 	end)
 	slide:Snap(0)

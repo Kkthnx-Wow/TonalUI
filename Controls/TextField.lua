@@ -1,11 +1,13 @@
 --[[-----------------------------------------------------------------------------
 	Outlined text field and search bar.
-	Sizes: _md-comp-outlined-text-field.scss, _md-comp-search-bar.scss.
+	Sizes: OutlinedTextFieldTokens.kt and SearchBarTokens.kt of Compose Material3 1.3.2.
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
 
-local Controls, Size, Spring, Theme, dp = T.Controls, T.Size, T.Spring, T.Theme, T.dp
+local Controls, Size, Tween, Theme, dp = T.Controls, T.Size, T.Tween, T.Theme, T.dp
+
+local pairs = pairs
 
 local function styleInput(self)
 	T.Media.Text(self, "bodyLarge")
@@ -39,10 +41,15 @@ local function settle(self)
 	end
 	self.thin:SetShown(not focused)
 	self.thick:SetShown(focused)
-	Controls.Paint(self.thin, self.problem and "error" or "outline")
+	local over, off = self.over, self.off
+	local label = self.problem and (over and not focused and "onErrorContainer" or "error") or focused and "primary"
+		or (over or off) and "onSurface" or "onSurfaceVariant"
+	Controls.Paint(self.thin, off and "onSurface" or self.problem and (over and "onErrorContainer" or "error") or over and "onSurface" or "outline",
+		off and Controls.DisabledContainer or 1)
 	Controls.Paint(self.thick, self.problem and "error" or "primary")
-	Controls.Paint(self.small, self.problem and "error" or focused and "primary" or "onSurfaceVariant")
-	Controls.Paint(self.help, self.problem and "error" or "onSurfaceVariant")
+	Controls.Paint(self.small, label)
+	Controls.Paint(self.large, label)
+	Controls.Paint(self.help, off and "onSurface" or self.problem and "error" or "onSurfaceVariant", off and Controls.DisabledContent or 1)
 	self.help:SetText(self.problem or self.hint or "")
 end
 
@@ -82,11 +89,14 @@ local function getText(self)
 end
 
 local function setUsable(self, usable)
+	self.off = not usable
 	self.box:SetEnabled(usable)
-	self:SetAlpha(usable and 1 or Controls.DisabledContent)
+	self.box:SetAlpha(usable and 1 or Controls.DisabledContent)
 	if not usable then
 		self.box:ClearFocus()
 	end
+	settle(self)
+	self.lift:Snap(self.lift.target)
 end
 
 -- options: label, hint, letters, surface (color role behind the field), onCommit(text) on Enter,
@@ -96,7 +106,7 @@ function Controls.TextField(parent, options)
 	local frame = CreateFrame("Frame", nil, field)
 	field.frame, field.hint = frame, options.hint
 	field.thin = Controls.Outline(frame, "outline", 4, 1)
-	field.thick = Controls.Outline(frame, "primary", 4, 3)
+	field.thick = Controls.Outline(frame, "primary", 4, 2)
 	field.box = newInput(frame)
 	field.box:SetMaxLetters(options.letters or 64)
 	if options.onEscape then
@@ -108,13 +118,20 @@ function Controls.TextField(parent, options)
 	field.gap:SetDrawLayer("ARTWORK")
 	field.small = Controls.Label(frame, "bodySmall", "onSurfaceVariant", options.label)
 	field.help = Controls.Label(field, "bodySmall", "onSurfaceVariant", options.hint)
-	field.lift = Spring.New("effectsFast", 0, function(value)
-		field.large:SetAlpha(1 - value)
-		field.small:SetAlpha(value)
+	field.lift = Tween.New("label", 0, function(value)
+		local strength = field.off and Controls.DisabledContent or 1
+		field.large:SetAlpha((1 - value) * strength)
+		field.small:SetAlpha(value * strength)
 		field.gap:SetAlpha(value)
 	end)
 	field.Arrange, field.SetProblem, field.SetText, field.GetText, field.SetUsable = arrange, setProblem, setText, getText, setUsable
 
+	for script, over in pairs({ OnEnter = true, OnLeave = false }) do
+		field.box:SetScript(script, function()
+			field.over = over
+			settle(field)
+		end)
+	end
 	field.box:SetScript("OnEditFocusGained", function(self)
 		self:HighlightText()
 		settle(field)
@@ -162,7 +179,7 @@ end
 function Controls.Search(parent, words, onType)
 	local bar = CreateFrame("Frame", nil, parent)
 	Controls.Shape(bar, "surfaceContainerHigh", 28)
-	bar.glyph = Controls.Glyph(bar, "search", 24, "onSurfaceVariant")
+	bar.glyph = Controls.Glyph(bar, "search", 24, "onSurface")
 	bar.words = Controls.Label(bar, "bodyLarge", "onSurfaceVariant", words)
 	bar.words:SetWordWrap(false)
 	bar.box = newInput(bar)

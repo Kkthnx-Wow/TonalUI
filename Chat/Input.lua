@@ -77,7 +77,7 @@ function Chat.DressInput(frame)
 	local under = HUD.Layer(box)
 	under:SetAllPoints(box)
 	under:SetFrameLevel(max(0, box:GetFrameLevel() - 1))
-	HUD.Backdrop(under, HIGH / 2, 0.5, "night")
+	HUD.Backdrop(under, HIGH / 2, 2, "night")
 	local ring = Controls.Outline(under, "nightPrimary", HIGH / 2, LINE)
 	local over = HUD.Layer(box)
 	over:SetAllPoints(box)
@@ -87,9 +87,17 @@ function Chat.DressInput(frame)
 	end
 	-- In the game's "IM style" the field stays, faded, after you are done. Then only the pointer
 	-- on it brings back its ground, without the border.
+	-- With words in it the game leaves it open when you click on the world. It fades out, and
+	-- comes back with these words when you type again or point at it. Its header is only shown
+	-- while the game takes it as open.
 	local function show(over)
-		ring:SetShown(box:HasFocus())
-		under:SetShown(box:HasFocus() or over == true)
+		local focus = box:HasFocus()
+		local seen = focus or over == true
+		ring:SetShown(focus)
+		under:SetShown(seen)
+		if focus or (box:IsShown() and box.header:IsShown()) then
+			box:SetAlpha(seen and 1 or 0)
+		end
 	end
 	show()
 	box:HookScript("OnEditFocusGained", show)
@@ -101,5 +109,11 @@ function Chat.DressInput(frame)
 	looks[box] = { ring = ring, count = over.count }
 	over:fit()
 	hooksecurefunc(box, "UpdateHeader", recolor)
-	box:HookScript("OnTextChanged", count)
+	box:HookScript("OnTextChanged", function()
+		count(box)
+		-- A link that was added after clicking away.
+		if box:GetAlpha() == 0 then
+			show(true)
+		end
+	end)
 end

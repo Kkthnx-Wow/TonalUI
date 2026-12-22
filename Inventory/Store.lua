@@ -16,7 +16,7 @@
 
 local _, T = ...
 
-local pairs, ipairs, next, type, tostring, wipe = pairs, ipairs, next, type, tostring, wipe
+local pairs, ipairs, next, type, wipe = pairs, ipairs, next, type, wipe
 local match = string.match
 local C_Container, C_Item, C_NewItems, C_Timer = C_Container, C_Item, C_NewItems, C_Timer
 
@@ -401,6 +401,3 @@ end
 -- For tests: what the cache holds.
 function Store.Cached(key) return cache[key] end
 function Store.CacheSize() return count end
-function Store.Describe(record)
-	return tostring(record.bag) .. ":" .. tostring(record.slot) .. " " .. tostring(record.key)
-end

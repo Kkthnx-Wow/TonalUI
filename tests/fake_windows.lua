@@ -58,7 +58,8 @@ return function(Fake, client, env, options)
 	client.windowButton = button
 	env.CreateFont = env.CreateFont or function(name)
 		local font = {}
-		function font:SetFont(path, size) self.font, self.fontSize = path, size end
+		function font:SetFont(path, size) self.font, self.fontSize = path, path:find("TonalUI", 1, true) and math.max(size, 14) or size end
+		function font:SetFontHeight(size) self.fontSize = size end
 		function font:GetFont() return self.font, self.fontSize, "" end
 		function font:SetTextColor(r, g, b) self.painted = { r, g, b } end
 		env[name] = font
@@ -93,6 +94,7 @@ return function(Fake, client, env, options)
 		pane.ScrollBox, pane.ScrollBar = box, scrollBar(pane, box)
 		return box
 	end
+	client.meterList = list
 	-- Rows are kept and filled again, as in the game.
 	function client:rows(box, makers)
 		local y, pad = box.pad[1], box.pad
@@ -140,12 +142,15 @@ return function(Fake, client, env, options)
 		holder.FontString:SetWidth(185); at(holder.FontString, "TOPLEFT", p.Description, "TOPLEFT"); holder.FontString:SetJustifyH("LEFT")
 		p.DescriptionScrollBar = scrollBar(p, p.Description)
 		p.DescriptionScrollBar:Hide()
-		p.Content = child(p, nil, nil, 195, 10)
+		-- Without a size until the game lays it out for the first time.
+		p.Content = child(p)
+		p.Content.fixedWidth = 195
 		at(p.Content, "TOP", p.Description, "BOTTOM", 0, -6)
 		p.Footer = child(p, nil, nil, 1, 80)
 		at(p.Footer, "BOTTOMLEFT"); at(p.Footer, "BOTTOMRIGHT")
 		p.used = 0
 		function p:AcquireRow(kind)
+			self.Content:SetSize(195, 10)
 			local row = child(self.Content, nil, nil, 195, kind == "category" and 40 or 16)
 			at(row, "TOPLEFT", 0, -self.used)
 			self.used = self.used + row:GetHeight() + 2
@@ -685,6 +690,7 @@ return function(Fake, client, env, options)
 	menu:SetFrameLevel(3)
 	at(menu, "CENTER")
 	menu:Hide()
+	env.HideUIPanel = env.HideUIPanel or function(frame) frame:Hide() end
 	menu.Border, menu.Header = child(menu), child(menu, nil, nil, 200, 39)
 	menu.Border:SetAllPoints(menu)
 	menu.Border:SetFrameLevel(3)
@@ -693,30 +699,39 @@ return function(Fake, client, env, options)
 	atlas(menu.Header, "GameHeader")
 	menu.Header.Text = words(menu.Header, "Game Menu")
 	at(menu.Header.Text, "TOP", 0, -13)
-	local pool, active, y = {}, {}, 0
+	local pool, active, count = {}, {}, 0
 	menu.buttonPool = { EnumerateActive = function() return pairs(active) end }
 	function menu:AddButton(text, gap, disabled)
 		local b = table.remove(pool) or threeSlice(self, 200, 36, "")
 		active[b] = true
-		y = y + (gap and 20 or 0)
-		b:ClearAllPoints()
-		b:SetPoint("TOP", 0, -48 - y)
-		y = y + 36
+		count = count + 1
+		b.layoutIndex, b.topPadding = count, gap and 20 or 0
 		b:SetText(text)
 		b:SetEnabled(not disabled)
 		b.scripts.OnEnter, b.scripts.OnLeave = nil, nil
 		b:Show()
-		self:SetHeight(48 + y + 34)
 		return b
+	end
+	function menu:Layout()
+		local rows, y = {}, 48
+		for b in pairs(active) do rows[b.layoutIndex] = b end
+		for _, b in ipairs(rows) do
+			y = y + b.topPadding
+			b:ClearAllPoints()
+			b:SetPoint("TOP", 0, -y)
+			y = y + 36
+		end
+		self:SetHeight(y + 34)
 	end
 	function client:gameMenu(disabled)
 		for b in pairs(active) do b:Hide(); pool[#pool + 1] = b end
-		active, y = {}, 0
+		active, count = {}, 0
 		menu:Show()
 		local made = {}
 		for _, e in ipairs({ { "Options" }, { "Shop" }, { "AddOns", true }, { "Edit Mode" }, { "Support" }, { "Macros" }, { "Log Out", true, disabled }, { "Exit Game", false, disabled }, { "Return to Game", true } }) do
 			made[e[1]] = menu:AddButton(e[1], e[2], e[3])
 		end
+		menu:Layout()
 		return menu, made
 	end
 end

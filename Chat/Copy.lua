@@ -28,47 +28,62 @@ local function fit(self)
 	self.hint:SetPoint("BOTTOMLEFT", pad, dp(20))
 	self.hint:SetWidth(inner)
 	Media.Text(self.box, "bodyMedium")
+	Media.Text(self.line, "bodyMedium")
 	local top, foot = dp(60), dp(20) + ceil(self.hint:GetStringHeight()) + dp(16)
 	self:SetSize(width, self.single and top + foot + dpEven(40) or min(dp(HEIGHT), high - 2 * pad))
 	self.area:ClearAllPoints()
 	self.area:SetPoint("TOPLEFT", pad, -top)
 	self.area:SetPoint("BOTTOMRIGHT", -pad, foot)
 	self.box:SetWidth(inner)
+	self.line:SetSize(inner, dpEven(40))
+	self.line:SetPoint("TOPLEFT", pad, -top)
 	self.area:SetContent(inner, self.box:GetHeight())
+end
+
+local function closeWindow()
+	window:Hide()
+end
+
+-- Only to copy from: typing changes nothing.
+local function keepWords(self, typed)
+	if typed then
+		self:SetText(window.words)
+		self:HighlightText()
+	end
+end
+
+local function newBox(parent)
+	local box = CreateFrame("EditBox", nil, parent)
+	box:SetAutoFocus(false)
+	T.Theme.Bind(box, function(self)
+		self:SetTextColor(T.Theme.Color("onSurface"))
+	end)
+	box:SetScript("OnEscapePressed", closeWindow)
+	box:SetScript("OnTextChanged", keepWords)
+	return box
 end
 
 local function build()
 	window = CreateFrame("Frame", "TonalUIChatCopy", Size.Root)
 	window:Hide()
-	window:SetFrameStrata("DIALOG")
+	-- Above the settings, where a profile is copied.
+	window:SetFrameStrata("FULLSCREEN")
 	window:EnableMouse(true)
 	window:SetPoint("CENTER")
 	Controls.Shape(window, "surfaceContainerHigh", 28)
-	Controls.Shadow(window, 0.5)
+	Controls.Elevate(window, 3, 28)
 	window.title = Controls.Label(window, "titleLarge", "onSurface")
 	window.hint = Controls.Label(window, "bodySmall", "onSurfaceVariant", L["Ctrl+A marks everything, Ctrl+C copies it"])
 	window.close = Controls.IconButton(window, "close", function()
 		window:Hide()
 	end, L["Close"])
 	window.area = Controls.Scroll(window)
-	local box = CreateFrame("EditBox", nil, window.area.content)
-	window.box = box
+	window.box = newBox(window.area.content)
+	-- For one line. In the box of many lines the game leaves a single line undrawn (2026-12-21).
+	window.line = newBox(window)
+	local box = window.box
 	box:SetMultiLine(true)
-	box:SetAutoFocus(false)
 	box:SetPoint("TOPLEFT")
-	T.Theme.Bind(box, function(self)
-		self:SetTextColor(T.Theme.Color("onSurface"))
-	end)
-	box:SetScript("OnEscapePressed", function()
-		window:Hide()
-	end)
-	-- Only to copy from: typing changes nothing.
-	box:SetScript("OnTextChanged", function(self, typed)
-		if typed then
-			self:SetText(window.words)
-			self:HighlightText()
-		end
-	end)
 	box:SetScript("OnSizeChanged", function(self)
 		window.area:SetContent(window.area:GetWidth(), self:GetHeight())
 		if window.atEnd then
@@ -85,14 +100,24 @@ local function open(title, words, single)
 	end
 	window.words, window.single, window.atEnd = words, single, not single
 	window.title:SetText(title)
-	window.box:SetText(words)
+	window.area:SetShown(not single)
+	window.line:SetShown(single)
+	local box = single and window.line or window.box
+	box:SetText(words)
 	window:Show()
 	fit(window)
-	window.area:ScrollTo(single and 0 or window.box:GetHeight(), true)
-	window.box:SetFocus()
+	box:SetFocus()
 	if single then
-		window.box:HighlightText()
+		window.area.bar:Hide()
+		box:HighlightText()
+	else
+		window.area:ScrollTo(box:GetHeight(), true)
 	end
+end
+
+-- One long line to copy, such as a profile.
+function Chat.CopyLine(title, words)
+	open(title, words, true)
 end
 
 -- A web address to copy, from Messages too.
@@ -120,7 +145,7 @@ function Chat.CopyFrom(frame)
 			lines[#lines + 1] = plain(text)
 		end
 	end
-	open(L["Copy chat"], concat(lines, "\n"))
+	open(L["Copy chat"], concat(lines, "\n"), #lines == 1)
 end
 
 -- ---------------------------------------------------------------------------

@@ -7,7 +7,7 @@ local _, T = ...
 local Layout, L = T.Layout, T.L
 
 local function build(page, column)
-	Layout.Options(page, column, L["Show"], { "group.party", "group.raid" })
+	Layout.Options(page, column, L["Show"], { "group.party", "group.raid", "boss.on" })
 	Layout.Reload(page, column)
 	Layout.Options(page, column, L["Display"], {
 		"group.self",
@@ -18,6 +18,7 @@ local function build(page, column)
 		"group.fade",
 		"group.sort",
 	})
+	Layout.Options(page, column, L["Healing"], { "group.dispel", "group.hots", "group.defensive" })
 end
 
 T.Pages.Register({

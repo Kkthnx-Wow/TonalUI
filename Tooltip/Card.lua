@@ -23,6 +23,8 @@ local NAMES = { "GameTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefT
 -- Tooltip -> its card, and the tooltips that stand in our place now.
 local cards, placed = {}, {}
 local holder
+-- What a long tooltip may need over the inventory window, in dp.
+local ROOM = 240
 
 function Tips.Card(tip)
 	return cards[tip]
@@ -43,11 +45,30 @@ local function corner()
 	return (bottom + height / 2 < high / 2 and "BOTTOM" or "TOP") .. (left + width / 2 < wide / 2 and "LEFT" or "RIGHT")
 end
 
+-- How far aside a tooltip has to go for the open inventory window, in pixels: above it, or to
+-- its left when there is no room above.
+local function aside(point)
+	local bags = TonalUIInventory
+	if not bags or not bags:IsShown() or not bags:GetLeft() then return 0, 0 end
+	local scale = Bars.Scaled(bags)
+	local left, right, top, low = bags:GetLeft() * scale, bags:GetRight() * scale, bags:GetTop() * scale, bags:GetBottom() * scale
+	local x, y, width, height = HUD.Rect(holder.mover)
+	if x + width <= left or x >= right or y + height <= low or y >= top then return 0, 0 end
+	local gap = dp(T.Shell.MARGIN)
+	if top + gap + dp(ROOM) <= HUD.Root:GetHeight() then return 0, top + gap - y end
+	return point:find("RIGHT") and left - gap - x - width or 0, 0
+end
+
 local function stand(tip)
 	local point = corner()
-	local lift = point:find("BOTTOM") and cards[tip].tall and reach() or 0
+	local x, lift = 0, 0
+	if point:find("BOTTOM") then
+		x, lift = aside(point)
+		lift = lift + (cards[tip].tall and reach() or 0)
+	end
+	local scale = Bars.Scaled(tip)
 	tip:ClearAllPoints()
-	tip:SetPoint(point, holder, point, 0, lift / Bars.Scaled(tip))
+	tip:SetPoint(point, holder, point, x / scale, lift / scale)
 end
 
 local function grow(tip, tall)
@@ -132,7 +153,7 @@ local function dress(tip)
 	card:SetFrameLevel(tip:GetFrameLevel())
 	card:SetPoint("TOPLEFT", tip, "TOPLEFT", 0, 0)
 	card:SetPoint("BOTTOMRIGHT", tip, "BOTTOMRIGHT", 0, 0)
-	HUD.Backdrop(card, RADIUS, 0.5, "night")
+	HUD.Backdrop(card, RADIUS, 2, "night")
 	card.ring = Controls.Outline(card, "nightPrimary", RADIUS, LINE)
 	card.ring:Hide()
 	cards[tip] = card
@@ -210,6 +231,11 @@ HUD.Part(function()
 	T.Listen("SizeChanged", fitFonts)
 	T.Listen("PlacesChanged", function()
 		HUD.WhenSafe(holder.mover.update)
+	end)
+	T.Listen("InventoryMoved", function()
+		for tip in pairs(placed) do
+			if tip:IsShown() then stand(tip) end
+		end
 	end)
 	hooksecurefunc("GameTooltip_SetDefaultAnchor", place)
 	-- New contents without a new owner. Contents that are added to others keep their border.

@@ -7,7 +7,7 @@
 local _, T = ...
 
 local issecretvalue = issecretvalue
-local UnitName, UnitLevel, UnitClass, UnitReaction = UnitName, UnitLevel, UnitClass, UnitReaction
+local UnitName, UnitLevel, UnitClass, UnitReaction, UnitCanAttack = UnitName, UnitLevel, UnitClass, UnitReaction, UnitCanAttack
 local UnitIsConnected, UnitIsDead, UnitIsGhost, UnitIsPlayer = UnitIsConnected, UnitIsDead, UnitIsGhost, UnitIsPlayer
 local UnitIsTapDenied, UnitPlayerControlled, UnitPowerType = UnitIsTapDenied, UnitPlayerControlled, UnitPowerType
 local UnitHealthPercent, AbbreviateNumbers = UnitHealthPercent, AbbreviateNumbers
@@ -102,6 +102,10 @@ end
 local NEUTRAL, FRIENDLY = "#E0C020", "#33B24A"
 local POWER = { MANA = "#3A6DF0", RAGE = "#E03C31", ENERGY = "#F2D53C", FOCUS = "#FF8040" }
 
+-- The game only has a gray for threat that is as it should be, which says "out of reach" on our
+-- bars. Blue is told from yellow and red by everyone.
+local SAFE = "#3A6DF0"
+
 -- A color moved to the tone that fits the theme. Kept, because the math is not free.
 local toned = { [true] = {}, [false] = {} }
 
@@ -117,6 +121,21 @@ local function tone(hex, night)
 end
 
 Values.Tone = tone
+
+-- How hard a unit is for the player, in the game's own colors. A plain gray for one that cannot
+-- be fought or whose level is hidden.
+function Values.LevelColor(unit)
+	local level, foe = UnitLevel(unit), UnitCanAttack("player", unit)
+	if not known(foe) or issecretvalue(level) then
+		return Theme.Color("onSurfaceVariant")
+	end
+	-- The game says -1 for a creature that is far too strong.
+	local color = level < 0 and QuestDifficultyColors.impossible or GetCreatureDifficultyColor(level)
+	if color == QuestDifficultyColors.trivial then
+		return Theme.Color("onSurfaceVariant")
+	end
+	return tone(Color.ToHex(color.r, color.g, color.b))
+end
 
 -- The class of a player, such as "MAGE", or nil when there is none or it is hidden.
 function Values.Class(unit)
@@ -154,6 +173,24 @@ end
 function Values.PowerColor(unit)
 	local _, token = UnitPowerType(unit)
 	return tone(not issecretvalue(token) and POWER[token] or POWER.MANA)
+end
+
+function Values.ManaColor()
+	return tone(POWER.MANA)
+end
+
+-- The hues of the game for threat, yellow and orange. In one tone, as other colors are, they look
+-- the same to many people, so these differ in how light they are too.
+local THREAT = { [true] = { "#FFE14D", "#F08000" }, [false] = { "#857000", "#B45300" } }
+
+-- 0: all is as it should be. 1 to 3: the steps of the game.
+function Values.ThreatColor(threat)
+	if threat == 0 then
+		return tone(SAFE)
+	elseif threat == 3 then
+		return Theme.Color("danger")
+	end
+	return Color.FromHex(THREAT[T.Settings.Get("theme.dark") and true or false][threat])
 end
 
 -- ---------------------------------------------------------------------------
@@ -201,6 +238,15 @@ function Values.RangeAlpha(unit, faded)
 	local near, checked = UnitInRange(unit)
 	local choose = C_CurveUtil.EvaluateColorValueFromBoolean
 	return choose(checked, choose(near, 1, faded), 1)
+end
+
+-- Whether the unit is the player's target. The game may hide the answer, so it only goes to a
+-- widget. Some pairs of units may not be compared at all.
+function Values.IsTarget(unit)
+	if not UnitExists("target") or not C_Secrets.CanCompareUnitTokens(unit, "target") then
+		return false
+	end
+	return UnitIsUnit(unit, "target")
 end
 
 -- Whether a creature is attacking the unit. 2 and 3 mean it is the one being attacked.

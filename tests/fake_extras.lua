@@ -54,7 +54,7 @@ return function(Fake, client, env, options)
 	function client:carry(what) self.carried = what; self:event("CURSOR_CHANGED") end
 
 	-- Bubbles
-	env.ChatBubbleFont = { GetFont = function(self) return self.path or "Fonts\\FRIZQT__.TTF", 13, "" end, SetFont = function(self, path) self.path = path end }
+	env.ChatBubbleFont = { GetFont = function(self) return self.path or "Fonts\\FRIZQT__.TTF", 13, "" end, SetFont = function(self, path) self.path = path end, SetFontHeight = function() end }
 	client.bubbles = {}
 	env.C_ChatBubbles = { GetAllChatBubbles = function(all) assert(not all); return client.hideBubbles and Fake.hide({}) or client.bubbles end }
 	env.GetTime = env.GetTime or function() return client.time end
@@ -86,7 +86,7 @@ return function(Fake, client, env, options)
 	local HEADER = { r = 0.75, g = 0.61, b = 0 }
 	env.OBJECTIVE_TRACKER_COLOR = { Header = HEADER, HeaderHighlight = { r = 1, g = 0.82, b = 0 } }
 	for size = 12, 22 do
-		env["ObjectiveTrackerFont" .. size] = { GetFont = function(self) return self.path or "Fonts\\FRIZQT__.TTF", size, "" end, SetFont = function(self, path) self.path = path end }
+		env["ObjectiveTrackerFont" .. size] = { GetFont = function(self) return self.path or "Fonts\\FRIZQT__.TTF", size, "" end, SetFont = function(self, path) self.path = path end, SetFontHeight = function() end }
 	end
 	if options.noTracker then return end
 	local tracker = env.CreateFrame("Frame", "ObjectiveTrackerFrame", env.RightManagedFrameContainer)

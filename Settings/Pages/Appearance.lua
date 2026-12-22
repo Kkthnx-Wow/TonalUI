@@ -31,12 +31,11 @@ local function build(page, column)
 	page.picker = card:Add(Controls.ColorPicker(card, "surfaceContainerHigh", useColor))
 
 	-- Search results for either color option lead to this card.
-	local glow = Controls.Shape(card, "primary", 16, "BORDER")
+	local glow = Controls.Shape(card, "primary", 12, "BORDER")
 	glow:SetAlpha(0)
-	local mark = T.Spring.New("effectsSlow", 0, function(value)
+	local mark = T.Tween.New("mark", 0, function(value)
 		glow:SetAlpha(value)
 	end)
-	mark.stiffness = 12
 	card.Flash = function()
 		mark:Snap(0.3)
 		mark:To(0)

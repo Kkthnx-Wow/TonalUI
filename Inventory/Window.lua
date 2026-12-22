@@ -49,12 +49,10 @@ local HEAD, HEAD_GAP, SECTION_GAP = 20, 4, 16
 -- Seconds between looks whether the pointer left the slots, only while a new order waits for that.
 local WAIT = 0.2
 local TOKEN, TOKEN_ICON, TOKEN_GAP = 20, 16, 16
--- How strong the shadow is: the one a floating panel of TonalUI has (Shell/QuickSettings.lua).
-local SHADOW = 0.5
 
 local frame
 local missing = false -- slots that could not be made in combat
-local search, money, count, capacity, sort, close, view
+local search, money, count, capacity, sort, close, view, others
 local grid               -- the place of the slots, with the headings on it
 local headings = {}      -- made when first needed
 local filed = {}         -- record -> what it was when the sections were laid out
@@ -94,12 +92,7 @@ local function place()
 	frame:SetPoint("BOTTOMRIGHT", HUD.Root, "BOTTOMRIGHT", -(Bars.Side() + margin), max(Bars.Corner(), margin) + margin)
 end
 
-local function dropped(handle)
-	if not handle.moving then return end
-	handle.moving = false
-	frame:StopMovingOrSizing()
-	-- The place is saved here, so the game should not keep one too.
-	frame:SetUserPlaced(false)
+local function dropped()
 	local root = HUD.Root
 	local saved = T.Settings.Place("inventory")
 	saved.x, saved.y = frame:GetRight() / root:GetWidth(), frame:GetTop() / root:GetHeight()
@@ -109,14 +102,7 @@ end
 -- The top row moves the window. A right click on it puts it back where it starts.
 local function makeHandle()
 	local handle = CreateFrame("Frame", nil, frame)
-	handle:EnableMouse(true)
-	handle:RegisterForDrag("LeftButton")
-	handle:SetScript("OnDragStart", function(self)
-		self.moving = true
-		frame:StartMoving()
-	end)
-	handle:SetScript("OnDragStop", dropped)
-	handle:SetScript("OnHide", dropped)
+	Controls.Drag(handle, frame, dropped)
 	handle:SetScript("OnMouseUp", function(_, button)
 		if button == "RightButton" then
 			local saved = T.Settings.Place("inventory")
@@ -169,7 +155,7 @@ local function drawFooter()
 	Controls.Paint(count, free == 0 and all > 0 and "error" or "onSurfaceVariant")
 	capacity:SetValue(all > 0 and (all - free) / all or 0)
 	capacity:SetEmpty(all == free)
-	money:SetText(GetMoneyString(GetMoney(), true))
+	money:SetText(T.Coins.Text(GetMoney()))
 end
 
 -- ---------------------------------------------------------------------------
@@ -679,7 +665,7 @@ local function bagButton(bag)
 	-- An empty place for a bag shows "add", so it does not read as a second backpack.
 	button.glyph = Controls.Glyph(button, bag == 0 and "backpack" or "add", 20, "onSurfaceVariant", bag == 0)
 	button.glyph:SetPoint("CENTER")
-	Controls.Interactive(button, 4, "onSurface", {})
+	Controls.Interactive(button, 4, "onSurface")
 	button:RegisterForDrag("LeftButton")
 	button:SetScript("OnClick", function(self)
 		local slot = equipped(self.bag)
@@ -736,6 +722,8 @@ local function makeTop()
 		T.Settings.Set("inventory.view", byKind() and "unified" or "categories")
 	end, L["Show one grid"])
 	drawView()
+	others = Controls.IconButton(frame, "groups", function() Inventory.Browse.Toggle() end, L["Items of your characters"])
+	others:SetFrameLevel(handle:GetFrameLevel() + 2)
 	view:SetFrameLevel(handle:GetFrameLevel() + 2)
 	close:SetFrameLevel(handle:GetFrameLevel() + 2)
 	sort:SetFrameLevel(handle:GetFrameLevel() + 2)
@@ -757,6 +745,8 @@ local function makeTop()
 		sort:SetPoint("RIGHT", close, "LEFT", 0, 0)
 		view:ClearAllPoints()
 		view:SetPoint("RIGHT", sort, "LEFT", 0, 0)
+		others:ClearAllPoints()
+		others:SetPoint("RIGHT", view, "LEFT", 0, 0)
 		search:ClearAllPoints()
 		search:SetPoint("TOPLEFT", frame, "TOPLEFT", dp(PAD), -dp(TOP))
 		search:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -dp(PAD), -dp(TOP))
@@ -803,13 +793,18 @@ local function build()
 	frame:EnableMouse(true)
 	frame:Hide()
 	Controls.Shape(frame, "surfaceContainerLow", RADIUS)
-	Controls.Shadow(frame, SHADOW)
+	Controls.Elevate(frame, 3)
 	-- A carried item let go over the card goes to the backpack.
 	frame:SetScript("OnMouseUp", function()
 		if CursorHasItem() then PutItemInBackpack() end
 	end)
 	frame:SetScript("OnShow", onShow)
 	frame:SetScript("OnHide", onHide)
+	-- A tooltip that is up makes room, also when the window grows.
+	local function moved() T.Fire("InventoryMoved") end
+	frame:HookScript("OnShow", moved)
+	frame:HookScript("OnHide", moved)
+	frame:HookScript("OnSizeChanged", moved)
 	frame:SetScript("OnEvent", onEvent)
 	for _, bag in ipairs(Store.BAGS) do Slot.Holder(bag, frame) end
 	grid = CreateFrame("Frame", nil, frame)

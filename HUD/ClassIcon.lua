@@ -9,8 +9,8 @@ local _, T = ...
 local HUD, Values, Controls, Media, Size, dp = T.HUD, T.Values, T.Controls, T.Media, T.Size, T.dp
 local Get = T.Settings.Get
 
--- In dp, and how much of its disc the picture fills.
-local BADGE, FILL, FACE_FILL = 26, 0.72, 0.7
+-- In dp, and how much of its disc the picture fills: the longest tips reach to 1.4 of half its size.
+local BADGE, FILL, FACE_FILL = 26, 0.66, 0.64
 
 local function mode(self)
 	return Get(self.grouped and "group.class" or "frame.class")
@@ -25,7 +25,8 @@ local function arrangeBadge(badge)
 	local size = T.dpEven(BADGE)
 	badge:SetSize(size, size)
 	badge:SetPoint("CENTER", badge.ring, "BOTTOMLEFT", dp(5), dp(5))
-	badge.ground:SetSize(size - 2 * dp(1), size - 2 * dp(1))
+	badge.ground:Across(size - 2 * dp(1))
+	Media.Disc(badge.edge, size)
 end
 
 -- The edge of the badge has the color of the portrait's ring.

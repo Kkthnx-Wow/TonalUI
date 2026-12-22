@@ -57,6 +57,21 @@ local function swatch(flow, role, on)
 	label:SetPoint("CENTER")
 end
 
+local LEVELS = { "Level 1", "Level 2", "Level 3" }
+
+local function levels(card)
+	local flow = card:Add(Layout.Flow(card))
+	for i, words in ipairs(LEVELS) do
+		local box = flow:Add(CreateFrame("Frame", nil, flow))
+		T.Size.Bind(box, function(self)
+			self:SetSize(dp(120), dp(64))
+		end)
+		Controls.Shape(box, "surfaceContainerHigh", 12)
+		Controls.Elevate(box, i, 12)
+		Controls.Label(box, "labelLarge", "onSurface", words):SetPoint("CENTER")
+	end
+end
+
 local function build(_, column)
 	local card = section(column, "Buttons: normal, focused, disabled")
 	buttons(card, T.Nothing)
@@ -66,6 +81,17 @@ local function build(_, column)
 	buttons(card, function(button)
 		button:SetUsable(false)
 	end)
+
+	card = section(column, "Buttons with an icon, and held states")
+	local held = card:Add(Layout.Flow(card))
+	for _, kind in ipairs({ "filled", "tonal", "outlined", "text" }) do
+		held:Add(Controls.Button(held, kind, kind, T.Nothing, "check"))
+	end
+	-- Hover, press and drag as they look at rest, without the pointer.
+	for _, state in ipairs({ { "hover", Controls.Hover }, { "pressed", Controls.Pressed } }) do
+		local button = held:Add(Controls.Button(held, "tonal", state[1], T.Nothing))
+		Controls.Shape(button, "onSecondaryContainer", 20, "BORDER"):SetAlpha(state[2])
+	end
 
 	card = section(column, "Switches: off, on, off disabled, on disabled")
 	local flow = card:Add(Layout.Flow(card))
@@ -138,8 +164,11 @@ local function build(_, column)
 		flow:Add(T.Inventory.Slot.Sample(flow, record))
 	end
 
+	card = section(column, "Elevation", 16)
+	levels(card)
+
 	card = section(column, "Text styles", 4)
-	for _, style in ipairs({ "displaySmall", "headlineMedium", "headlineSmall", "titleLarge", "titleMedium", "titleSmall", "bodyLarge", "bodyMedium", "bodySmall", "labelLarge", "labelMedium", "labelSmall" }) do
+	for _, style in ipairs({ "displayLarge", "displayMedium", "displaySmall", "headlineLarge", "headlineMedium", "headlineSmall", "titleLarge", "titleMedium", "titleSmall", "bodyLarge", "bodyMedium", "bodySmall", "labelLarge", "labelMedium", "labelSmall" }) do
 		card:Add(Layout.Text(card, style, "onSurface", style))
 	end
 
@@ -154,10 +183,17 @@ local function build(_, column)
 		{ "tertiaryContainer", "onTertiaryContainer" },
 		{ "error", "onError" },
 		{ "errorContainer", "onErrorContainer" },
+		{ "surface", "onSurface" },
 		{ "surfaceContainerLowest", "onSurface" },
+		{ "surfaceContainerLow", "onSurface" },
 		{ "surfaceContainer", "onSurface" },
+		{ "surfaceContainerHigh", "onSurfaceVariant" },
 		{ "surfaceContainerHighest", "onSurface" },
 		{ "inverseSurface", "inverseOnSurface" },
+		{ "night", "onNight" },
+		{ "nightRaised", "onNightVariant" },
+		{ "nightContainer", "onNight" },
+		{ "nightPrimary", "night" },
 	}) do
 		swatch(flow, pair[1], pair[2])
 	end

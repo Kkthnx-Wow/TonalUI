@@ -6,7 +6,7 @@
 local _, T = ...
 
 local ipairs, format, max, sqrt = ipairs, string.format, math.max, math.sqrt
-local Theme, Media, Spring, dp = T.Theme, T.Media, T.Spring, T.dp
+local Theme, Media, Tween, dp = T.Theme, T.Media, T.Tween, T.dp
 
 local page
 
@@ -59,10 +59,10 @@ local function button(parent, width, words, role, onRole, onClick)
 	end)
 
 	local x, y, largest = 0, 0, 1
-	local fade = Spring.New("effectsSlow", 0, function(value)
+	local fade = Tween.New("rippleFade", 0, function(value)
 		ripple:SetAlpha(value)
 	end)
-	local grow = Spring.New("spatialSlow", 0, function(value)
+	local grow = Tween.New("ripple", 0, function(value)
 		local size = max(1, largest * value)
 		ripple:SetSize(size, size)
 		ripple:SetPoint("CENTER", frame, "BOTTOMLEFT", x, y)
@@ -97,7 +97,7 @@ local function switch(parent)
 		self:SetVertexColor(Theme.Color("onPrimary"))
 	end)
 	local on = false
-	local slide = Spring.New("spatialFast", 0, function(value)
+	local slide = Tween.New("switch", 0, function(value)
 		handle:SetPoint("LEFT", frame, "LEFT", dp(4) + dp(20) * value, 0)
 	end)
 	slide:Snap(0)

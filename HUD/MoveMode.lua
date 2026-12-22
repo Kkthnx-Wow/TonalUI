@@ -28,8 +28,16 @@ local function arrangeBox(box)
 	box:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", left, bottom)
 	box:SetShown(HUD.IsUsed(box.mover))
 	local label = box.label
+	local free = width - 2 * dp(16)
 	label:SetWidth(0)
-	local room = min(ceil(label:GetStringWidth()) + 1, width - 2 * dp(16))
+	label:SetText(box.mover.words)
+	local wanted = ceil(label:GetStringWidth()) + 1
+	-- On an upright bar only its number fits.
+	if wanted > free and box.mover.short then
+		label:SetText(box.mover.short)
+		wanted = ceil(label:GetStringWidth()) + 1
+	end
+	local room = min(wanted, free)
 	label:SetWidth(room)
 	box.tag:SetSize(room + 2 * dp(12), 2 * dp(12))
 end
@@ -259,8 +267,9 @@ local function buildToolbar()
 	toolbar = CreateFrame("Frame", nil, overlay)
 	toolbar:SetFrameLevel(overlay:GetFrameLevel() + 50)
 	toolbar:EnableMouse(true)
+	-- Half of its height.
 	Controls.Shape(toolbar, "surfaceContainer", 32)
-	Controls.Shadow(toolbar, 0.4)
+	Controls.Elevate(toolbar, 3, 28)
 	toolbar.parts = {}
 	toolbar.switches = { addSwitch(L["Grid"], "move.grid"), addSwitch(L["Snap"], "move.snap") }
 	toolbar.reset = Controls.Button(toolbar, "text", L["Reset all"], resetAll)
@@ -288,7 +297,7 @@ local function buildPanel()
 	panel:SetFrameLevel(overlay:GetFrameLevel() + 40)
 	panel:EnableMouse(true)
 	Controls.Shape(panel, "surfaceContainer", 16)
-	Controls.Shadow(panel, 0.4)
+	Controls.Elevate(panel, 3)
 	panel.title = Controls.Label(panel, "titleSmall", "onSurface")
 	panel.title:SetWordWrap(false)
 	panel.where = Controls.Label(panel, "labelMedium", "onSurfaceVariant")
@@ -412,6 +421,9 @@ end
 local function open()
 	if not overlay then
 		build()
+	end
+	if T.Bars.StopBinding then
+		T.Bars.StopBinding()
 	end
 	for _, mover in ipairs(HUD.Movers) do
 		boxes[mover.id] = boxes[mover.id] or newBox(mover)

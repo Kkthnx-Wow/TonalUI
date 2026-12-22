@@ -54,6 +54,10 @@ local function codePoint(c)
 end
 
 local function textWidth(w, text)
+	-- The signs of our icon fonts claim 90% of their size (narrow in Tools/make-media.py).
+	if (w.font or ""):find("Icons") then
+		return text == "" and 0 or 0.9 * (w.fontSize or 0)
+	end
 	local font = (w.font or ""):find("Medium") and widths.Medium or widths.Regular
 	local total = 0
 	for c in characters(text) do
@@ -97,7 +101,7 @@ Fake.wrap = wrap
 -- ---------------------------------------------------------------------------
 
 local function widget(client, kind, name, parent)
-	local isFrame = kind ~= "Texture" and kind ~= "MaskTexture" and kind ~= "FontString"
+	local isFrame = kind ~= "Texture" and kind ~= "MaskTexture" and kind ~= "FontString" and kind ~= "Line"
 	local w = { kind = kind, isFrame = isFrame, parent = parent, scripts = {}, points = {}, shown = true, scale = 1, alpha = 1, children = {}, enabled = true }
 	if parent and parent.children then
 		parent.children[#parent.children + 1] = w
@@ -204,6 +208,7 @@ local function widget(client, kind, name, parent)
 	function w:SetScale(s) assert(s > 0); if s ~= self.scale then self.scale = s; touch() end end
 	function w:GetScale() return self.scale end
 	function w:SetIgnoreParentAlpha(on) self.ownAlpha = on end
+	function w:GetAlpha() return self.alpha or 1 end
 	function w:SetAlpha(a) a = reveal(a); assert(type(a) == "number" and a == a); self.alpha = a end
 	function w:SetAlphaFromBoolean(value, yes, no) value = reveal(value); assert(type(value) == "boolean"); self:SetAlpha(value and yes or no) end
 	function w:GetParent() return self.parent end
@@ -329,6 +334,14 @@ local function widget(client, kind, name, parent)
 		end
 		function w:CreateTexture(_, layer, _, sub) return region(self, "Texture", layer, sub) end
 		function w:CreateMaskTexture() return region(self, "MaskTexture") end
+		-- A line from one point to another. Both hang on the middle of a frame here.
+		function w:CreateLine(_, layer, _, sub)
+			local line = region(self, "Line", layer, sub)
+			function line:SetStartPoint(point, on, x, y) assert(point == "CENTER" and on and x == x and y == y); self.from = { x, y } end
+			function line:SetEndPoint(point, on, x, y) assert(point == "CENTER" and on and x == x and y == y); self.to = { x, y }; self.on = on end
+			function line:SetThickness(thick) assert(thick > 0); self.thickness = thick end
+			return line
+		end
 		function w:CreateFontString(_, layer, template)
 			local made = region(self, "FontString", layer)
 			if template then made.font, made.fontSize = "Fonts\\FRIZQT__.TTF", 12 end
@@ -338,6 +351,7 @@ local function widget(client, kind, name, parent)
 		-- The opacity of a picture is the fourth part of its color.
 		function w:SetVertexColor(r, g, b, a) r, g, b = reveal(r), reveal(g), reveal(b); assert(r and g and b); self.painted = { r, g, b }; if a then self:SetAlpha(a) end end
 		function w:GetAtlas() return self.atlas end
+		function w:GetEffectiveScale() return self.scale or 1 end
 		function w:GetDrawLayer() return self.layer, self.sub end
 		function w:GetVertexColor() local p = self.painted or { 1, 1, 1 }; return p[1], p[2], p[3], self.alpha end
 		function w:SetGradient(way, from, to) assert(way == "HORIZONTAL"); self.painted, self.gradient = from, to end
@@ -345,7 +359,7 @@ local function widget(client, kind, name, parent)
 		function w:SetTextureSliceMargins(a, b, c, d) assert(a and b and c and d); self.slice = a end
 		function w:ClearTextureSlice() self.slice = nil end
 		function w:GetTexture() return self.texture end
-		function w:SetColorTexture(r, g, b) self.texture, self.painted = "Color", { r, g, b } end
+		function w:SetColorTexture(r, g, b, a) self.texture, self.painted = "Color", { r, g, b, clear = a == 0 } end
 		function w:SetAtlas(name) self.texture, self.atlas = name, name; self.painted = { 1, 1, 1 } end
 		function w:SetRotation() end
 		function w:SetDesaturated(on) self.gray = on end
@@ -357,13 +371,25 @@ local function widget(client, kind, name, parent)
 
 	if kind == "FontString" or kind == "EditBox" then
 		function w:SetShadowColor(r, g, b) assert(r and g and b) end
-		function w:SetShadowOffset(x, y) assert(x and y) end
+		local shadowX, shadowY = 0, 0
+		function w:SetShadowOffset(x, y) assert(x and y); shadowX, shadowY = x, y end
+		function w:GetShadowOffset() return shadowX, shadowY end
 		function w:SetFont(path, size, flags)
 			assert(type(size) == "number" and size > 0)
+			-- The game lifts small sizes to 14. Its own texts have theirs from XML, where it does not.
+			if path:find("TonalUI", 1, true) then size = math.max(size, 14) end
 			self.font, self.fontSize, self.flags = path, size, flags
 			touch()
 			return true
 		end
+		if kind == "EditBox" then
+			function w:SetFontObject(font)
+				self.font, self.fontSize, self.flags = font:GetFont()
+				self.painted = font.painted or { 1, 1, 1 }
+				touch()
+			end
+		end
+		if kind == "FontString" then function w:SetFontHeight(size) self.fontSize = size; touch() end end
 		function w:SetTextColor(r, g, b) assert(r and g and b); self.painted = { r, g, b } end
 		function w:lineHeight() return (self.fontSize or 0) * 2400 / 2048 end
 		function w:GetText() return self.text end
@@ -380,6 +406,8 @@ local function widget(client, kind, name, parent)
 		function w:SetWordWrap(on) self.noWrap = not on; touch() end
 		function w:GetUnboundedStringWidth() local keep = self.width; self.width = nil; local width = self:GetStringWidth(); self.width = keep; return width end
 		function w:GetStringWidth()
+			-- A cold start: the font files are still being read.
+			if client.coldFonts then return 0 end
 			local widest = 0
 			for _, line in ipairs(wrap(self, (self.width or 0) > 0 and self.width or nil)) do widest = math.max(widest, textWidth(self, line)) end
 			return widest
@@ -390,7 +418,17 @@ local function widget(client, kind, name, parent)
 		function w:SetEnabled(on) self.enabled = on end
 	end
 	if kind == "Button" then
-		function w:SetText(text) self.text = text end
+		function w:SetText(text) self.text = text; if self.label then self.label:SetText(text) end end
+		function w:GetText() return self.text end
+		function w:SetFontString(words) self.label = words end
+		function w:GetFontString() return self.label end
+		local function useFont(self)
+			local font = self.enabled == false and self.fonts.Disabled or self.fonts.Normal
+			if self.label and font then self.label:SetFont(font.font, font.fontSize, ""); self.label:SetTextColor(unpack(font.painted)) end
+		end
+		for _, state in ipairs({ "Normal", "Highlight", "Disabled" }) do
+			w["Set" .. state .. "FontObject"] = function(self, font) self.fonts = self.fonts or {}; self.fonts[state] = font; useFont(self) end
+		end
 		function w:SetPushedTextOffset(x, y) self.push = { x, y } end
 	end
 	if kind == "EditBox" then
@@ -402,6 +440,7 @@ local function widget(client, kind, name, parent)
 		function w:GetTextInsets() return unpack(self.insets) end
 		function w:Insert(more) self:SetText(self:GetText() .. more) end
 		function w:SetMaxLetters(n) self.letters = n end
+		function w:GetMaxLetters() return self.letters end
 		function w:SetMaxBytes(n) self.bytes = n end
 		function w:SetText(text)
 			if text ~= self.text then
@@ -558,7 +597,10 @@ function Fake.new(options)
 		local timer = { left = seconds, fn = fn }
 		function timer:Cancel() self.fn = nil end
 		client.timers[#client.timers + 1] = timer
-		return timer
+		-- The game documents a callback object, not a table, so nothing may be written on it.
+		local object = newproxy(true)
+		getmetatable(object).__index = { Cancel = function() timer:Cancel() end, IsCancelled = function() return timer.fn == nil end }
+		return object
 	end }
 	env.C_Timer.After = function(seconds, fn) env.C_Timer.NewTimer(seconds, fn) end
 	env.Settings = {
@@ -584,7 +626,32 @@ function Fake.new(options)
 	require("fake_bags")(Fake, client, env, options)
 	require("fake_bank")(Fake, client, env, options)
 	require("fake_inspect")(Fake, client, env, options)
+	require("fake_friends")(Fake, client, env, options)
+	require("fake_guild")(Fake, client, env, options)
+	require("fake_spells")(Fake, client, env, options)
+	require("fake_professions")(Fake, client, env, options)
+	require("fake_worldmap")(Fake, client, env, options)
+	require("fake_talk")(Fake, client, env, options)
+	require("fake_merchant")(Fake, client, env, options)
+	require("fake_mail")(Fake, client, env, options)
+	require("fake_finder")(Fake, client, env, options)
 	require("fake_messages")(Fake, client, env, options)
+	require("fake_menus")(Fake, client, env, options)
+	require("fake_meter")(Fake, client, env, options)
+	require("fake_loot")(Fake, client, env, options)
+	require("fake_notices")(Fake, client, env, options)
+	require("fake_trainer")(Fake, client, env, options)
+	require("fake_auction")(Fake, client, env, options)
+	require("fake_tools")(Fake, client, env, options)
+	require("fake_dialogs")(Fake, client, env, options)
+	require("fake_forms")(Fake, client, env, options)
+	require("fake_vault")(Fake, client, env, options)
+	require("fake_legacy")(Fake, client, env, options)
+	require("fake_collections")(Fake, client, env, options)
+	require("fake_scoreboard")(Fake, client, env, options)
+	require("fake_manager")(Fake, client, env, options)
+	require("fake_chatsettings")(Fake, client, env, options)
+	require("fake_helpers")(Fake, client, env, options)
 
 	function client:load(path)
 		local chunk = assert(loadfile((path:gsub("\\", "/"))))

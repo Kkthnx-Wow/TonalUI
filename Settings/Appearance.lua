@@ -29,7 +29,7 @@ add({
 	default = true,
 	page = "appearance",
 	name = L["Dark theme"],
-	desc = L["Use dark surfaces everywhere"],
+	desc = L["For the settings, cards and bars. The game's windows, chat and quests are always dark"],
 })
 add({
 	key = "motion.reduce",
@@ -37,7 +37,7 @@ add({
 	default = false,
 	page = "appearance",
 	name = L["Reduce motion"],
-	desc = L["Skip springs and ripples"],
+	desc = L["Skip movement and ripples"],
 })
 add({
 	key = "size.scale",
@@ -50,5 +50,5 @@ add({
 	default = 1,
 	page = "appearance",
 	name = L["UI size"],
-	desc = L["Makes everything in TonalUI larger or smaller"],
+	desc = L["Makes what TonalUI draws larger or smaller. The game's own windows keep their size"],
 })

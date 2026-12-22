@@ -25,7 +25,7 @@ test("the test page opens, and everything on it can be pressed", function()
 		end
 		equal(pressed, 9)
 		for _ = 1, 200 do client:update(1 / 60) end
-		equal(T.Spring.Active(), 0)
+		equal(T.Tween.Active(), 0)
 		client.env.SlashCmdList.TONALUI("test")
 		equal(client.env.TonalUIDrawTest:IsShown(), false)
 		equal(client.errors[1], nil)
@@ -39,10 +39,10 @@ test("loading adds only the agreed global names", function()
 	client:loadAll()
 	client:event("PLAYER_LOGIN")
 	client.env.SlashCmdList.TONALUI("test")
-	local allowed = { TonalUI = true, TonalUIDB = true, SLASH_TONALUI1 = true, TonalUIDrawTest = true, TonalUIHUD = true, TonalUIPlayer = true, TonalUITarget = true,
-		TonalUICastbar = true, TonalUITargetTarget = true, TonalUIPet = true, TonalUIFocus = true, TonalUIExperience = true, TonalUIStatusBar = true, TonalUIQuick = true, TonalUIQuickToggle = true, TonalUIShade = true, TonalUINotifications = true, TonalUIMinimap = true, TonalUITray = true, TonalUIBuffs = true, TonalUIDebuffs = true, TonalUITooltip = true, TonalUIChat = true, TonalUIChatCopy = true, TonalUIMessagesButton = true, TonalUI_NamePlateDriver = true,
+	local allowed = { TonalUI = true, TonalUIDB = true, SLASH_TONALUI1 = true, SLASH_TONALUI2 = true, TonalUIDrawTest = true, TonalUIHUD = true, TonalUIPlayer = true, TonalUITarget = true,
+		TonalUICastbar = true, TonalUITargetTarget = true, TonalUIPet = true, TonalUIFocus = true, TonalUIExperience = true, TonalUIStatusBar = true, TonalUIQuick = true, TonalUIQuickToggle = true, TonalUIShade = true, TonalUINotifications = true, TonalUIMinimap = true, TonalUITray = true, TonalUIBuffs = true, TonalUIDebuffs = true, TonalUITooltip = true, TonalUIChat = true, TonalUIChatCopy = true, TonalUIMessagesButton = true, TonalUI_NamePlateDriver = true, BINDING_HEADER_TONALUI = true, BINDING_NAME_TONALUI_MESSAGES = true, BINDING_NAME_TONALUI_ITEMS = true, TonalUI_ToggleItems = true,
 		GetMinimapShape = true, ClickCastFrames = true, TonalUI_OnCompartmentClick = true, LibStub = true, LibActionButtonKitFlyout = true }
 	for name in pairs(client.env) do
-		assert(before[name] or allowed[name] or name:find("^TonalUIo?n?[nN]ight%a*%d+$") or name:find("^TonalUIParty") or name:find("^TonalUIRaid%d") or name:find("^TonalUIBar%d"), "unexpected global: " .. name)
+		assert(before[name] or allowed[name] or name:find("^TonalUIo?n?[nN]ight%a*%d+$") or name:find("^TonalUISmall%d+$") or name:find("^TonalUIParty") or name:find("^TonalUIBoss%d$") or name:find("^TonalUIRaid%d") or name:find("^TonalUIBar%d"), "unexpected global: " .. name)
 	end
 end)

@@ -233,6 +233,8 @@ test("loot rolls and timers stand above our bars and the castbar", function()
 		for _, list in ipairs(boxes(T, client)) do
 			if list[1] == "castbar" or list[1] == "bar3" then assert(select(2, frame:rect()) >= list[5], list[1]) end
 		end
+		-- The buffs at the top work out their own height too, and once pushed all of it up there.
+		assert(select(2, frame:rect()) < client.env.UIParent:GetHeight() / 2)
 	end
 	clear()
 	client:stack()
@@ -441,7 +443,7 @@ test("a bar fades in under the pointer, stays in its gaps, and nothing runs at r
 	client:settle()
 	for _, timer in ipairs(client.timers) do if timer.fn then waiting = waiting - 1 end end
 	equal(waiting, 0)
-	equal(T.Spring.Active(), 0)
+	equal(T.Tween.Active(), 0)
 	client:event("ACTIONBAR_SHOWGRID")
 	client:settle()
 	equal(bar.alpha, 1, "while dragging a spell")
@@ -553,7 +555,10 @@ test("their cards lie around the buttons, come and go with them and do not touch
 		assert(pl < l and pb < b and pr > r and pt > t)
 		local _, sb, _, st = stance:rect()
 		assert(sb >= pt or pb >= st, "cards overlap at " .. scale)
-		assert(pr < (T.Bars.List[1]:rect()), "reaches bar 1")
+		local bl, _, br = T.Bars.List[1]:rect()
+		assert(pr < bl or pl > br, "reaches bar 1")
+		local cl, cb, cr, ct = env.TonalUIChat:rect()
+		assert(pl >= cr or pr <= cl or pb >= ct or pt <= cb, "lies on the chat at " .. scale)
 		assert(pet.level < env.PetActionButton1.level)
 		equal(pet:IsVisible(), true)
 		client.combat = true

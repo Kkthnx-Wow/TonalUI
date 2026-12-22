@@ -49,9 +49,10 @@ return function(Fake, client, env, options)
 	env.table = setmetatable({ wipe = env.wipe }, { __index = table })
 	env.FACTION_BAR_COLORS, env.PowerBarColor = {}, { MANA = { r = 0, g = 0, b = 1 } }
 	env.AuraUtil = { GetDebuffDisplayInfoTable = function() return {} end }
-	env.GetThreatStatusColor = function() return 1, 1, 1 end
+	env.GetThreatStatusColor = function(n) return unpack(({ [0] = { 0.69, 0.69, 0.69 }, { 1, 1, 0.47 }, { 1, 0.6, 0 }, { 1, 0, 0 } })[n]) end
 	env.Enum = setmetatable({
-		PowerType = {},
+		NamePlateStackType = { None = 0, Enemy = 1, Friendly = 2 },
+		PowerType = { Mana = 0 },
 		ItemClass = { Consumable = 0, Container = 1, Weapon = 2, Gem = 3, Armor = 4, Reagent = 5, Projectile = 6, Tradegoods = 7, ItemEnhancement = 8, Recipe = 9, Quiver = 11, Questitem = 12, Key = 13, Miscellaneous = 15 },
 		LuaCurveType = { Linear = 0, Step = 1 },
 		StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 },
@@ -138,15 +139,34 @@ return function(Fake, client, env, options)
 		return hide(curve and curve:at(share) or share)
 	end
 	-- Shown only when the unit has no such power.
-	env.UnitPower = function(t)
+	env.UnitPower = function(t, kind)
 		local u = unit(t)
+		if kind == 0 and u.kind ~= "MANA" then return hide(u.mana or 0) end
 		return u.mostPower == 0 and 0 or hide(u.power)
 	end
-	env.UnitPowerMax = function(t)
+	env.UnitPowerPercent = function(t, kind, plain, curve)
+		assert(plain ~= nil)
 		local u = unit(t)
+		local share = u.mostPower == 0 and 0 or u.power / u.mostPower
+		return hide(curve and curve:at(share) or share)
+	end
+	env.UnitPowerMax = function(t, kind)
+		local u = unit(t)
+		if kind == 0 and u.kind ~= "MANA" then return hide(u.mostMana or 0) end
 		return u.player and u.mostPower or hide(u.mostPower)
 	end
-	env.UnitPowerType = function(t) return 0, unit(t).kind end
+	env.UnitPowerType = function(t) return ({ MANA = 0, RAGE = 1, FOCUS = 2, ENERGY = 3 })[unit(t).kind], unit(t).kind end
+	-- client.totem[slot] = { icon, stop }, and client.hideTotems for hidden answers.
+	client.totem = {}
+	env.SHAMAN_TOTEM_PRIORITIES = { 2, 1, 3, 4 }
+	env.GetTotemInfo = function(slot)
+		local totem = client.totem[slot]
+		if client.hideTotems then return hide(totem ~= nil), hide(""), hide(0), hide(0), hide(totem and totem.icon) end
+		if totem then return true, "Totem", 0, totem.stop, totem.icon, 1, 1 end
+		-- A slot whose element is learned says true, and has no time (error in the game, 2026-12-22).
+		if slot ~= 4 then return true, "", 0, 0, 0, 1, 0 end
+	end
+	env.GetTotemDuration = function(slot) local totem = client.totem[slot]; return totem and { of = totem, start = totem.start or client.time, stop = totem.stop } or nil end
 	env.CreateUnitHealPredictionCalculator = function()
 		return {
 			ResetPredictedValues = nothing,
@@ -293,6 +313,21 @@ return function(Fake, client, env, options)
 		env.CreateFrame("Frame", name)
 	end
 
+	-- The game's boss frames, and up to five bosses. client.hideTarget: whether one is the target cannot be read.
+	env.CreateFrame("Frame", "BossTargetFrameContainer")
+	for i = 1, 5 do env.CreateFrame("Button", "Boss" .. i .. "TargetFrame", env.BossTargetFrameContainer) end
+	function client:bosses(list)
+		for i = 1, 5 do self.units["boss" .. i] = list and list[i] end
+		self:watch()
+		self:event("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
+	end
+	local isUnit = env.UnitIsUnit
+	env.UnitIsUnit = function(a, b)
+		if not a:find("^boss") then return isUnit(a, b) end
+		local same = unit(a) ~= nil and unit(a) == unit(b)
+		return client.hideTarget and hide(same) or same
+	end
+
 	-- Casts. What others cast is hidden, apart from the id.
 	local casts = {}
 	local function shown(t, value) return t == "player" and value or value ~= nil and hide(value) or nil end
@@ -308,6 +343,13 @@ return function(Fake, client, env, options)
 			return shown(t, c.name), shown(t, c.name), shown(t, 136243), shown(t, c.start * 1000), shown(t, c.stop * 1000), false, shown(t, c.locked or false), shown(t, 1), false, 0, c.id
 		end
 	end
+	-- What the game says about a cast, always hidden: client:cast sets t's aim = { name, class, me, grave }.
+	env.UnitShouldDisplaySpellTargetName = function(t) return casts[t] and casts[t].aim ~= nil or false end
+	env.UnitSpellTargetName = function(t) return hide(casts[t].aim.name) end
+	env.UnitSpellTargetClass = function(t) return hide(casts[t].aim.class) end
+	env.PlayerIsSpellTarget = function(t) return hide(casts[t] and casts[t].aim and casts[t].aim.me or false) end
+	env.C_Spell = env.C_Spell or {}
+	env.C_Spell.IsSpellImportant = function(id) assert(id); return hide(client.grave or false) end
 	env.UnitCastingDuration = function(t) return casts[t] end
 	env.UnitChannelDuration = env.UnitCastingDuration
 	local bindings = {}
@@ -320,10 +362,10 @@ return function(Fake, client, env, options)
 		return binding
 	end }
 	local id = 0
-	function client:cast(name, seconds, channel, t, locked)
+	function client:cast(name, seconds, channel, t, locked, aim)
 		t = t or "player"
 		id = id + 1
-		casts[t] = { name = name, start = self.time, stop = self.time + seconds, channel = channel, id = id, locked = locked }
+		casts[t] = { name = name, start = self.time, stop = self.time + seconds, channel = channel, id = id, locked = locked, aim = aim }
 		self:event(channel and "UNIT_SPELLCAST_CHANNEL_START" or "UNIT_SPELLCAST_START", t, "x", 1, id)
 	end
 	-- how: STOP, CHANNEL_STOP, FAILED or INTERRUPTED
@@ -356,15 +398,33 @@ return function(Fake, client, env, options)
 		RemovePrivateAuraAnchor = function(id) assert(client.private[id]); client.private[id] = nil end,
 	}
 	env.AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }
+	-- What the filters of the game leave, by the marks on an aura.
+	local MARKS = { RAID = "removable", BIG_DEFENSIVE = "defensive", RAID_IN_COMBAT = "hot", CROWD_CONTROL = "control", RAID_PLAYER_DISPELLABLE = "purge" }
+	local function passes(aura, filter)
+		if (aura.harmful or false) ~= (filter:find("HARMFUL") ~= nil) then return false end
+		for part in filter:gmatch("[^|]+") do
+			local without = part:match("^!(.+)")
+			if without and aura[MARKS[without]] then return false end
+			if MARKS[part] and not aura[MARKS[part]] then return false end
+		end
+		return true
+	end
+	-- The texture has to belong to the button, or the game refuses it.
+	local function belongs(texture, button)
+		local above = texture
+		while above and above ~= button do above = above.parent end
+		return above == button
+	end
 	client.special = {
 		AuraButton = function(b)
 			function b:SetIcon(texture) assert(texture.kind == "Texture"); self.icon = texture end
 			function b:SetApplicationCount(label, o) assert(label.font and o); self.countLabel = label end
 			function b:SetDurationCooldown(c) assert(c.kind == "Cooldown" and c.swipe); self.sweep = c end
 			function b:SetDurationText(label, o) assert(label.font and o); self.timeLabel = label end
-			function b:AddDispelTypeTexture(texture, o) assert(texture.texture and o.style and o.showWhenHarmful); self.school = texture end
+			function b:AddDispelTypeTexture(texture, o) assert(belongs(texture, self) and texture.texture and o.style and o.showWhenHarmful); self.schools = self.schools or {}; self.schools[#self.schools + 1] = { texture, o }; self.school = self.school or texture end
 			function b:SetCancelAuraButtons(token) assert(not client.combat, "blocked in combat"); assert(token == "RightButtonUp"); self.cancel = token end
 			function b:SetMouseClickEnabled(on) assert(not client.combat, "blocked in combat"); self.clicks = on end
+			function b:SetMouseMotionEnabled(on) assert(not client.combat, "blocked in combat"); self.motion = on end
 		end,
 		AuraContainer = function(c)
 			c.groups = {}
@@ -398,12 +458,33 @@ return function(Fake, client, env, options)
 				for _, group in ipairs(self.groups) do if group.key == key then group.layout = l end end
 				self:draw()
 			end
+			function c:SetAuraGroupFilterString(key, filter)
+				for _, group in ipairs(self.groups) do if group.key == key then group.filter = filter end end
+				self:draw()
+			end
+			function c:SetAuraGroupMaxFrameCount(key, n)
+				assert(n % 1 == 0)
+				for _, group in ipairs(self.groups) do if group.key == key then group.o.maxFrameCount = n end end
+				self:draw()
+			end
 			function c:AddAuraSlot(key, filter, o)
-				assert(key and filter == "HARMFUL|RAID")
+				assert(key and filter:find("^H"))
 				local b = env.CreateFrame("AuraButton", nil, self)
 				b:Hide()
 				o.initializeFrame(b)
-				b.protected, b.locked, self.slot = true, true, b
+				b.protected, b.locked, b.filter, b.enabled = true, true, filter, true
+				self.slots = self.slots or {}
+				assert(not self.slots[key])
+				self.slots[key], self.slot = b, self.slot or b
+			end
+			-- Only the icons are locked while auras are hidden, not the container.
+			function c:SetAuraSlotEnabled(key, on)
+				self.slots[key].enabled = on
+				self:draw()
+			end
+			function c:SetAuraGroupEnabled(key, on)
+				for _, group in ipairs(self.groups) do if group.key == key then group.off = not on end end
+				self:draw()
 			end
 			function c:SetUnit(t) self.unit = t end
 			function c:SetEnabled(on) self.on = on; self:draw() end
@@ -411,16 +492,22 @@ return function(Fake, client, env, options)
 			function c:draw()
 				local u = self.on and unit(self.unit)
 				local x, y = 0, 0
-				if self.slot then
-					self.slot.protected = false
-					self.slot:Hide()
-					for _, aura in ipairs(u and u.auras or {}) do
-						if aura.harmful and aura.removable then
-							self.slot.icon.painted, self.slot.icon.texture, self.slot.school.painted = aura.icon, "Aura", aura.school or { 0.8, 0, 0 }
-							self.slot:Show()
+				for _, slot in pairs(self.slots or {}) do
+					slot.protected = false
+					slot:Hide()
+					for _, aura in ipairs(slot.enabled and u and u.auras or {}) do
+						if passes(aura, slot.filter) then
+							if slot.timeLabel then slot.timeLabel:SetText(aura.time or "") end
+							if slot.icon then slot.icon.painted, slot.icon.texture = aura.icon, "Aura" end
+							for _, pair in ipairs(slot.schools or {}) do
+								pair[1]:SetShown(aura.school ~= nil or pair[2].showWithoutDispelType == true)
+								pair[1].painted = aura.school or { 0.8, 0, 0 }
+							end
+							slot:Show()
+							break
 						end
 					end
-					self.slot.protected = true
+					slot.protected = true
 				end
 				local groups = { self.enchants }
 				for _, group in ipairs(self.groups) do groups[#groups + 1] = group end
@@ -430,16 +517,16 @@ return function(Fake, client, env, options)
 					if group == self.enchants then list = self.on and client.enchants or {} end
 					for _, b in ipairs(group.buttons) do b.protected = false; b:Hide() end
 					for _, aura in ipairs(list) do
-						if (group == self.enchants or (aura.harmful or false) == (group.filter:find("HARMFUL") ~= nil)) and n < group.o.maxFrameCount then
+						if not group.off and (group == self.enchants or passes(aura, group.filter)) and n < group.o.maxFrameCount then
 							n = n + 1
 							local b = group.buttons[n]
 							if x + l.elementWidth > self.line then x, y = 0, y - l.elementHeight - l.lineSpacing end
 							b:ClearAllPoints()
 							b:SetPoint(self.point, self, self.point, x * self.side, y)
 							b.icon.painted, b.icon.texture = aura.icon, "Aura"
-							b.countLabel:SetText(aura.count or "")
-							b.timeLabel:SetText(aura.time or "")
-							b.countLabel.painted, b.timeLabel.painted = { 1, 1, 1 }, { 1, 1, 1 }
+							for label, text in pairs({ [b.countLabel or false] = aura.count or "", [b.timeLabel or false] = aura.time or "" }) do
+								if label then label:SetText(text); label.painted = { 1, 1, 1 } end
+							end
 							if b.school then b.school.painted = aura.school or { 0.8, 0, 0 } end
 							b:Show()
 							x = x + l.elementWidth + l.elementSpacing
@@ -448,7 +535,7 @@ return function(Fake, client, env, options)
 					for _, b in ipairs(group.buttons) do b.protected = true end
 				end
 				local last = groups[#groups]
-				if last and not self.slot then self:SetSize(math.max(x, 1), last.layout.elementHeight - y) end
+				if last then self:SetSize(math.max(x, 1), last.layout.elementHeight - y) end
 			end
 		end,
 	}

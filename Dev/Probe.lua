@@ -481,7 +481,9 @@ end
 -- A mode left on keeps working after a reload, before the probe is opened.
 T.Listen("Ready", function()
 	local bags, bank = T.Settings.Get("dev.probeBags"), T.Settings.Get("dev.probeBank")
-	-- The inventory follows and puts away the game's bags itself; two of them would fight.
+	-- The inventory follows and puts away the game's bags itself; two of them would fight. And
+	-- without it later, there would be no bags at all.
+	if T.Settings.Get("inventory.on") then T.Settings.Set("dev.probeBags", false) end
 	if (not bags and bank == "off") or T.Settings.Get("inventory.on") then return end
 	T.HUD.WhenSafe(function()
 		arm()

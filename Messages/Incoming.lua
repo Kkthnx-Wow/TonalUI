@@ -33,10 +33,6 @@ local function onWhisper(event, ...)
 	local text, flags = ..., select(6, ...)
 	-- Asked before anything secret: the flags of a GM whisper stay readable.
 	if not issecretvalue(flags) and flags == "GM" then
-		-- Blizzard's reply key may lead to the game master now.
-		if not SENT[event] then
-			M.ReplyKey:NoteUnread(GetServerTime())
-		end
 		return
 	end
 	local id, reason = M.Identity.FromEvent(event, ...)
@@ -44,9 +40,6 @@ local function onWhisper(event, ...)
 	local readable = id and not secret and type(text) == "string"
 	if not SENT[event] then
 		M.Notify:Arrived()
-		if not readable then
-			M.ReplyKey:NoteUnread(GetServerTime())
-		end
 	end
 	if secret then
 		M.Lock:Queue(event, select(11, ...), GetServerTime())
@@ -74,6 +67,7 @@ local function onSystem(_, text)
 	-- The game repeats the name as it was typed; the chat's own spelling stays.
 	local chat = M.History:Get(id.key)
 	id.name = chat and chat.name or id.name
+	M.Sending:Returned(id.key)
 	addNotice(id, text)
 end
 
@@ -84,6 +78,7 @@ local function onFriendOffline(_, ...)
 	end
 	local id = M.Identity.FromEvent("CHAT_MSG_BN_WHISPER", ...) or M.Identity.FromFriendName(accountName)
 	if id and sentLately(id.key) then
+		M.Sending:Returned(id.key)
 		-- A |K name only means something in this session, so it is not saved.
 		addNotice(id, (text:gsub("|K.-|k", function() return id.name end)))
 	end

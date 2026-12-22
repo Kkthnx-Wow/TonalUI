@@ -2,13 +2,15 @@
 ## Title: TonalUI
 ## Notes: A full interface suite with rounded shapes, smooth motion and a palette made from one color.
 ## Author: Josh "Kkthnx" Russell
-## Version: 0.1.0
+## Version: 1.0.0
+## X-License: All Rights Reserved
 ## SavedVariables: TonalUIDB
 ## SavedVariablesPerCharacter: TonalUIMessagesDB
 ## IconTexture: Interface\AddOns\TonalUI\Media\Icon.tga
 ## AddonCompartmentFunc: TonalUI_OnCompartmentClick
 
 Core\Init.lua
+Core\Text.lua
 Libraries\oUF\init.lua
 Libraries\oUF\enums.lua
 Libraries\oUF\private.lua
@@ -42,7 +44,7 @@ Core\Settings.lua
 Settings\Registry.lua
 Settings\Appearance.lua
 Settings\HudOptions.lua
-Motion\Spring.lua
+Motion\Tween.lua
 Theme\Color.lua
 Theme\Palette.lua
 Theme\Size.lua
@@ -62,6 +64,7 @@ Controls\Overlay.lua
 Controls\ColorPicker.lua
 Settings\Layout.lua
 Settings\Window.lua
+Settings\Egg.lua
 Settings\Pages\Appearance.lua
 Settings\Pages\HUD.lua
 Settings\Pages\Frames.lua
@@ -78,6 +81,7 @@ Settings\Pages\Tracker.lua
 Settings\Pages\Notify.lua
 Settings\Pages\Inventory.lua
 Settings\Pages\Windows.lua
+Settings\Pages\Helpers.lua
 Settings\Pages\Profiles.lua
 Settings\Pages\Gallery.lua
 Settings\Pages\About.lua
@@ -85,14 +89,17 @@ Settings\Setup.lua
 HUD\Root.lua
 HUD\Values.lua
 HUD\Movers.lua
+HUD\Coins.lua
 HUD\Bar.lua
 HUD\Castbar.lua
 HUD\Auras.lua
+HUD\Resources.lua
 HUD\States.lua
 HUD\ClassIcon.lua
 HUD\Plates.lua
 HUD\Card.lua
 HUD\Group.lua
+HUD\Boss.lua
 HUD\MoveMode.lua
 Bars\Button.lua
 Shell\Shell.lua
@@ -103,7 +110,10 @@ Bars\Bags.lua
 Bars\Fade.lua
 Bars\Bars.lua
 Bars\Bind.lua
+Shell\People.lua
+Shell\PeopleCard.lua
 Shell\Items.lua
+Shell\Order.lua
 Shell\StatusBar.lua
 Shell\Minimap.lua
 Shell\Tray.lua
@@ -111,6 +121,7 @@ Shell\Menu.lua
 Shell\QuickSettings.lua
 Shell\Buffs.lua
 Shell\Tracker.lua
+Shell\Questie.lua
 Shell\Edges.lua
 Tooltip\Card.lua
 Tooltip\Unit.lua
@@ -124,19 +135,49 @@ Chat\Alerts.lua
 Chat\Setup.lua
 Shell\Notify.lua
 Shell\Toasts.lua
+Shell\Helpers.lua
 Windows\Look.lua
+Windows\QuestTexts.lua
 Windows\Gear.lua
 Windows\Bags.lua
 Windows\Bank.lua
 Windows\Character.lua
 Windows\Inspect.lua
 Windows\GameMenu.lua
+Windows\Menus.lua
+Windows\Popups.lua
+Windows\Meter.lua
+Windows\Friends.lua
+Windows\Guild.lua
+Windows\Spells.lua
+Windows\Professions.lua
+Windows\Map.lua
+Windows\Talk.lua
+Windows\Merchant.lua
+Windows\Mail.lua
+Windows\Roles.lua
+Windows\Finder.lua
+Windows\Loot.lua
+Windows\Notices.lua
+Windows\Trainer.lua
+Windows\Auction.lua
+Windows\Tools.lua
+Windows\Dialogs.lua
+Windows\Forms.lua
+Windows\Vault.lua
+Windows\Legacy.lua
+Windows\Collections.lua
+Windows\Manager.lua
+Windows\ChatSettings.lua
+Windows\Scoreboard.lua
 HUD\Conflicts.lua
 Settings\Open.lua
 Inventory\Store.lua
 Inventory\Rules.lua
 Inventory\Takeover.lua
 Inventory\Slot.lua
+Inventory\Records.lua
+Inventory\Browse.lua
 Inventory\Window.lua
 Messages\Core.lua
 Messages\Identity.lua
@@ -149,7 +190,9 @@ Messages\Rows.lua
 Messages\Labels.lua
 Messages\Emoji.lua
 Messages\Links.lua
+Messages\Contacts.lua
 Messages\Window.lua
+Messages\Menu.lua
 Messages\Start.lua
 Dev\DrawTest.lua
 Dev\Probe.lua

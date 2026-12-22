@@ -16,7 +16,7 @@ local NAMES = { "MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1
 
 local buttons = {}
 local near, carrying = false, false
-local spring
+local reveal
 
 local function mode()
 	return T.Settings.Get("bags.show")
@@ -24,7 +24,7 @@ end
 
 -- Whether it always takes its room in the corner.
 function Bars.BagsStay()
-	return not spring or mode() == "always"
+	return not reveal or mode() == "always"
 end
 
 -- ---------------------------------------------------------------------------
@@ -36,7 +36,7 @@ local function update()
 	for _, button in ipairs(buttons) do
 		button:EnableMouse(show ~= "never")
 	end
-	spring:To((show == "always" or show == "pointer" and (near or carrying)) and 1 or 0)
+	reveal:To((show == "always" or show == "pointer" and (near or carrying)) and 1 or 0)
 end
 
 local function look()
@@ -131,7 +131,7 @@ function Bars.DressBags()
 
 	local card = HUD.Layer(bar)
 	card:SetFrameLevel(bar:GetFrameLevel())
-	HUD.Backdrop(card, RADIUS, 0.5)
+	HUD.Backdrop(card, RADIUS)
 	card.fit = function(self)
 		self:ClearAllPoints()
 		self:SetPoint("TOPLEFT", -dp(PAD), dp(PAD))
@@ -142,11 +142,11 @@ function Bars.DressBags()
 	end
 	card:fit()
 
-	spring = T.Spring.New("effectsSlow", 1, function(value)
+	reveal = T.Tween.New("reveal", 1, function(value)
 		bar:SetAlpha(value)
 	end)
 	update()
-	spring:Snap(spring.target)
+	reveal:Snap(reveal.target)
 	T.Listen("HudChanged", update)
 	local watcher = CreateFrame("Frame")
 	watcher:RegisterEvent("CURSOR_CHANGED")

@@ -127,6 +127,32 @@ test("the menu is dressed each time it opens, also in combat", function()
 	equal(client.errors[1], nil)
 end)
 
+test("the menu has our button below the options, in the same place each time", function()
+	local client, T, env = start()
+	local menu, made
+	for _ = 1, 3 do
+		menu, made = client:gameMenu()
+		menu:Layout()
+	end
+	local own
+	for _, child in ipairs(menu.Border.children) do
+		if child.kind == "Button" then own = child end
+	end
+	equal(own:GetText(), "TonalUI")
+	near(own:GetTop(), made.Options:GetBottom(), 0.01)
+	near(made.Shop:GetTop(), own:GetBottom(), 0.01)
+	near(made.AddOns:GetTop(), made.Shop:GetBottom() - 20, 0.01)
+	near(made["Return to Game"]:GetBottom() - menu:GetBottom(), 34, 0.01)
+	client.combat = true
+	own:Click()
+	equal(menu:IsShown(), true)
+	client.combat = false
+	own:Click()
+	equal(menu:IsShown(), false)
+	equal(T.Window.IsOpen(), true)
+	equal(client.errors[1], nil)
+end)
+
 -- The shape of one role in a frame or in the parts of it.
 local function shape(frame, role)
 	for _, part in ipairs(frame.children) do
@@ -254,4 +280,33 @@ test("the face for the mood of the pet is ours, and only on the pet's page", fun
 		equal(controls[name].Icon.alpha, 0, name)
 	end
 	equal(client.errors[1], nil)
+end)
+
+test("a button of the game's windows shows that it is held", function()
+	local client, _, env = start()
+	client:character()
+	local close = env.CharacterFrame.CloseButton
+	local light
+	for _, part in ipairs(close.children) do
+		if part.layer == "HIGHLIGHT" and part.role == "onNight" then light = part end
+	end
+	local rest = light.alpha
+	close.scripts.OnMouseDown(close, "LeftButton")
+	assert(light.alpha > rest)
+	close.scripts.OnMouseUp(close, "LeftButton")
+	equal(light.alpha, rest)
+	equal(client.errors[1], nil)
+end)
+
+test("our texts in the game's windows lose the shadow of the game's font", function()
+	local client = Fake.new()
+	local T = client:loadAll()
+	client:event("PLAYER_LOGIN")
+	local text = client.env.UIParent:CreateFontString()
+	text:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	text:SetShadowOffset(1, -1)
+	T.Look.Words(text, "onNight")
+	local x, y = text:GetShadowOffset()
+	equal(x, 0)
+	equal(y, 0)
 end)

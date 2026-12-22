@@ -35,6 +35,12 @@ local clean = {
 			end
 		end
 	end,
+	-- Letters, digits and what separates them, so that nothing in a shared profile is code.
+	text = function(_, value)
+		if type(value) == "string" and #value <= 1000 and value:match("^[%w_,;]*$") then
+			return value
+		end
+	end,
 	color = function(_, value)
 		if type(value) == "string" and value:match("^#%x%x%x%x%x%x$") then
 			return value:upper()
@@ -56,6 +62,10 @@ function Options.Get(key)
 	return byKey[key] or error("TonalUI: unknown option: " .. tostring(key), 3)
 end
 
+function Options.Known(key)
+	return byKey[key] ~= nil
+end
+
 -- The value made valid, or nil when nothing can be made of it.
 function Options.Clean(def, value)
 	return clean[def.type](def, value)
@@ -69,7 +79,7 @@ end
 -- Options without a page are for developers and are not found.
 function Options.Search(text)
 	local found = {}
-	text = text:match("^%s*(.-)%s*$"):lower()
+	text = T.Lower(text:match("^%s*(.-)%s*$"))
 	if text == "" then
 		return found
 	end
@@ -77,9 +87,9 @@ function Options.Search(text)
 	for _, def in ipairs(list) do
 		if not def.page then
 			-- Skipped.
-		elseif def.name:lower():find(text, 1, true) then
+		elseif T.Lower(def.name):find(text, 1, true) then
 			found[#found + 1] = def
-		elseif def.desc:lower():find(text, 1, true) then
+		elseif T.Lower(def.desc):find(text, 1, true) then
 			inDescription[#inDescription + 1] = def
 		end
 	end

@@ -10,6 +10,7 @@ local function start(options)
 	client:event("PLAYER_LOGIN")
 	client:event("PLAYER_ENTERING_WORLD")
 	client:settle()
+	client.env.testClient = client
 	return client, T, client.env
 end
 
@@ -245,5 +246,397 @@ test("an opened conversation shows where the new messages start, and reading sta
 	T.Messages.Window.Open("c:kess vale")
 	equal(T.Messages.Window.NewCount(), 2)
 	equal(T.Messages.History:Get("c:kess vale").unread, 0)
+	equal(client.errors[1], nil)
+end)
+
+-- How often the open conversation was drawn, and the message the "New messages" line is above.
+local function watchRows(T)
+	local seen, build = { count = 0 }, T.Messages.Rows.Build
+	T.Messages.Rows.Build = function(messages, from, ...)
+		seen.count, seen.from = seen.count + 1, from and from.x
+		return build(messages, from, ...)
+	end
+	return seen
+end
+
+test("a whisper in the open conversation draws it once, and the new messages line stays", function()
+	local client, T = start()
+	client:whisper("Kess Vale", "unread one")
+	T.Messages.Window.Open("c:kess vale")
+	local seen = watchRows(T)
+	client:whisper("Kess Vale", "live A")
+	equal(seen.count, 1)
+	equal(seen.from, "unread one")
+	client:whisper("Kess Vale", "live B")
+	equal(seen.count, 2)
+	equal(seen.from, "unread one")
+	equal(T.Messages.Window.Unread(), 0)
+	equal(client.errors[1], nil)
+end)
+
+test("a whisper that came while the interface was hidden is read once it is back", function()
+	local client, T = start()
+	client:whisper("Kess Vale", "one")
+	T.Messages.Window.Open("c:kess vale")
+	local seen = watchRows(T)
+	T.Size.Root:Hide()
+	client:whisper("Kess Vale", "two")
+	equal(T.Messages.Window.Unread(), 1)
+	equal(seen.count, 0)
+	T.Size.Root:Show()
+	equal(T.Messages.Window.Unread(), 0)
+	equal(seen.count, 1)
+	equal(seen.from, "two")
+	equal(client.errors[1], nil)
+end)
+
+local function listed(env)
+	local found = {}
+	local function walk(frame)
+		for _, c in ipairs(frame.children or {}) do
+			if c.key and c.title and c.badge and c:IsVisible() then found[#found + 1] = c end
+			walk(c)
+		end
+	end
+	walk(env.TonalUIMessages)
+	return found
+end
+
+local function searchBox(env)
+	for _, c in ipairs(env.TonalUIMessages.children) do
+		if c.box and c.clear then c.box.client = env.testClient return c.box end
+	end
+end
+
+local function type_(box, text)
+	box:SetText(text)
+	if box.scripts.OnTextChanged then box.scripts.OnTextChanged(box, true) end
+	box.client:update(0.3)
+end
+
+local function withFriends(client)
+	client.shell.friends = { { "Kess Vale", "Westfall" }, { "Ilo Marsh", "Ironforge" } }
+	client.shell.battle = { { "|Kq1|k", "Torvald", class = "WARRIOR", level = 58, zone = "Duskwood", tag = "Zed#1234" } }
+end
+
+test("the search finds conversations, friends, and any name", function()
+	local client, T, env = start({ setup = withFriends })
+	client:whisper("Kess Vale", "lfg deadmines")
+	client:whisper("Brann Stone", "need help?")
+	T.Messages.Window.Open()
+	equal(#listed(env), 2)
+	local box = searchBox(env)
+	type_(box, "deadmines")
+	equal(listed(env)[1].key, "c:kess vale")
+	type_(box, "ilo")
+	local rows = listed(env)
+	equal(rows[1].key, "c:ilo marsh")
+	equal(rows[2].title:GetText(), "Write to ilo")
+	type_(box, "zed")
+	equal(listed(env)[1].key, "b:zed#1234")
+	type_(box, "Kess Vale")
+	equal(#listed(env), 1, "no second entry for a known name")
+	type_(box, "#9")
+	equal(#listed(env), 0)
+	equal(client.errors[1], nil)
+end)
+
+test("a conversation can be started with someone found, and the first message goes to them", function()
+	local client, T, env = start({ setup = withFriends })
+	T.Messages.Window.Open()
+	type_(searchBox(env), "marsh")
+	listed(env)[1]:Click()
+	equal(T.Messages.Window.IsOnScreen(nil, "c:ilo marsh"), true)
+	equal(searchBox(env):GetText(), "")
+	equal(T.Messages.Sending:Send("c:ilo marsh", "hi"), true)
+	equal(client.said[1].target, "Ilo Marsh")
+	equal(client.errors[1], nil)
+end)
+
+test("the people of the group are found too, and cannot be invited again", function()
+	local client, T = start({ setup = function(client)
+		client.units.party1 = { name = "Mira Dale", class = "MAGE", player = true, level = 31, health = 1, most = 1, power = 1, mostPower = 1, kind = "MANA", reaction = 5 }
+		client.units.party2 = { name = "Wolf", player = false, class = "WARRIOR", level = 31, health = 1, most = 1, power = 1, mostPower = 1, kind = "RAGE", reaction = 5 }
+		client.group = 2
+	end })
+	local C = T.Messages.Contacts
+	local found = C:Search("dale", 20)
+	equal(#found, 1); equal(found[1].key, "c:mira dale"); equal(found[1].person.class, "MAGE")
+	equal(T.People.CanInvite(found[1].person), false)
+	equal(#C:Search("wolf", 20), 0)
+	client.group = 0
+	client:event("GROUP_ROSTER_UPDATE")
+	equal(#C:Search("dale", 20), 0)
+	equal(client.errors[1], nil)
+end)
+
+test("an answer with the first name alone joins the conversation of the whole name", function()
+	local client, T = start()
+	client.fullNames["Player-MAGE-7"] = "Kess Vale"
+	client:whisper("Kess Vale", "hi", { sent = true, guid = "Player-MAGE-7" })
+	client:whisper("Kess", "hello", { guid = "Player-MAGE-7" })
+	equal(#messages(T, "c:kess vale"), 2)
+	equal(T.Messages.History:Get("c:kess"), nil)
+	-- Another character, whose name only begins the same.
+	client.fullNames["Player-MAGE-8"] = "Kessa Vale"
+	client:whisper("Kess", "hey", { guid = "Player-MAGE-8" })
+	equal(#messages(T, "c:kess"), 1)
+	equal(client.errors[1], nil)
+end)
+
+test("what could not be delivered comes back into the field", function()
+	local client, T, env = start({ setup = withFriends })
+	T.Messages.Window.Open()
+	type_(searchBox(env), "marsh")
+	listed(env)[1]:Click()
+	local box
+	for _, c in ipairs(env.TonalUIMessages.children) do if c.box and c.send then box = c.box end end
+	box:SetText("are you there?")
+	box.scripts.OnEnterPressed(box)
+	equal(box:GetText(), "")
+	client:event("CHAT_MSG_SYSTEM", "No player named 'Ilo Marsh' is currently playing.")
+	equal(box:GetText(), "are you there?")
+	-- What is being written stays.
+	box.scripts.OnEnterPressed(box)
+	box:SetText("new words")
+	client:event("CHAT_MSG_SYSTEM", "No player named 'Ilo Marsh' is currently playing.")
+	equal(box:GetText(), "new words")
+	equal(client.errors[1], nil)
+end)
+
+test("the field grows with its words, and the messages end above it", function()
+	local client, T, env = start({ setup = withFriends })
+	client:whisper("Kess Vale", "one")
+	T.Messages.Window.Open("c:kess vale")
+	local bar
+	for _, c in ipairs(env.TonalUIMessages.children) do if c.box and c.send then bar = c end end
+	local low, top = bar:GetBottom(), bar:GetTop()
+	bar.box:SetText(("some words "):rep(20))
+	equal(bar:GetBottom(), low)
+	assert(bar:GetTop() > top + 30, "it did not grow")
+	assert(bar.box:GetTop() < bar:GetTop() and bar.box:GetBottom() > bar:GetBottom(), "the words leave the field")
+	bar.box:SetText("")
+	equal(bar:GetTop(), top)
+	equal(client.errors[1], nil)
+end)
+
+test("the menu of a conversation pins it and deletes it after a question", function()
+	local client, T, env = start()
+	client:whisper("Kess Vale", "one")
+	client.serverTime = client.serverTime + 60
+	client:whisper("Brann Stone", "two")
+	T.Messages.Window.Open("c:kess vale")
+	equal(listed(env)[1].key, "c:brann stone")
+	local function pick(row, value)
+		row:Click("RightButton")
+		equal(env.TonalUIMenu:IsVisible(), true)
+		for _, r in ipairs(env.TonalUIMenu.rows) do
+			if r:IsShown() and r.value == value then r:Click() return end
+		end
+		error("no entry " .. value)
+	end
+	pick(listed(env)[2], "pin")
+	equal(listed(env)[1].key, "c:kess vale")
+	equal(T.Messages.History:Get("c:kess vale").pinned, true)
+	pick(listed(env)[1], "delete")
+	equal(T.Messages.History:Get("c:kess vale") ~= nil, true, "asks first")
+	equal(env.TonalUIDialog.scrim.radius, 16, "the corners of this window")
+	env.TonalUIDialog.yes:Click()
+	equal(T.Messages.History:Get("c:kess vale"), nil)
+	equal(#listed(env), 1)
+	-- Escape closes the window again, not the dialog that is gone.
+	local names = table.concat(env.UISpecialFrames, " ")
+	assert(names:find("TonalUIMessages"), names)
+	equal(names:find("TonalUIDialog"), nil)
+	equal(client.errors[1], nil)
+end)
+
+test("the menu of a player offers the conversation, not for creatures or the player", function()
+	local menus = {}
+	local client, T, env = start({ setup = function(_, env)
+		env.Menu = { ModifyMenu = function(tag, fn) menus[tag] = fn end }
+		env.UnitIsPlayer = function(unit) return unit == "target" end
+	end })
+	local function offers(tag, context)
+		local made
+		menus[tag](nil, { CreateDivider = function() end, CreateButton = function(_, words, fn) made = { words, fn } end }, context)
+		return made
+	end
+	local made = offers("MENU_UNIT_TARGET", { unit = "target", name = "Kess", surname = "Vale" })
+	equal(made[1], "Open in Messages")
+	made[2]()
+	equal(T.Messages.Window.IsOnScreen(nil, "c:kess vale"), true)
+	equal(offers("MENU_UNIT_TARGET", { unit = "mouseover", name = "Wolf" }), nil)
+	equal(offers("MENU_UNIT_PLAYER", { name = Fake.hide("Kess") }), nil)
+	equal(offers("MENU_UNIT_PLAYER", { name = T.Settings.Me() }), nil)
+	equal(client.errors[1], nil)
+end)
+
+test("guild members are found too, a friend in the guild once, and changes are heard", function()
+	local client, T, env = start({ setup = function(client)
+		withFriends(client)
+		client.shell.guild = 3
+		client.shell.members = { { "Wren Holt", 1, 42, "Elwynn", 1, 1 }, { "Torvald", 1, 58, "Duskwood", 1, 2 } }
+	end })
+	local C = T.Messages.Contacts
+	equal(C:Search("wren", 20)[1].key, "c:wren holt")
+	local found = C:Search("torvald", 20)
+	equal(#found, 1)
+	equal(found[1].key, "b:zed#1234")
+	client.shell.members[1][4] = "Westfall"
+	equal(C:Person("c:wren holt").zone, "Elwynn", "read once")
+	client:event("GUILD_ROSTER_UPDATE")
+	equal(C:Person("c:wren holt").zone, "Elwynn", "not at once, the events come in bursts")
+	client:update(31)
+	equal(C:Person("c:wren holt").zone, "Westfall")
+	client.shell.members[1][4] = "Loch Modan"
+	client:lockChat(true)
+	equal(C:Person("c:wren holt").zone, "Loch Modan")
+	equal(client.errors[1], nil)
+end)
+
+test("the top says who it is, and its menu invites", function()
+	local client, T, env = start({ setup = withFriends })
+	client:whisper("Kess Vale", "one")
+	T.Messages.Window.Open("c:kess vale")
+	local function says(words)
+		for _, w in ipairs(client.widgets) do
+			if w.GetText and w:GetText() == words and w.parent == env.TonalUIMessages and w:IsVisible() then return true end
+		end
+	end
+	equal(says("Westfall"), true)
+	client.shell.friends[1][2] = "Duskwood"
+	client:event("FRIENDLIST_UPDATE")
+	client:update(6)
+	equal(says("Duskwood"), true)
+	listed(env)[1]:Click("RightButton")
+	env.TonalUIMenu.rows[1]:Click()
+	equal(client.invited[1], "Kess Vale")
+	equal(client.errors[1], nil)
+end)
+
+test("a new whisper measures only itself, and the bubbles stay in order", function()
+	local client, T, env = start({ setup = withFriends })
+	for i = 1, 60 do client:whisper("Kess Vale", "message " .. i) end
+	for i = 1, 20 do client:whisper("Other Number" .. ("x"):rep(i), "hello") end
+	T.Messages.Window.Open("c:kess vale")
+	local measured, real = 0, T.Messages.Links.Decorate
+	T.Messages.Links.Decorate = function(...) measured = measured + 1; return real(...) end
+	client:whisper("Kess Vale", "the last one")
+	equal(measured, 1)
+	local calls, ask = 0, env.C_BattleNet.GetFriendAccountInfo
+	env.C_BattleNet.GetFriendAccountInfo = function(i) calls = calls + 1; return ask(i) end
+	client:whisper("Kess Vale", "really")
+	equal(calls <= env.BNGetNumFriends(), true, "friends are walked once at most")
+	local shown = {}
+	for _, w in ipairs(client.widgets) do
+		if w.shape and w.line and w.text and w:IsVisible() then shown[#shown + 1] = w end
+	end
+	equal(#shown, 62)
+	table.sort(shown, function(a, b) return (select(4, a:rect())) > (select(4, b:rect())) end)
+	equal(shown[1].text:GetText(), "message 1"); equal(shown[60].text:GetText(), "message 60"); equal(shown[62].text:GetText(), "really")
+	for i = 2, 62 do equal((select(4, shown[i]:rect())) <= (select(2, shown[i - 1]:rect())), true, "bubble " .. i .. " lies on the one before") end
+	-- A new size measures all of them again.
+	measured = 0
+	T.Settings.Set("size.scale", 1.2)
+	equal(measured >= 62, true)
+	local function sizes()
+		local list = {}
+		for _, w in ipairs(shown) do list[#list + 1] = ("%s %d %d"):format(w.text:GetText(), w:GetWidth(), w:GetHeight()) end
+		table.sort(list)
+		return table.concat(list, "\n")
+	end
+	local after = sizes()
+	env.TonalUIMessages:Hide()
+	T.Messages.Window.Open("c:kess vale")
+	equal(sizes(), after, "as large as when it opens fresh")
+	equal(client.errors[1], nil)
+end)
+
+test("the button and the key open the window, and the cursor comes a frame later", function()
+	local client, T, env = start()
+	client:whisper("Kess Vale", "one")
+	local file = io.open("Bindings.xml"):read("*a")
+	assert(file:find("TonalUIMessagesButton:Click()", 1, true))
+	local box
+	env.TonalUIMessagesButton:Click()
+	for _, c in ipairs(env.TonalUIMessages.children) do if c.picker then box = c.box end end
+	equal(box:HasFocus() and true or false, false)
+	client:update(0.1)
+	equal(box:HasFocus() and true or false, true)
+	equal(client.errors[1], nil)
+end)
+
+test("a hidden number of friends breaks no conversation", function()
+	local client, T, env = start({ setup = withFriends })
+	client:whisper("Kess Vale", "one")
+	env.BNGetNumFriends = function() return Fake.hide(5), Fake.hide(2) end
+	equal(T.Messages.Identity.AccountID("Zed#1234"), nil)
+	equal(T.Messages.Identity.FromFriendName("Zed"), nil)
+	equal(next(T.Messages.Identity.FriendNames()), nil)
+	T.Messages.Window.Open("b:zed#1234")
+	equal(client.errors[1], nil)
+end)
+
+test("all conversations can be deleted on the chat page, after a question", function()
+	local client, T = start()
+	client:whisper("Kess Vale", "one"); client:whisper("Other Number", "two")
+	T.Messages.Sending:SetDraft("c:kess vale", "not sent")
+	T.Messages.Window.Open("c:kess vale")
+	T.Window.Open("chat")
+	client:click(client:button("Delete all conversations"))
+	equal(T.Messages.History:Count(), 2)
+	client:click(client:button("Delete"))
+	equal(T.Messages.History:Count(), 0)
+	equal(client:button("Delete all conversations").state.usable, false)
+	equal(T.Messages.Sending:GetDraft("c:kess vale"), nil)
+	equal(client.errors[1], nil)
+end)
+
+test("a long conversation is drawn in steps, and more of it keeps the place", function()
+	local client, T = start()
+	for i = 1, 250 do client:whisper("Kess Vale", "message " .. i) end
+	local function shown()
+		local n, button = 0, nil
+		for _, w in ipairs(client.widgets) do
+			local words = w.IsVisible and w:IsVisible() and w.text
+			if w.line and type(words) == "table" and words.GetText and tostring(words:GetText()):find("^message %d") then n = n + 1 end
+			if w.label and w.label.GetText and w.label:GetText() == "Show earlier messages" and w:IsVisible() then button = w end
+		end
+		return n, button
+	end
+	T.Messages.History:MarkRead("c:kess vale")
+	T.Messages.Window.Open("c:kess vale")
+	client:settle()
+	local n, button = shown()
+	equal(n, 100)
+	button:Click()
+	client:settle()
+	n, button = shown()
+	equal(n, 200)
+	button:Click()
+	client:settle()
+	n, button = shown()
+	equal(n, 250)
+	equal(button, nil)
+	equal(client.errors[1], nil)
+end)
+
+test("many conversations: the list draws the first, and the rest when scrolled", function()
+	local client, T = start()
+	for i = 1, 120 do client:whisper("Friend" .. string.char(97 + i % 26) .. string.char(97 + math.floor(i / 26)), "hi") end
+	T.Messages.Window.Open()
+	client:settle()
+	local function rows()
+		local n = 0
+		for _, w in ipairs(client.widgets) do if w.badge and w.time and w:IsVisible() then n = n + 1 end end
+		return n
+	end
+	equal(rows(), 50)
+	local list
+	for _, w in ipairs(client.widgets) do if w.moved then list = w end end
+	list:ScrollTo(1e6, true)
+	client:settle()
+	assert(rows() >= 100, rows())
 	equal(client.errors[1], nil)
 end)
