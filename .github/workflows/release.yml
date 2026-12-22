@@ -24,27 +24,30 @@ jobs:
     name: Package and release
     runs-on: ubuntu-latest
 
-    env:
-      CF_API_KEY: ${{ secrets.CURSE_API_TOKEN }}
-      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
-
+    # Both tools are fixed to one version, because a tag can be moved and the packager gets the key.
     steps:
       - name: Clone project
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # Without the key the packager would skip CurseForge and still report success.
       - name: Check the tag, the version and the key
+        env:
+          HAS_KEY: ${{ secrets.CURSE_API_TOKEN != '' }}
         run: |
           version=$(sed -n 's/\r$//; s/^## Version: //p' TonalUI.toc)
           case "$GITHUB_REF_NAME" in
             "$version"|"$version"-*|"v$version"|"v$version"-*) ;;
             *) echo "::error::The tag is $GITHUB_REF_NAME, but TonalUI.toc says $version"; exit 1 ;;
           esac
-          if [ -z "$CF_API_KEY" ]; then echo "::error::The secret CURSE_API_TOKEN is missing"; exit 1; fi
+          if [ "$HAS_KEY" != "true" ]; then echo "::error::The secret CURSE_API_TOKEN is missing"; exit 1; fi
 
       - name: Package and release
-        uses: BigWigsMods/packager@v2
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        env:
+          CF_API_KEY: ${{ secrets.CURSE_API_TOKEN }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
         with:
           args: -g forever
