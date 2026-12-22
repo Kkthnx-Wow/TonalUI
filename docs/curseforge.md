@@ -20,6 +20,10 @@ Nameplates show your debuffs, crowd control, casts and who they're aimed at, buf
 
 A card is outlined in the color of a debuff *you* can remove, so you see at a glance who to dispel. Your heals over time sit on its lower edge, big defensives show on the card, and members out of range fade.
 
+![Party and raid cards](docs/images/group.jpg)
+
+*Party and raid cards with a sample group. Blue marks a debuff you can remove, red marks who has the enemy's attention.*
+
 ### Bars, map and status bar
 
 There are up to eight action bars, each with its own size, shape and rule for when it shows. `/tonal bind` sets keys by pointing at a button. A status bar along the top holds the time, place, gold, durability, free bag slots, latency and more. Its right end opens quick settings and your notifications. The buttons other addons put around the minimap move onto one small card.
