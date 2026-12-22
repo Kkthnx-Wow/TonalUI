@@ -6,7 +6,7 @@
 # Before that, raise "## Version" in TonalUI.toc and write the changes in CHANGELOG.md.
 # A tag with "beta" or "alpha" in it is uploaded as one, any other as a release.
 #
-# CurseForge needs the secret CF_API_KEY in this repository. The project is
+# CurseForge needs the secret CURSE_API_TOKEN in this repository. The project is
 # "## X-Curse-Project-ID" in the .toc, and .pkgmeta lists what stays out.
 name: Release
 
@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      CF_API_KEY: ${{ secrets.CURSE_API_TOKEN }}
       GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
@@ -42,7 +42,7 @@ jobs:
             "$version"|"$version"-*|"v$version"|"v$version"-*) ;;
             *) echo "::error::The tag is $GITHUB_REF_NAME, but TonalUI.toc says $version"; exit 1 ;;
           esac
-          if [ -z "$CF_API_KEY" ]; then echo "::error::The secret CF_API_KEY is missing"; exit 1; fi
+          if [ -z "$CF_API_KEY" ]; then echo "::error::The secret CURSE_API_TOKEN is missing"; exit 1; fi
 
       - name: Package and release
         uses: BigWigsMods/packager@v2
