@@ -52,4 +52,8 @@ English, German, French, Russian, Korean, Simplified Chinese and Traditional Chi
 
 Tell me on [GitHub](https://github.com/Kkthnx-Wow/TonalUI/issues). Include the version from the About page, what you were doing, and the error text if there was one.
 
+## Support
+
+TonalUI is free. If you'd like to help it along, you can leave a tip on [Ko-fi](https://ko-fi.com/kkthnx), [Buy Me a Coffee](https://buymeacoffee.com/kkthnx) or [PayPal](https://www.paypal.com/paypalme/kkthnxtv). For questions and news, join the [Discord](https://discord.gg/Rc9wcK9cAB).
+
 The unit cards are built on oUF. Fonts, icons and emoji come from Google under open licenses, and the full texts are in the download.

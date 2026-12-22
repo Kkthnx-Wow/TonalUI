@@ -1,9 +1,14 @@
 ## Interface: 16001
 ## Title: TonalUI
-## Notes: A full interface suite with rounded shapes, smooth motion and a palette made from one color.
+## Notes: A full interface for WoW Forever with rounded cards, a dark and a light theme, and every color made from the one you pick.
 ## Author: Josh "Kkthnx" Russell
 ## Version: 1.0.0
+## Category: Kkthnx's AddOns
+## Category-enUS: Kkthnx's AddOns
 ## X-License: All Rights Reserved
+## X-Curse-Project-ID: 1894035
+## X-Website: https://www.curseforge.com/wow/addons/tonalui
+## X-Repository: https://github.com/Kkthnx-Wow/TonalUI
 ## SavedVariables: TonalUIDB
 ## SavedVariablesPerCharacter: TonalUIMessagesDB
 ## IconTexture: Interface\AddOns\TonalUI\Media\Icon.tga
@@ -194,5 +199,7 @@ Messages\Contacts.lua
 Messages\Window.lua
 Messages\Menu.lua
 Messages\Start.lua
+#@do-not-package@
 Dev\DrawTest.lua
 Dev\Probe.lua
+#@end-do-not-package@

@@ -68,6 +68,10 @@ Open an [issue](https://github.com/Kkthnx-Wow/TonalUI/issues) with the version f
 
 Parts of the game are guarded and no addon can restyle them: the shop, private auras and pings, for example.
 
+## Support
+
+TonalUI is free. If you'd like to help it along, you can leave a tip on [Ko-fi](https://ko-fi.com/kkthnx), [Buy Me a Coffee](https://buymeacoffee.com/kkthnx) or [PayPal](https://www.paypal.com/paypalme/kkthnxtv). For questions and news, join the [Discord](https://discord.gg/Rc9wcK9cAB).
+
 ## Credits and license
 
 Written by Josh "Kkthnx" Russell. All rights reserved, see [LICENSE.txt](LICENSE.txt).

@@ -1,0 +1,17 @@
+package-as: TonalUI
+
+# Everything is bundled in Libraries, so there is no separate no-lib build.
+enable-nolib-creation: no
+
+# The release notes come from this file instead of the commit list.
+manual-changelog:
+    filename: CHANGELOG.md
+    markup-type: markdown
+
+# What players do not need. Files that start with a dot stay out by themselves.
+ignore:
+    - README.md
+    - Dev
+    - Tools
+    - docs
+    - tests

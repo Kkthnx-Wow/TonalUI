@@ -325,3 +325,17 @@ test("options that do nothing without another one are only there with it", funct
 	client:settle()
 	noErrors(client)
 end)
+
+test("a link on the About page shows its address to copy", function()
+	local T, client = start()
+	T.Window.Open("about")
+	client:settle()
+	client:click(client:button("Ko-fi"))
+	client:settle()
+	local found
+	for _, w in ipairs(client.widgets) do
+		if w.kind == "EditBox" and w:IsVisible() and w:GetText() == "https://ko-fi.com/kkthnx" then found = true end
+	end
+	assert(found)
+	noErrors(client)
+end)
