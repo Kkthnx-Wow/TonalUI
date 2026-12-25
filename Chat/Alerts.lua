@@ -94,7 +94,7 @@ local WIDE = 250
 local function clearOfPet(card, cardScale, away, scale)
 	local pet = _G.TonalUIPet
 	local left = pet and pet:GetLeft()
-	if not left or issecretvalue(left) then
+	if issecretvalue(left) or not left then
 		return away
 	end
 	local petScale, from = Bars.Scaled(pet), card:GetTop() * cardScale + away

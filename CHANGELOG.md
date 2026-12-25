@@ -1,3 +1,8 @@
+# TonalUI 1.1.1
+
+- With a controller, an attacking pet no longer gives hunters and warlocks an error at every flash of its button. The fault is the game's.
+- The notices for friends coming online no longer risk an error when the game hides where the card of your pet is.
+
 # TonalUI 1.1.0
 
 With a controller:

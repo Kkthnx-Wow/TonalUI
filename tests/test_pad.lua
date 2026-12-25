@@ -597,6 +597,61 @@ test("a class button puts its art back on each press", function()
 	near(select(2, button:GetCenter()), before, 0.01)
 end)
 
+-- The game's own functions, Blizzard_GamepadActionBars/Camelot/PetActionFlyout.lua:132-173.
+local function petButton(client, state)
+	-- A plain one: the stand-in's own button refuses every field from an addon, and this fault needs one.
+	local button = client.env.CreateFrame("Button")
+	client.env.GamepadMainActionBarFrame = { PageUnit = { LeftClassAction = button } }
+	button.Flash = button:CreateTexture()
+	button.Flash:Hide()
+	function button:UpdateFlash() self:SetFlashing(self:IsShown() and state.attacks) end
+	function button:SetFlashing(enabled)
+		local function toggle(shown)
+			if shown == nil then shown = not self.Flash:IsShown() end
+			self.popup.AttackButton.Flash:SetShown(shown)
+			self.Flash:SetShown(shown)
+		end
+		if enabled then
+			if not self.flashTicker then
+				self.flashTicker = client.env.C_Timer.NewTicker(client.env.ATTACK_BUTTON_FLASH_TIME, function() toggle() end)
+				toggle(true)
+			end
+		elseif self.flashTicker then
+			self.flashTicker:Cancel()
+			self.flashTicker = nil
+			toggle(false)
+		end
+	end
+	return button
+end
+
+test("an attacking pet flashes without an error before its wheel was open, and with the wheel after", function()
+	local client = Fake.new({ class = "HUNTER" })
+	client.env.ATTACK_BUTTON_FLASH_TIME = 0.4
+	client:loadAll()
+	local state = { attacks = true }
+	local button = petButton(client, state)
+	button.popup = nil
+	equal(pcall(button.UpdateFlash, button), false, "the game's fault is there")
+	client:event("PLAYER_LOGIN")
+	client:event("PLAYER_ENTERING_WORLD")
+	equal(button.Flash:IsShown(), true)
+	client:update(0.45)
+	equal(button.Flash:IsShown(), false)
+	local attack = button:CreateTexture()
+	button.popup = { AttackButton = { Flash = attack } }
+	attack:Hide()
+	client:update(0.45)
+	equal(button.Flash:IsShown(), true)
+	equal(attack:IsShown(), true, "both together")
+	button.popup = nil
+	state.attacks = false
+	button:UpdateFlash()
+	equal(button.Flash:IsShown(), false)
+	equal(button.flashTicker, nil)
+	noErrors(client)
+end)
+
 test("the black ground of the fixed buttons is the game's art", function()
 	local client = Fake.new({ gamepad = true })
 	for i = 1, 4 do equal(lists(client, "topBar.Right.ActionButton" .. i .. ".(ground)"), true, "button " .. i) end
