@@ -2,13 +2,14 @@
 	What the status bar can show. An item has:
 	id, side (unless the player moved it), icon, events, and every (seconds) when no event tells of a change
 	read() -> text and a color role, or nothing while there is nothing to show
+	dot() -> whether something waits behind it, asked at its events
 	tell(tooltip), or people(): what the card of PeopleCard.lua shows, and refresh() before it opens
 	press (names of the game's buttons that a click presses)
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
 
-local L, Shell = T.L, T.Shell
+local L, HUD, Shell = T.L, T.HUD, T.Shell
 local ipairs, pairs, floor, min, max, sort = ipairs, pairs, math.floor, math.min, math.max, table.sort
 local issecretvalue, GetMoney, GetNetStats, GetFramerate = issecretvalue, GetMoney, GetNetStats, GetFramerate
 local UnitXP, UnitXPMax, GetXPExhaustion, GetAverageItemLevel = UnitXP, UnitXPMax, GetXPExhaustion, GetAverageItemLevel
@@ -31,6 +32,7 @@ local function pair(tip, words, value)
 	local r, g, b = T.Theme.Color("onNightVariant")
 	tip:AddDoubleLine(words, value, r, g, b, 1, 1, 1)
 end
+Shell.Pair = pair
 
 local function hint(tip, words)
 	tip:AddLine(words, GRAY, GRAY, GRAY)
@@ -56,12 +58,113 @@ function Shell.Date()
 	}))
 end
 
+-- The game can switch its calendar off (GameTime.lua:59).
+local function invitations()
+	if C_GameRules.IsGameRuleActive(Enum.GameRule.IngameCalendarDisabled) then
+		return 0
+	end
+	return C_Calendar.GetNumPendingInvites()
+end
+
+-- How many were there when the calendar was open last. For these the dot stays out, as the game's own sign does.
+local seen = 0
+
+local function hasNewInvitations()
+	local count = invitations()
+	if count < seen or CalendarFrame and CalendarFrame:IsShown() then
+		seen = count
+	end
+	return count > seen
+end
+
+-- Saved raids, dungeons and world bosses: name, seconds left, bosses done and there are, difficulty.
+-- One that ran out stays in the game's list, without a lock.
+local function saved()
+	local list = {}
+	for i = 1, GetNumSavedInstances() do
+		local name, _, reset, _, locked, extended, _, _, _, difficulty, all, done = GetSavedInstanceInfo(i)
+		if not issecretvalue(name) and not issecretvalue(reset) and not issecretvalue(locked) and not issecretvalue(extended) and (locked or extended) then
+			list[#list + 1] = { name = name, reset = reset, all = not issecretvalue(all) and all or 0, done = not issecretvalue(done) and done or 0, difficulty = not issecretvalue(difficulty) and difficulty or nil }
+		end
+	end
+	for i = 1, GetNumSavedWorldBosses() do
+		local name, _, reset = GetSavedWorldBossInfo(i)
+		if not issecretvalue(name) and not issecretvalue(reset) then
+			list[#list + 1] = { name = name, reset = reset, all = 0 }
+		end
+	end
+	return list
+end
+
+-- What runs out first stands first.
+local function bySpan(a, b)
+	if a.reset ~= b.reset then
+		return a.reset < b.reset
+	end
+	return a.name < b.name
+end
+
+local function tellSaved(tip)
+	local list, times = saved(), {}
+	if #list == 0 then
+		return
+	end
+	table.sort(list, bySpan)
+	for _, one in ipairs(list) do
+		times[one.name] = (times[one.name] or 0) + 1
+	end
+	tip:AddLine(" ")
+	tip:AddLine(L["Raids and dungeons"], 1, 1, 1)
+	for i, one in ipairs(list) do
+		if i > MOST then
+			hint(tip, L["and %s more"]:format(#list - MOST))
+			break
+		end
+		local words = one.name
+		if times[words] > 1 and one.difficulty and one.difficulty ~= "" then
+			words = words .. " (" .. one.difficulty .. ")"
+		end
+		if one.all > 0 then
+			words = words .. " " .. one.done .. "/" .. one.all
+		end
+		pair(tip, words, Shell.Span(one.reset))
+	end
+	tip:AddLine(" ")
+end
+
+-- The game only knows what you are saved to after it was asked, and answers with an event.
+-- ASK is how many seconds an answer is good for.
+local ASK, asked = 60, nil
+
 local function tellTime(tip)
 	tip:AddLine(Shell.Date(), 1, 1, 1)
 	pair(tip, L["Local time"], (GameTime_GetLocalTime(true)))
 	pair(tip, L["Server time"], (GameTime_GetGameTime(true)))
+	local waiting = invitations()
+	if waiting > 0 then
+		pair(tip, L["Calendar invitations"], waiting)
+	end
+	T.SafeCall(tellSaved, tip)
 	hint(tip, L["Click for the calendar"])
+	if not asked or GetTime() - asked >= ASK then
+		asked = GetTime()
+		RequestRaidInfo()
+	end
 end
+
+HUD.Part(function()
+	if not Shell.IsOn("status") then
+		return
+	end
+	local answer = CreateFrame("Frame")
+	answer:RegisterEvent("UPDATE_INSTANCE_INFO")
+	answer:SetScript("OnEvent", function()
+		Shell.TellAgain(tellTime)
+	end)
+	EventUtil.ContinueOnAddOnLoaded("Blizzard_Calendar", function()
+		CalendarFrame:HookScript("OnShow", Shell.DrawDots)
+	end)
+end)
 
 add({
 	id = "clock",
@@ -72,6 +175,8 @@ add({
 	read = function()
 		return (GameTime_GetTime(true))
 	end,
+	events = { "CALENDAR_UPDATE_PENDING_INVITES", "PLAYER_ENTERING_WORLD" },
+	dot = hasNewInvitations,
 	tell = tellTime,
 	press = "GameTimeFrame",
 })
@@ -208,6 +313,7 @@ local function guild()
 		title = name and not issecretvalue(name) and name or L["Guild"],
 		count = max(#list, T.People.CountGuild()),
 		note = motd and not issecretvalue(motd) and motd ~= "" and motd or nil,
+		faction = UnitFactionGroup("player"),
 		groups = { list },
 	}
 end
@@ -440,6 +546,9 @@ add({
 		if rested > 0 then
 			pair(tip, L["Rested"], BreakUpLargeNumbers(rested))
 		end
+		if GameRulesUtil.CanShowExperienceBar() then
+			T.SafeCall(Shell.Pace.Tell, tip)
+		end
 	end,
 })
 
@@ -451,7 +560,7 @@ add({
 	events = { "PLAYER_EQUIPMENT_CHANGED", "PLAYER_AVG_ITEM_LEVEL_UPDATE", "PLAYER_ENTERING_WORLD" },
 	read = function()
 		local _, worn = GetAverageItemLevel()
-		if worn and not issecretvalue(worn) and worn > 0 then
+		if not issecretvalue(worn) and worn and worn > 0 then
 			return ("%.1f"):format(worn)
 		end
 	end,

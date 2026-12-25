@@ -50,12 +50,30 @@ return function(Fake, client, env, options)
 			end
 			self:showFont()
 		end
+		Fake.switches(b)
 		function b:SetChecked(on) self.checked = on; self:GetCheckedTexture():SetShown(on) end
 		function b:GetChecked() return self.checked end
 		return b
 	end
 	-- For the other stand-ins of the game's windows.
 	client.windowButton = button
+	-- The game's glow around the window that the controller is in (FocusEffects.lua:40, FocusEffectTemplates.xml:11).
+	-- header: the frame that gets a second picture. dialog: the kind of its questions, which lies at the very back.
+	function client.focusGlow(frame, header, dialog)
+		local glow = child(frame)
+		glow:SetPoint("TOPLEFT", -6, 6); glow:SetPoint("BOTTOMRIGHT", 6, -6)
+		glow.GlowTexture = atlas(glow, "GameGlow", "BACKGROUND")
+		glow.GlowTexture:SetVertexColor(1, 0.9, 0.4)
+		if header then
+			glow.HeaderGlowTexture = atlas(glow, "GameGlow", "BACKGROUND")
+			glow.HeaderGlowTexture:SetAllPoints(header)
+		end
+		if dialog then glow:SetFrameStrata("BACKGROUND") end
+		glow:SetFrameLevel(dialog and 0 or 505)
+		glow:Hide()
+		frame.FrameGlow = glow
+		return glow
+	end
 	env.CreateFont = env.CreateFont or function(name)
 		local font = {}
 		function font:SetFont(path, size) self.font, self.fontSize = path, path:find("TonalUI", 1, true) and math.max(size, 14) or size end
@@ -194,6 +212,7 @@ return function(Fake, client, env, options)
 	window.NineSlice:SetAllPoints(window)
 	atlas(window.NineSlice, "GameFrame")
 	window.PortraitContainer = child(window)
+	client.focusGlow(window)
 	at(window.PortraitContainer, "TOPLEFT")
 	window.PortraitContainer:SetFrameLevel(400)
 	window.PortraitContainer.portrait = atlas(window.PortraitContainer, "Icon4", "OVERLAY", 62, 62)
@@ -280,7 +299,14 @@ return function(Fake, client, env, options)
 	doll.CharacterModelScene = scene
 	at(scene, "TOPLEFT", window.LeftPaneHost, "TOPLEFT", 0, -36); at(scene, "BOTTOMRIGHT", window.LeftPaneHost, "BOTTOMRIGHT")
 	for _, key in ipairs({ "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight", "BackgroundOverlay" }) do scene[key] = atlas(scene, "room", "BACKGROUND") end
-	function client:room() scene.BackgroundTopLeft:SetTexture("room1"); scene.BackgroundOverlay:SetAlpha(0.85) end
+	-- client.races: { player = "Scourge", target = "Orc" }.
+	client.races = { player = "NightElf", target = "Orc" }
+	env.UnitRace = function(u) assert(u, "no unit"); if client.races[u] then return "a race", client.races[u], 1 end end
+	env.C_Texture = env.C_Texture or {}
+	local info = env.C_Texture.GetAtlasInfo
+	env.C_Texture.GetAtlasInfo = function(name) if name:find("^transmog%-background") then return not name:find("murloc") and { width = 294, height = 494 } or nil end return info and info(name) end
+	env.SetPaperDollBackground = function(model, u) model.BackgroundTopLeft:SetTexture("room1"); model.BackgroundOverlay:SetAlpha(0.85) end
+	function client:room() env.SetPaperDollBackground(scene, "player") end
 	scene.ControlFrame = child(scene, nil, nil, 120, 32)
 	at(scene.ControlFrame, "TOP", window.LeftPaneHost, "TOP", 0, -40)
 	for i, key in ipairs({ "zoomInButton", "zoomOutButton", "rotateLeftButton", "rotateRightButton", "resetButton" }) do
@@ -699,6 +725,7 @@ return function(Fake, client, env, options)
 	atlas(menu.Header, "GameHeader")
 	menu.Header.Text = words(menu.Header, "Game Menu")
 	at(menu.Header.Text, "TOP", 0, -13)
+	client.focusGlow(menu, menu.Header)
 	local pool, active, count = {}, {}, 0
 	menu.buttonPool = { EnumerateActive = function() return pairs(active) end }
 	function menu:AddButton(text, gap, disabled)

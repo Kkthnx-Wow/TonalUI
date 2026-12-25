@@ -161,15 +161,19 @@ return function(Fake, client, env)
 				sort:SetParent(self); sort:SetPoint("TOPRIGHT", self, "TOPRIGHT", -9, -34); sort:Show()
 			end
 		end
+		-- ContainerFrame.lua:959
+		function w:UpdateFrameSize()
+			local tokens = env.BackpackTokenFrame
+			local rows = math.ceil(#self.Items / (index == 0 and 10 or 4))
+			local extra = index < 2 and tokens and tokens:IsShown() and 17 or 0
+			self:SetSize(index == 0 and 430 or 178, rows * 42 - 5 + (index == 0 and 103 or index == 1 and 100 or 57) + extra)
+		end
 		function w:open()
 			self:UpdateItemSlots()
 			self:Show()
 			if self.UpdateCurrencyFrames then self:UpdateCurrencyFrames() end
 			local across = index == 0 and 10 or 4
-			local rows = math.ceil(#self.Items / across)
-			local tokens = env.BackpackTokenFrame
-			local extra = index < 2 and tokens and tokens:IsShown() and 17 or 0
-			self:SetSize(index == 0 and 430 or 178, rows * 42 - 5 + (index == 0 and 103 or index == 1 and 100 or 57) + extra)
+			self:UpdateFrameSize()
 			for i, b in ipairs(self.Items) do
 				local x, y = (i - 1) % across * -42, math.floor((i - 1) / across) * 42
 				b:ClearAllPoints()

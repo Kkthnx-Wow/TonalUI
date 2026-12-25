@@ -1,6 +1,6 @@
 -- The game's menus and questions: client:menu(rows, style) with rows such as { "check", "Words", on = true },
--- and client:popup({ text, sub, box, item, money, list, close, extra, buttons }, index).
-return function(Fake, client, env)
+-- and client:popup({ text, sub, box, item, money, list, close, extra, buttons, off = the number of a button without use }, index).
+return function(Fake, client, env, options)
 	local GOLD = { 1, 0.82, 0 }
 	local button = client.windowButton
 	local function mix(frame, from) for k, v in pairs(from) do frame[k] = v end end
@@ -42,8 +42,11 @@ return function(Fake, client, env)
 	env.MenuStyle1Mixin = style({ left = 8, top = 8, right = 8, bottom = 15 }, 10)
 	env.MenuStyle2Mixin = style({ left = 3, top = 6, right = 3, bottom = 7 }, 17)
 
-	local menu
-	function client:menu(rows, which)
+	-- from: the row of an open menu that opens this one beside it, as GenerateSubmenuInternal does (Menu.lua:2141).
+	local menus = {}
+	function client:menu(rows, which, from)
+		local depth = from and from.depth + 1 or 1
+		local menu = menus[depth]
 		if not menu then
 			menu = env.CreateFrame("Frame", nil, env.UIParent)
 			menu.ScrollBox = env.CreateFrame("Frame", nil, menu)
@@ -52,10 +55,16 @@ return function(Fake, client, env)
 			for _, key in ipairs({ "Track", "Back", "Forward" }) do bar[key] = env.CreateFrame("Frame", nil, bar) end
 			bar.Track.Thumb = env.CreateFrame("Frame", nil, bar.Track)
 			menu.ScrollBox:Hide(); bar:Hide()
+			client.focusGlow(menu)
+			menus[depth] = menu
 		end
 		menu.rows = {}
-		menu:SetPoint("TOPLEFT", 600, -300)
+		menu:ClearAllPoints()
+		local side = env[which or "MenuStyle1Mixin"]:GetInset()
+		if from then menu:SetPoint("TOPLEFT", from, "TOPRIGHT", side.left, side.top) else menu:SetPoint("TOPLEFT", 600, -300) end
 		menu:SetFrameStrata("FULLSCREEN_DIALOG")
+		-- A lent menu starts at its lowest level again, but what lies in it keeps the level it had.
+		menu.level = 0
 		mix(menu, env[which or "MenuStyle1Mixin"])
 		menu:Generate()
 		for i, data in ipairs(rows) do
@@ -63,7 +72,8 @@ return function(Fake, client, env)
 			local press = kind ~= "title" and kind ~= "divider"
 			local row = env.CreateFrame(press and "Button" or "Frame", nil, menu)
 			function row:GetObjectType() return press and "Button" or "Frame" end
-			menu.rows[i] = row
+			menu.rows[i], row.depth = row, depth
+			row:SetFrameLevel(menu:GetFrameLevel() + 20)
 			local function selected() return data.on end
 			if press then
 				if data.sub then V.CreateSubmenuArrow(row) end
@@ -84,6 +94,8 @@ return function(Fake, client, env)
 		local y = inset.top
 		for _, row in ipairs(menu.rows) do row:SetPoint("TOPLEFT", inset.left, -y); y = y + row:GetHeight() end
 		menu:SetSize(180 + inset.left + inset.right, y + inset.bottom)
+		-- Menu.lua:2515-2531, for a menu without an owner.
+		menu:SetFrameLevel(9500 + depth)
 		menu:Show()
 		return menu
 	end
@@ -155,11 +167,25 @@ return function(Fake, client, env)
 		if set.item then p.ItemFrame.Text:SetText("Worn Shortsword"); p.ItemFrame.Item.icon:SetTexture("Icon1") end
 		place(p.MoneyInputFrame, set.money, 24, 5); place(p.Dropdown, set.list, 24, 5); place(p.EditBox, set.box, 24, 8)
 		place(p.ButtonContainer, true, 21, 12)
-		for n, b in ipairs(p.ButtonContainer.Buttons) do b:SetText(set.buttons[n] or ""); b:SetShown(set.buttons[n] ~= nil) end
+		-- GameDialog.lua:317-332 and :362-376.
+		for n, b in ipairs(p.ButtonContainer.Buttons) do
+			b:SetText(set.buttons[n] or ""); b:SetShown(set.buttons[n] ~= nil)
+			if set.buttons[n] then b:Enable() end
+		end
+		if set.off then p.ButtonContainer.Buttons[set.off]:Disable() end
 		p.Separator:SetShown(set.extra ~= nil); place(p.ExtraButton, set.extra, 21, 26); p.ExtraButton:SetText(set.extra or "")
 		p.CloseButton:SetShown(set.close or false)
 		p:SetSize(set.close and 420 or 320, y + 16)
 		p:Show()
+		-- Blizzard_StaticPopup/StaticPopupGamepad.lua:47-82, at the first opening.
+		local Mode = options.gamepad and env.GamepadMode
+		if Mode and Mode.AddGamepadIconToButton and not p.gamepadIcons then
+			local icons, buttons = {}, p.ButtonContainer.Buttons
+			for n, key in ipairs({ "PAD1", "PAD2", "PAD3", "PAD4" }) do icons[key] = Mode.AddGamepadIconToButton(buttons[n], key) end
+			icons.PADDDOWN = Mode.AddGamepadIconToButton(p.ExtraButton, "PADDDOWN")
+			rawset(p, "gamepadIcons", icons)
+			client.popupIcons = client.popupIcons or {}; client.popupIcons[p] = icons
+		end
 		return p
 	end
 end

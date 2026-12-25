@@ -53,8 +53,13 @@ end
 -- stays, because that belongs to the texture and not to the picture.
 function Roles.Swap(texture)
 	local atlas = texture and texture:GetAtlas()
+	-- In a dungeon the role and class of others are hidden, and with them the name of the picture.
+	-- The game's stays then.
+	if issecretvalue(atlas) or not atlas then
+		return
+	end
 	-- The client can hand the name back in another case.
-	atlas = atlas and atlas:lower()
+	atlas = atlas:lower()
 	if ROLES[atlas] then
 		Media.Role(texture, ROLES[atlas], pixels(texture))
 	elseif CLASSES[atlas] then

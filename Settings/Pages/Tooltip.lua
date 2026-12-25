@@ -19,7 +19,7 @@ T.Pages.Register({
 		Layout.Options(page, column, L["Show"], { "tip.on" })
 		Layout.Reload(page, column)
 		Layout.Options(page, column, L["Place"], { "tip.place" })
-		Layout.Options(page, column, L["Contents"], { "tip.target", "tip.quality", "tip.calm" })
+		Layout.Options(page, column, L["Contents"], { "tip.target", "tip.details", "tip.quality", "tip.calm" })
 	end,
 	refresh = Layout.RefreshReload,
 })

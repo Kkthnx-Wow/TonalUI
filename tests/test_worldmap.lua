@@ -329,13 +329,19 @@ test("nothing of ours is written into the game's frames", function()
 end)
 
 test("the map tells where the player and the pointer are, only while it is open", function()
+	local theirs
 	local client, T, env = start(nil, function(client, env)
 		env.WorldMapFrame.GetMapID = function() return 1 end
 		env.C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.423, 0.652 end } end
 		env.WorldMapFrame.ScrollContainer = env.WorldMapFrame.ScrollContainer or env.CreateFrame("Frame", nil, env.WorldMapFrame)
 		env.WorldMapFrame.ScrollContainer.GetNormalizedCursorPosition = function() return 0.5, 0.25 end
 		env.WorldMapFrame.ScrollContainer.IsMouseOver = function() return true end
+		-- The game's own coordinates, Blizzard_WorldMapTemplates.xml:129.
+		theirs = env.CreateFrame("Frame", nil, env.WorldMapFrame)
+		theirs.PlayerCoords, theirs.CursorCoords = env.CreateFrame("Frame", nil, theirs), env.CreateFrame("Frame", nil, theirs)
+		table.insert(env.WorldMapFrame.overlayFrames, theirs)
 	end)
+	equal(theirs:GetAlpha(), 0, "only one shows")
 	env.WorldMapFrame:Show()
 	client:update(0.2)
 	local words
@@ -344,5 +350,80 @@ test("the map tells where the player and the pointer are, only while it is open"
 	T.Settings.Set("worldmap.coords", false)
 	client:settle()
 	equal(words:IsVisible(), false)
+	equal(theirs:GetAlpha(), 1, "the game's come back")
+	T.Settings.Set("worldmap.coords", true)
+	env.WorldMapFrame.IsCanvasGamepadFocus = function() return true end
+	env.WorldMapFrame.GetNormalizedGamepadCursorPosition = function() return 0.1, 0.2 end
+	client:update(0.2)
+	equal(words.text, "You: 42.3, 65.2    Pointer: 10.0, 20.0")
+	noErrors(client)
+end)
+
+-- The large map as a window --------------------------------------------------
+
+-- In the units of the screen.
+local function middle(map) local x, y = map:GetCenter(); return x * map:GetScale(), y * map:GetScale() end
+local function grip(map) for _, w in ipairs(map.BorderFrame.children) do if w.scripts and w.scripts.OnDoubleClick then return w end end end
+
+test("the large map is smaller than the screen, in the middle, without a shade", function()
+	local client, T, env = start()
+	local map, screen = env.WorldMapFrame, env.UIParent
+	map:Maximize()
+	near(map:GetScale(), 0.8, 0.001)
+	local x, y = middle(map)
+	local sx, sy = screen:GetCenter()
+	near(x, sx, 0.5); near(y, sy, 0.5)
+	equal(map.BlackoutFrame.alpha, 0); equal(map.BlackoutFrame.mouse, false)
+	client:reopenMap()
+	near((middle(map)), sx, 0.5)
+	T.Settings.Set("worldmap.size", 60); client:settle()
+	near(map:GetScale(), 0.6, 0.001)
+	near((middle(map)), sx, 0.5)
+	noErrors(client)
+end)
+
+test("the small map and a full large one stay as the game has them", function()
+	local client, T, env = start()
+	local map = env.WorldMapFrame
+	map:Maximize()
+	equal(grip(map):IsShown(), true)
+	map:Minimize()
+	equal(map:GetScale(), 1)
+	near(map:GetLeft(), 16, 0.01)
+	equal(grip(map):IsShown(), false)
+	map:Maximize()
+	T.Settings.Set("worldmap.size", 100); client:settle()
+	equal(map:GetScale(), 1)
+	equal(map.BlackoutFrame.alpha, 1); equal(map.BlackoutFrame.mouse, true)
+	near(map:GetTop(), env.UIParent:GetTop(), 0.01)
+	noErrors(client)
+end)
+
+test("the large map stays where it was dragged, and a double click brings it back", function()
+	local client, T, env = start()
+	local map, sx, sy = env.WorldMapFrame, env.UIParent:GetCenter()
+	map:Maximize()
+	local handle = grip(map)
+	handle.scripts.OnDragStart(handle)
+	map:ClearAllPoints(); map:SetPoint("CENTER", env.UIParent, "CENTER", 50, -25)
+	-- The game places its windows while it hangs on the pointer.
+	T.Fire("HudChanged"); client:settle()
+	handle.scripts.OnDragStop(handle)
+	local x, y = middle(map)
+	near(x, sx + 40, 0.5); near(y, sy - 20, 0.5)
+	map:Minimize(); map:Maximize()
+	near((middle(map)), sx + 40, 0.5)
+	-- Another size keeps the middle.
+	T.Settings.Set("worldmap.size", 60); client:settle()
+	near((middle(map)), sx + 40, 0.5)
+	-- A key makes the map small while it hangs on the pointer: the large one keeps its place.
+	handle.scripts.OnDragStart(handle)
+	map:ClearAllPoints(); map:SetPoint("CENTER", env.UIParent, "CENTER", 300, 100)
+	map:Minimize()
+	equal(map:GetScale(), 1); equal(handle:IsShown(), false)
+	map:Maximize()
+	near((middle(map)), sx + 40, 0.5)
+	handle.scripts.OnDoubleClick(handle)
+	near((middle(map)), sx, 0.5)
 	noErrors(client)
 end)

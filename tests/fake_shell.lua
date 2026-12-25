@@ -14,7 +14,40 @@ return function(Fake, client, env, options)
 	env.GameTime_GetLocalTime = function() return clock(s.hour) end
 	env.GameTime_GetGameTime = function() return clock(s.hour + 1) end
 	env.GameTime_GetTime = function() return client.cvars.timeMgrUseLocalTime and env.GameTime_GetLocalTime() or env.GameTime_GetGameTime() end
-	env.C_DateAndTime = { GetCurrentCalendarTime = function() return { weekday = 5, month = 6, monthDay = 18, year = 2026 } end }
+	-- s.night, then DIEL_CYCLE_CHANGED with whether it is day.
+	env.C_DateAndTime = { GetCurrentCalendarTime = function() return { weekday = 5, month = 6, monthDay = 18, year = 2026 } end, IsDayTime = function() return not s.night end }
+	-- s.invites waits for an answer in the calendar. s.noCalendar: the game has none.
+	env.C_Calendar = env.C_Calendar or {}
+	env.C_Calendar.GetNumPendingInvites = function() assert(not s.noCalendar, "asked for a calendar the game does not have"); return s.invites or 0 end
+	if not rawget(env.Enum, "GameRule") then env.Enum.GameRule = {} end
+	env.Enum.GameRule.IngameCalendarDisabled = 75
+	env.C_GameRules = env.C_GameRules or {}
+	local rule = env.C_GameRules.IsGameRuleActive
+	env.C_GameRules.IsGameRuleActive = function(id) if id == env.Enum.GameRule.IngameCalendarDisabled then return s.noCalendar or false end return rule and rule(id) or false end
+	-- As TimeUtil.lua:364, with the game's words of the language (GlobalStrings).
+	local UNITS = ({ deDE = { "Tage", "Std.", "Min." }, ruRU = { "д.", "ч.", "мин." } })[options.locale] or { "Days", "Hr", "Min" }
+	env.SecondsToTime = function(seconds, noSeconds, whole, most)
+		assert(noSeconds and not whole, "other words than the stand-in knows")
+		local list = {}
+		for i, size in ipairs({ 86400, 3600, 60 }) do
+			if #list < (most or 2) and seconds >= size then
+				list[#list + 1] = math.floor(seconds / size) .. " " .. UNITS[i]
+				seconds = seconds % size
+			end
+		end
+		return table.concat(list, " ")
+	end
+	-- s.saved: { name, seconds, done, all, difficulty, open = true for one that ran out }, s.bosses: { name, seconds }. The game knows them
+	-- once somebody asked: client.savedAsked, then UPDATE_INSTANCE_INFO.
+	client.savedAsked = 0
+	env.RequestRaidInfo = function() client.savedAsked = client.savedAsked + 1 end
+	env.GetNumSavedInstances = function() return client.savedAsked > 0 and #(s.saved or {}) or 0 end
+	env.GetSavedInstanceInfo = function(i)
+		local one = assert(s.saved[i], "no such instance")
+		return one[1], 1000 + i, one[2], 9, not one.open, one.extended or false, 0, true, 40, one[5] or "40 Player", one[4] or 0, one[3] or 0, false, 409
+	end
+	env.GetNumSavedWorldBosses = function() return client.savedAsked > 0 and #(s.bosses or {}) or 0 end
+	env.GetSavedWorldBossInfo = function(i) return s.bosses[i][1], 5, s.bosses[i][2] end
 	env.CALENDAR_WEEKDAY_NAMES = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }
 	env.CALENDAR_FULLDATE_MONTH_NAMES = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
 
@@ -24,6 +57,7 @@ return function(Fake, client, env, options)
 	env.SANCTUARY_TERRITORY, env.FREE_FOR_ALL_TERRITORY, env.FACTION_CONTROLLED_TERRITORY, env.CONTESTED_TERRITORY, env.COMBAT_ZONE = "Sanctuary", "Free for all", "%s Territory", "Contested", "Combat"
 	env.C_Map = { GetBestMapForUnit = function() return s.x and 84 or nil end, GetPlayerMapPosition = function() return s.x and { GetXY = function() return s.x, s.y end } end }
 
+	env.UnitFactionGroup = env.UnitFactionGroup or function() return s.faction or "Horde", s.faction or "Horde" end
 	-- Mail and people. battle: { accountName, characterName }, friends: { name, area }.
 	env.HasNewMail, env.GetLatestThreeSenders = function() return s.mail end, function() return unpack(s.senders) end
 	env.BNGetNumFriends = function() local on = 0; for _, f in ipairs(s.battle) do if not f.offline then on = on + 1 end end; return #s.battle, on end
@@ -33,9 +67,9 @@ return function(Fake, client, env, options)
 		local f = s.battle[i]
 		if not f then return nil end
 		local here = not f.app and not f.game
-		return { accountName = f[1], battleTag = f.tag, isAFK = f.afk or false, isDND = f.dnd or false, gameAccountInfo = { characterName = f[2], isOnline = not f.offline, gameAccountID = 100 + i, playerGuid = f.guid,
+		return { accountName = f[1], battleTag = f.tag, isFavorite = f.favorite or false, note = f.note or "", isAFK = f.afk or false, isDND = f.dnd or false, gameAccountInfo = { characterName = f[2], isOnline = not f.offline, gameAccountID = 100 + i, playerGuid = f.guid,
 			clientProgram = f.app and "App" or f.game and "D4" or "WoW", wowProjectID = here and 1 or nil, richPresence = f.game,
-			classFilename = here and f.class or nil, characterLevel = f.level, areaName = f.zone, isGameAFK = false, isGameBusy = false } }
+			classFilename = here and f.class or nil, characterLevel = f.level, factionName = f.faction, areaName = f.zone, isGameAFK = false, isGameBusy = false } }
 	end }
 	-- members: { name, class id, level, zone, presence (1 online, 2 app, 3 offline, 4 away), rank }
 	env.Enum.ClubMemberPresence = { Unknown = 0, Online = 1, OnlineMobile = 2, Offline = 3, Away = 4, Busy = 5 }
@@ -44,7 +78,7 @@ return function(Fake, client, env, options)
 		AreMembersReady = function(club) return client.clubAsked == club end,
 		FocusMembers = function(club) client.clubAsked = club; client.clubAsks = (client.clubAsks or 0) + 1 end,
 		GetClubMembers = function() local ids = {}; for i = 1, #(s.members or {}) do ids[i] = i end; return ids end,
-		GetMemberInfo = function(_, i) local m = s.members[i]; if client.clubAsked ~= 7 then return m and {} end; return m and { isSelf = m.self or false, name = m[1], classID = m[2], level = m[3], zone = m[4], presence = m[5], guildRankOrder = m[6] } end }
+		GetMemberInfo = function(_, i) local m = s.members[i]; if client.clubAsked ~= 7 then return m and {} end; return m and { isSelf = m.self or false, name = m[1], classID = m[2], level = m[3], zone = m[4], presence = m[5], guildRankOrder = m[6], guildRank = m.rank, memberNote = m.note } end }
 	env.C_CreatureInfo = { GetClassInfo = function(id) return ({ { classFile = "WARRIOR" }, [8] = { classFile = "MAGE" } })[id] end }
 	client.invited = {}
 	env.GetDisplayedInviteType = function(guid) return guid == "Player-GROUPED" and "REQUEST_INVITE" or "INVITE" end
@@ -57,7 +91,7 @@ return function(Fake, client, env, options)
 		GetFriendInfoByIndex = function(i) return s.friends[i] and { name = s.friends[i][1], area = s.friends[i][2], guid = s.friends[i].guid, connected = not s.friends[i].offline } end }
 	env.IsInGuild, env.GetNumGuildMembers = function() return s.guild ~= nil end, function() return 50, s.guild or 0 end
 	env.C_GuildInfo = { GuildRoster = nothing, GetMOTD = function() return s.motd or "" end }
-	env.UnitIsDND = function() return s.quiet or false end
+	env.UnitIsDND = function(token) local u = token ~= "player" and client.units[token]; if u then return u.hideState and Fake.hide(false) or u.busy or false end return s.quiet or false end
 
 	-- Money, bags, worn items, connection
 	env.GOLD_AMOUNT_SYMBOL, env.SILVER_AMOUNT_SYMBOL, env.COPPER_AMOUNT_SYMBOL = "g", "s", "c"
@@ -81,6 +115,17 @@ return function(Fake, client, env, options)
 	env.GetAverageItemLevel = function() local l = s.itemLevel or { 61.4, 60.25 }; return l[1], l[2], l[2] end
 	env.GameRulesUtil = { CanShowExperienceBar = function() return s.canLevel end }
 	env.UnitXP, env.UnitXPMax, env.GetXPExhaustion = function() return s.xp[1] end, function() return s.xp[2] end, function() return s.xp[3] end
+	-- s.log: { title, reward, done = true } or { header = "Westfall" }.
+	env.C_QuestLog = env.C_QuestLog or {}
+	client.logRead = 0
+	env.C_QuestLog.GetNumQuestLogEntries = env.C_QuestLog.GetNumQuestLogEntries or function() client.logRead = client.logRead + 1; return #(s.log or {}), #(s.log or {}) end
+	env.C_QuestLog.GetInfo = env.C_QuestLog.GetInfo or function(i)
+		local q = s.log and s.log[i]
+		return q and { title = q.header or q[1], isHeader = q.header ~= nil, questID = q.header and 0 or 500 + i, isHidden = q.hidden or false, isTask = q.task or false, isBounty = false }
+	end
+	env.C_QuestLog.IsComplete = env.C_QuestLog.IsComplete or function(id) assert(id > 500, "a heading is no quest"); return s.log[id - 500].done or false end
+	env.C_QuestLog.ReadyForTurnIn = env.C_QuestLog.ReadyForTurnIn or function(id) return s.log[id - 500].ready end
+	env.GetQuestLogRewardXP = function(id) local q = s.log[id - 500]; return q[2], q[2] end
 	env.C_Reputation = { GetWatchedFactionData = function() return s.faction end, IsFactionParagonForCurrentPlayer = function() return s.paragon ~= nil end,
 		GetFactionParagonInfo = function() return unpack(s.paragon) end, IsMajorFaction = function() return s.major ~= nil end }
 	env.C_MajorFactions = { GetMajorFactionData = function() return s.major end }
@@ -198,12 +243,9 @@ return function(Fake, client, env, options)
 		return h
 	end
 	local function snippet(frame, code, owner)
-		local combat = client.combat
-		client.combat = false
 		local chunk = assert(loadstring("local self, owner = ... " .. code))
 		setfenv(chunk, {})
-		chunk(handle(frame), owner and handle(owner))
-		client.combat = combat
+		client:asGame(function() chunk(handle(frame), owner and handle(owner)) end)
 	end
 	env.SecureHandlerSetFrameRef = function(frame, name, to)
 		assert(not client.combat, "blocked in combat: SecureHandlerSetFrameRef")

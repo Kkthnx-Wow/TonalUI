@@ -431,6 +431,9 @@ test("the target's plate shows combo points, and they move with the target", fun
 	for i, pill in ipairs(row.pills) do equal(pill.clip:GetWidth(), i <= 3 and pill:GetWidth() or 0, "pill " .. i) end
 	client:target(client.units.nameplate2)
 	equal(row:GetParent(), two)
+	local rl, _, rr = row:rect()
+	near((rl + rr) / 2, (function() local l, _, r = two:rect() return (l + r) / 2 end)(), 0.51, "dots stand in the middle")
+	T.Settings.Set("combo.shape", "bars")
 	near((select(1, row:rect())), (two:rect()), 0.01)
 	near((select(3, row:rect())), (select(3, two:rect())), 0.01)
 	local function gap(card, bar) return (select(2, card:rect())) - (select(4, bar:rect())) end
@@ -551,5 +554,46 @@ test("a friend with a card gets no combo points until they turn", function()
 	client.units.nameplate1.friend, client.units.nameplate1.reaction = false, 2
 	client:event("UNIT_FACTION", "nameplate1")
 	assert(row(), "an enemy now")
+	noErrors(client)
+end)
+
+test("a hit looks at the health and not at color and threat again", function()
+	local _, client = start()
+	client.group = "party"
+	local u = wolf({ fighting = true, held = 0 })
+	local card = client:plate("nameplate1", u)
+	local calm = color(card.health.activeShape)
+	u.held = 3
+	for _, event in ipairs({ "UNIT_HEALTH", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED" }) do
+		client:event(event, "nameplate1")
+		equal(color(card.health.activeShape), calm, event)
+	end
+	client:event("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+	equal(color(card.health.activeShape) ~= calm, true)
+	noErrors(client)
+end)
+
+test("the color of a plate still follows side, tapping, a late class and an aura that makes a tank", function()
+	local T, client = start()
+	local u = wolf({ fighting = true, held = 0 })
+	local card = client:plate("nameplate1", u)
+	local function look() return color(card.health.activeShape) end
+	equal(look(), role(T, "danger"))
+	u.tapped = true
+	client:event("UNIT_FACTION", "nameplate1")
+	equal(look(), role(T, "outline"), "tapped by someone else")
+	u.tapped, client.group = nil, "party"
+	client:event("GROUP_ROSTER_UPDATE")
+	client:event("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+	local calm = look()
+	-- The class of a player who has just come into sight is not known at first.
+	local late = client:plate("nameplate2", wolf({ name = "Late", player = true, class = false }))
+	local unknown = color(late.health.activeShape)
+	client.units.nameplate2.class = "MAGE"
+	client:event("UNIT_NAME_UPDATE", "nameplate2")
+	equal(color(late.health.activeShape) ~= unknown, true, "the class came later")
+	client.stance = true
+	client:event("UNIT_AURA", "player", {})
+	equal(look() ~= calm, true, "told like a tank")
 	noErrors(client)
 end)

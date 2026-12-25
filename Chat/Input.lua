@@ -1,32 +1,33 @@
 --[[-----------------------------------------------------------------------------
 	The typing field: the game's own, on a pill above the card. Its border has the color of the
-	channel, and at the right it counts what still fits.
+	channel, and at the right it counts what still fits. With a controller it is below the card,
+	because the game hangs its bar with hints on the lower edge of the field.
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
 
 local Chat, Bars, Controls, Media, HUD, dp, dpEven = T.Chat, T.Bars, T.Controls, T.Media, T.HUD, T.dp, T.dpEven
 local hooksecurefunc, issecretvalue = hooksecurefunc, issecretvalue
-local max = math.max
+local ceil, max = math.ceil, math.max
 
 -- In dp. FEW is how many characters are left when the count turns red.
 local HIGH, GAP, LINE, SIDE, FEW = 36, 8, 2, 48, 20
+-- How high the game's bar with hints is, in its units: signs of 24 with 10 above and below them
+-- (InputLegendPromptGroup.lua:304).
+local BAR = 44
 
 -- Typing field -> our parts under and on it.
 local looks = {}
 
 local function count(box)
 	local look, words = looks[box], box:GetDisplayText()
-	if issecretvalue(words) then
+	local most = box:GetVisibleTextByteLimit()
+	-- Nothing to count, no room for the number, or the game keeps it to itself.
+	if look.crowded or issecretvalue(words) or issecretvalue(most) or not words or words == "" then
 		look.count:SetText("")
 		return
 	end
-	-- Nothing to count yet.
-	if words == "" then
-		look.count:SetText("")
-		return
-	end
-	local left = max(0, box:GetVisibleTextByteLimit() - #words)
+	local left = max(0, most - #words)
 	look.count:SetText(left)
 	Controls.Paint(look.count, left < FEW and "nightDanger" or "onNightVariant")
 end
@@ -36,8 +37,19 @@ local function recolor(box)
 	local look = looks[box]
 	look.ring:SetVertexColor(box.focusLeft:GetVertexColor())
 	local left, _, top, bottom = box:GetTextInsets()
-	box:SetTextInsets(left, dp(SIDE) / Bars.Scaled(box), top, bottom)
+	-- A header with a hidden name is of a hidden width, and the words begin after it. An addon may not
+	-- hand that back, so the words keep the game's edge and the count gives way.
+	look.crowded = issecretvalue(left) or issecretvalue(top) or issecretvalue(bottom)
+	if not look.crowded then
+		box:SetTextInsets(left, dp(SIDE) / Bars.Scaled(box), top, bottom)
+	end
 	count(box)
+end
+
+-- False also when the game does not say.
+local function isShown(region)
+	local shown = region:IsShown()
+	return not issecretvalue(shown) and shown
 end
 
 local function setFonts(box)
@@ -49,20 +61,39 @@ local function setFonts(box)
 	end
 end
 
--- How far the field reaches from the card, in pixels.
-function Chat.InputReach()
-	return dp(GAP) + dpEven(HIGH)
+-- How far the field reaches from the card, in pixels, with a controller also the hints below it.
+-- above: only what is above the card.
+function Chat.InputReach(above)
+	local reach = dp(GAP) + dpEven(HIGH)
+	if T.Pad.On() then
+		return above and 0 or reach + ceil(BAR * Bars.Scaled(ChatFrame1))
+	end
+	return reach
 end
 
--- Above the card, or below it where the card reaches the top of the screen.
+local function isAbove(card)
+	local scale = Bars.Scaled(card)
+	if T.Pad.On() then
+		local low = card:GetBottom()
+		return low and low * scale < Chat.InputReach()
+	end
+	local top = card:GetTop()
+	return not top or top * scale + Chat.InputReach() <= HUD.Root:GetHeight()
+end
+
+-- Above the card, or below it where the card reaches the top of the screen. With a controller the
+-- other way around.
 function Chat.PlaceInput(frame)
 	local box, card = frame.editBox, Chat.Card(frame)
 	if not looks[box] or not card then
 		return
 	end
 	local scale, gap = Bars.Scaled(box), dp(GAP)
-	local top = card:GetTop()
-	local above = not top or top * Bars.Scaled(card) + gap + dpEven(HIGH) <= HUD.Root:GetHeight()
+	local above = isAbove(card)
+	-- The game's hints hang on the lower edge of the field, so above the card they need room too.
+	if above and T.Pad.On() then
+		gap = gap + ceil(BAR * scale)
+	end
 	local from, to, y = above and "BOTTOM" or "TOP", above and "TOP" or "BOTTOM", above and gap or -gap
 	box:ClearAllPoints()
 	box:SetPoint(from .. "LEFT", card, to .. "LEFT", 0, y / scale)
@@ -90,18 +121,26 @@ function Chat.DressInput(frame)
 	-- With words in it the game leaves it open when you click on the world. It fades out, and
 	-- comes back with these words when you type again or point at it. Its header is only shown
 	-- while the game takes it as open.
+	-- HasFocus() can answer with a secret value (seen in the game 2026-12-24), so the two events tell.
+	local focus = box:HasFocus()
+	focus = not issecretvalue(focus) and focus
 	local function show(over)
-		local focus = box:HasFocus()
 		local seen = focus or over == true
 		ring:SetShown(focus)
 		under:SetShown(seen)
-		if focus or (box:IsShown() and box.header:IsShown()) then
+		if focus or isShown(box) and isShown(box.header) then
 			box:SetAlpha(seen and 1 or 0)
 		end
 	end
 	show()
-	box:HookScript("OnEditFocusGained", show)
-	box:HookScript("OnEditFocusLost", show)
+	box:HookScript("OnEditFocusGained", function()
+		focus = true
+		show()
+	end)
+	box:HookScript("OnEditFocusLost", function()
+		focus = false
+		show()
+	end)
 	box:HookScript("OnEnter", function()
 		show(true)
 	end)
@@ -112,7 +151,8 @@ function Chat.DressInput(frame)
 	box:HookScript("OnTextChanged", function()
 		count(box)
 		-- A link that was added after clicking away.
-		if box:GetAlpha() == 0 then
+		local alpha = box:GetAlpha()
+		if issecretvalue(alpha) or alpha == 0 then
 			show(true)
 		end
 	end)

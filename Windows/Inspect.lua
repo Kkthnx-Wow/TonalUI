@@ -40,9 +40,7 @@ end
 
 local function dressFrame(window)
 	local C = T.Character
-	window.NineSlice:SetAlpha(0)
-	Look.Hide(window)
-	Look.Card(window, C.RADIUS)
+	T.Talk.Head(window)
 	-- The game's inset goes. The panel is a picture of the window itself, as the game's rock was,
 	-- so the pages lie over it as they did. The window does not change its size.
 	Look.Hide(window.Inset)
@@ -51,19 +49,12 @@ local function dressFrame(window)
 	local panel = Look.Shape(window, "nightRaised", C.PANEL, "BACKGROUND", 2)
 	Look.Place(panel, width - 2 * C.EDGE, height - TOP - C.EDGE, window, 0, (C.EDGE - TOP) / 2)
 
-	C.Portrait(window)
-	local title = window.TitleContainer.TitleText
-	title:SetJustifyH("LEFT")
-	title:SetHeight(C.TITLE + 4)
-	Look.Words(title, "onNight", true, C.TITLE)
 	placeTitle()
 	local doll = _G.InspectPaperDollFrame
 	doll:HookScript("OnShow", placeTitle)
 	doll:HookScript("OnHide", placeTitle)
 
-	Look.IconButton(window.CloseButton, "close", 16)
-	window.CloseButton:ClearAllPoints()
-	window.CloseButton:SetPoint("TOPRIGHT", -C.EDGE, -2)
+	T.Talk.Close(window)
 
 	T.SafeCall(C.Rail, window, PAGES, "UpdateTabs")
 end
@@ -83,11 +74,12 @@ local function dressGear(window)
 		Look.Button(doll.ViewButton, "nightLine", "onNight", 11)
 	end
 
-	-- The model stands on the panel: no room of its race, no frame around it.
+	-- The model stands on the panel, before the faded picture of its race, with no frame around it.
 	local model = _G.InspectModelFrame
 	Look.Hide(model)
 	-- The game sets the strength of the shade again each time; without a picture it stays away.
 	model.BackgroundOverlay:SetTexture(nil)
+	T.Gear.Room(model, window.unit)
 	local controls = model.controlFrame
 	Look.Hide(controls)
 	local name = controls:GetName()

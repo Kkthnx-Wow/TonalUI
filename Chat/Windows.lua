@@ -17,6 +17,14 @@ T.Chat = Chat
 -- In dp. HEAD is the row with the tabs, PAD what the messages keep from the edge, GAP what they
 -- keep from the row, SMALL a button in the row.
 local RADIUS, HEAD, PAD, GAP, SMALL, MARGIN = 16, 36, 12, 4, 28, 8
+-- From the left edge with a controller, in dp: the game's pointer stands 22 of its units left of the
+-- typing field (Blizzard_GamepadSmartNavigation/SmartNavigation.xml:59-63).
+local POINTER = 24
+-- The way back to the newest message, and the sign of the stick that scrolls, as large as the one on
+-- scroll bars (Windows/Hints.lua). In dp.
+local ARROW, STICK = 36, 24
+-- What the game's wheel goes, in lines (ScrollUtil.lua:197-204).
+local WHEEL = 3
 -- How strong the buttons stay with the pointer away.
 local REST = 0.6
 Chat.HEAD = HEAD
@@ -47,6 +55,26 @@ local function smallButton(parent, icon, tip, onClick)
 	button:SetScript("OnClick", onClick)
 	Controls.Tip(button, tip)
 	return button
+end
+
+-- Whether the signs of the controller are ours. The option needs a reload, so the first answer stays.
+local signs
+local function hasSigns()
+	if signs == nil then
+		signs = T.Pad.On() and Get("pad.on")
+	end
+	return signs
+end
+Chat.HasSigns = hasSigns
+
+-- With a controller the d-pad finds every button below a window that has the focus, and ours would do
+-- nothing when pressed there (Blizzard_GamepadSmartNavigation/Utility.lua).
+local function keepFromPad(button)
+	if T.Pad.On() and SmartNavigation_MarkFrameIgnored then
+		T.Pad.WhenMayMake(function()
+			T.SafeCall(SmartNavigation_MarkFrameIgnored, button)
+		end)
+	end
 end
 
 -- Puts one of the game's buttons, invisible, on one of ours: the click stays the game's.
@@ -80,6 +108,9 @@ local function fitCard(card)
 	else
 		card.copy:SetPoint("TOPRIGHT", -edge, -edge)
 	end
+	if card.stick then
+		card.stick:SetPoint("RIGHT", card.copy, "LEFT", -dp(GAP), 0)
+	end
 end
 
 local function drawCard(card, near)
@@ -109,6 +140,10 @@ local function fillCard(card, of)
 	card.copy = smallButton(card.head, "content_copy", L["Copy chat"], function()
 		Chat.CopyFrom(of())
 	end)
+	if hasSigns() then
+		card.stick = T.Pad.StickSign(card.head, STICK)
+		card.stick:Hide()
+	end
 	card.near = Tween.New("reveal", 0, function(value)
 		drawCard(card, value)
 	end)
@@ -130,6 +165,7 @@ local function ownCard(frame)
 	fillCard(card, function()
 		return frame
 	end)
+	keepFromPad(card.copy)
 	card.fit = place
 	place(card)
 	cards[frame] = card
@@ -141,8 +177,34 @@ end
 -- ---------------------------------------------------------------------------
 
 local function fitArrow(arrow)
-	arrow:SetSize(dpEven(36), dpEven(36))
+	arrow:SetSize(dpEven(ARROW), dpEven(ARROW))
 	arrow:SetPoint("BOTTOMRIGHT", 0, 0)
+end
+
+-- The game puts its sign of the stick on the scroll bar, which is put away. Ours stands in the row of
+-- names, where it covers no message, while a window of the card has the focus: with a controller that
+-- is the same as typing.
+local focused
+
+local function showStick()
+	local card = focused and Chat.Card(focused)
+	holder.stick:SetShown(card == holder)
+	for _, other in pairs(cards) do
+		other.stick:SetShown(card == other)
+	end
+end
+
+local function watchFocus(frame)
+	frame.editBox:HookScript("OnEditFocusGained", function()
+		focused = frame
+		showStick()
+	end)
+	frame.editBox:HookScript("OnEditFocusLost", function()
+		if focused == frame then
+			focused = nil
+			showStick()
+		end
+	end)
 end
 
 local function addArrow(frame)
@@ -154,8 +216,10 @@ local function addArrow(frame)
 	arrow.glyph = Controls.Glyph(arrow, "arrow_downward", 20, "onNight")
 	arrow.glyph:SetPoint("CENTER")
 	Controls.Interactive(arrow, 12, "onNight")
+	Controls.Tip(arrow, L["To the newest message. Shift and the wheel do the same, Ctrl and the wheel go a page"])
 	T.Size.Bind(arrow, fitArrow)
 	arrow:Hide()
+	keepFromPad(arrow)
 	if frame.ScrollToBottomButton then
 		-- The game's click asks the parent of its button for this.
 		function arrow:ScrollToBottom()
@@ -163,10 +227,37 @@ local function addArrow(frame)
 		end
 		lend(frame.ScrollToBottomButton, arrow)
 	end
+	-- On the upper edge of the button. Material's place, 12 in from its right end, would put a large number
+	-- over the edge of the card.
+	arrow.badge = Controls.Badge(arrow, true)
+	arrow.badge:SetPoint("RIGHT", arrow, "TOPRIGHT")
+	-- What came in since the player reads further up. The text is not needed, so hidden lines count too.
+	local count = 0
+	hooksecurefunc(frame, "AddMessage", function()
+		if not frame:AtBottom() then
+			count = count + 1
+		end
+	end)
 	frame:AddOnDisplayRefreshedCallback(function()
-		arrow:SetShown(not frame:AtBottom())
+		local below = not frame:AtBottom()
+		count = below and count or 0
+		arrow:SetShown(below)
+		arrow.badge:SetCount(count)
 	end)
 	return arrow
+end
+
+-- After the game's own three lines: with Shift to the first or last, with Ctrl what is left of a page.
+local function onWheel(frame, way)
+	if IsShiftKeyDown() then
+		if way > 0 then
+			frame:ScrollToTop()
+		else
+			frame:ScrollToBottom()
+		end
+	elseif IsControlKeyDown() then
+		frame:ScrollByAmount(way * (frame:GetPagingScrollAmount() - WHEEL))
+	end
 end
 
 -- ---------------------------------------------------------------------------
@@ -198,9 +289,20 @@ local function dress(frame)
 	end
 	setFont(frame)
 	addArrow(frame)
+	-- The game reads this once, when it makes the window.
+	if GetCVarBool("chatMouseScroll") then
+		frame:HookScript("OnMouseWheel", onWheel)
+	end
+	-- The game may not say that the pointer left a link when the window goes.
+	frame:HookScript("OnHide", Chat.LeaveLink)
+	if hasSigns() then
+		watchFocus(frame)
+	end
 	Chat.DressTab(_G[name .. "Tab"], frame)
 	Chat.DressInput(frame)
+	Chat.SetArrows(frame.editBox)
 	Chat.WatchLinks(frame)
+	Chat.KeepWindow(frame)
 end
 
 -- New windows, and those that were pulled out or put back.
@@ -213,7 +315,12 @@ local function refresh()
 		if frame ~= ChatFrame1 then
 			local out = not frame.isDocked
 			if out and not cards[frame] then
-				ownCard(frame)
+				-- With a controller not in a fight. Until then the window has no card.
+				if T.Pad.MayMake() then
+					ownCard(frame)
+				else
+					T.Pad.WhenMayMake(refresh)
+				end
 			end
 			if cards[frame] then
 				cards[frame]:SetShown(out)
@@ -270,13 +377,36 @@ local function seatDock()
 	local dock = GENERAL_CHAT_DOCK
 	local scale = Bars.Scaled(dock)
 	dock:ClearAllPoints()
-	-- The first name stands above the messages.
-	dock:SetPoint("BOTTOMLEFT", holder, "TOPLEFT", dp(PAD) / scale - 10, -dp(HEAD) / scale)
-	dock:SetPoint("BOTTOMRIGHT", holder, "TOPRIGHT", -(2 * dpEven(SMALL) + dp(MARGIN)) / scale, -dp(HEAD) / scale)
+	Chat.FitHints()
+	-- The first name stands above the messages. With a controller LB comes before it, as far from the
+	-- left edge of the card as from the upper one, and the stick after RB. Their room stays empty while
+	-- they are hidden, or all names would jump whenever the chat gets the focus.
+	local left = T.Pad.On() and dp(MARGIN) / scale or dp(PAD) / scale - 10
+	local right = 2 * dpEven(SMALL) + dp(MARGIN) + (holder.stick and dpEven(STICK) + dp(GAP) or 0)
+	dock:SetPoint("BOTTOMLEFT", holder, "TOPLEFT", left, -dp(HEAD) / scale)
+	dock:SetPoint("BOTTOMRIGHT", holder, "TOPRIGHT", -right / scale, -dp(HEAD) / scale)
 	seating = false
 end
 
+-- How far the card stays from the lower edge with a controller, in pixels: the typing field and the
+-- game's hints are below it.
+local function lowest()
+	return dp(MARGIN) + Chat.InputReach()
+end
+
+-- A place that was chosen with the mouse may be too low for that.
+local function lift()
+	local left, bottom = HUD.Rect(holder.mover)
+	if bottom < lowest() then
+		holder:ClearAllPoints()
+		holder:SetPoint("BOTTOMLEFT", HUD.Root, "BOTTOMLEFT", left, lowest())
+	end
+end
+
 local function arrange()
+	if T.Pad.On() then
+		lift()
+	end
 	fitCard(holder)
 	pin()
 	seatDock()
@@ -300,7 +430,7 @@ local function hideFriends()
 end
 
 HUD.Part(function()
-	if not Get("chat.on") or InputUtil.IsGamepadUIEnabled() then
+	if not Get("chat.on") then
 		return
 	end
 	holder = CreateFrame("Frame", "TonalUIChat", HUD.Root)
@@ -313,6 +443,7 @@ HUD.Part(function()
 		Shell.PutAway(_G.ChatFrameChannelButton)
 	end
 	hideFriends()
+	Chat.StartLines()
 	refresh()
 	more = Chat.StartTabs()
 	drawCard(holder, 0)
@@ -320,8 +451,12 @@ HUD.Part(function()
 		id = "chat",
 		words = L["Chat"],
 		point = "BOTTOMLEFT",
-		x = MARGIN,
+		x = T.Pad.On() and POINTER or MARGIN,
 		y = MARGIN,
+		upwards = T.Pad.On() and function()
+			local _, factor = T.Size.Screen()
+			return lowest() / factor
+		end or nil,
 		measure = function()
 			return dpEven(Get("chat.width")), dpEven(Get("chat.height"))
 		end,

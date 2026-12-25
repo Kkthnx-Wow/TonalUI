@@ -16,6 +16,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local M = T.Messages
 local L, Controls, Theme, Media, Size, dp = T.L, T.Controls, T.Theme, T.Media, T.Size, T.dp
 local ipairs, pairs, max, min, floor, ceil, sort = ipairs, pairs, math.max, math.min, math.floor, math.ceil, table.sort
@@ -117,17 +118,6 @@ local function setFace(glyph, picture, class)
 	end
 end
 
-local function badgeOf(row)
-	local badge = CreateFrame("Frame", nil, row)
-	Controls.Shape(badge, "error", 8)
-	badge.count = Controls.Label(badge, "labelSmall", "onError")
-	badge.count:SetPoint("CENTER")
-	Size.Bind(badge, function(self)
-		self:SetHeight(T.dpEven(16))
-	end)
-	return badge
-end
-
 -- Asks first, as nothing brings the messages back.
 local function askDelete(key)
 	Controls.OpenDialog({ title = L["Delete this conversation?"], text = L["All its messages are removed. This cannot be undone."], yes = L["Delete"], danger = true,
@@ -184,7 +174,7 @@ local function newRow()
 	trailing:SetParent(row)
 	row.time = Controls.Label(trailing, "labelSmall", "onSurfaceVariant")
 	row.time:SetPoint("TOPRIGHT")
-	row.badge = badgeOf(trailing)
+	row.badge = Controls.Badge(trailing)
 	row.badge:SetPoint("BOTTOMRIGHT")
 	-- One line each, so every row has the same height.
 	row.title:SetWordWrap(false)
@@ -265,10 +255,7 @@ local function fillList()
 		end
 		local row = add(key, nil, name(chat, key, names), text, chat.class)
 		row.time:SetText(msg and M.Labels.Short(msg.t, now) or "")
-		local unread = chat.unread or 0
-		row.badge:SetShown(unread > 0)
-		row.badge.count:SetText(unread > 99 and "99+" or unread)
-		row.badge:SetWidth(max(T.dpEven(16), ceil(row.badge.count:GetStringWidth()) + 2 * dp(4)))
+		row.badge:SetCount(chat.unread or 0)
 		put(row)
 	end
 
@@ -310,10 +297,6 @@ end
 -- The open conversation
 -- ---------------------------------------------------------------------------
 
-local function isGameLink(link)
-	return type(link) == "string" and (link:find("^item:") or link:find("^quest:") or link:find("^spell:") or link:find("^enchant:")) and true or false
-end
-
 -- The game's way, SetItemRef, goes through its panels, which refuse addons in combat.
 local function showItem(link)
 	if not ItemRefTooltip:IsShown() then
@@ -327,7 +310,7 @@ local function clickLink(link)
 	local address = M.Links.URL(link)
 	if address then
 		T.Chat.CopyAddress(address)
-	elseif isGameLink(link) and not IsModifiedClick() then
+	elseif T.Chat.HasTooltip(link) and not IsModifiedClick() then
 		showItem(link)
 	end
 end
@@ -342,7 +325,7 @@ local function newBubble()
 	bubble:EnableMouse(true)
 	bubble:SetHyperlinksEnabled(true)
 	bubble:SetScript("OnHyperlinkEnter", function(self, link)
-		if isGameLink(link) then
+		if T.Chat.HasTooltip(link) then
 			GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
 			GameTooltip:SetHyperlink(link)
 			GameTooltip:Show()
@@ -422,8 +405,8 @@ local fillView
 
 -- What the player looked at stays in its place.
 local function showEarlier()
-	local messages, from = M.History:Get(current).messages, nil
-	from = max(1, firstShown(messages) - STEP)
+	local messages = M.History:Get(current).messages
+	local from = max(1, firstShown(messages) - STEP)
 	earliest = messages[from]
 	local before, at = view.content:GetHeight(), view.glide.target
 	fillView(false)
@@ -782,6 +765,8 @@ local function makeField()
 		refreshField()
 	end)
 	bar:EnableMouse(true)
+	T.Steer.Box(bar.box, bar, 28)
+	T.Steer.Through(bar)
 	bar:SetScript("OnMouseDown", function() if bar.box:IsEnabled() then bar.box:SetFocus() end end)
 	return bar
 end
@@ -873,7 +858,9 @@ local function build()
 		arrange(frame, new and "new" or nil)
 		refreshField()
 	end)
-	frame:SetScript("OnHide", function()
+	T.Steer.Add(frame, { scroll = view })
+	T.Steer.Keep(view)
+	T.Steer.OnHide(frame, function()
 		field.box:ClearFocus()
 		field.picker:Hide()
 		search.box:SetText("")
@@ -954,7 +941,10 @@ function Window.Open(key, focus)
 	fillList()
 	fillView(newCount > 0 and "new" or true)
 	refreshField()
-	if focus and current and field.box:IsEnabled() then
+	T.Steer.Enter(frame)
+	T.Steer.Changed()
+	-- With a controller A begins to write.
+	if focus and current and field.box:IsEnabled() and not T.Steer.On() then
 		field.box:SetFocus()
 	end
 end
@@ -1027,7 +1017,7 @@ opener:SetScript("OnClick", function()
 		Window.Open(Window.Newest())
 		-- A frame later: the letter of the key that opened it would land in the field.
 		C_Timer.After(0, function()
-			if frame and frame:IsVisible() and current and field.box:IsEnabled() then
+			if frame and frame:IsVisible() and current and field.box:IsEnabled() and not T.Steer.On() then
 				field.box:SetFocus()
 			end
 		end)

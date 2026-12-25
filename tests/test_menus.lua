@@ -1,8 +1,8 @@
 -- The game's menus.
 local Fake = require("fake")
 
-local function start(set)
-	local client = Fake.new({ saved = set and { version = 1, profiles = { Default = set } } })
+local function start(set, gamepad)
+	local client = Fake.new({ gamepad = gamepad, saved = set and { version = 1, profiles = { Default = set } } })
 	local T = client:loadAll()
 	client:event("PLAYER_LOGIN")
 	client:event("PLAYER_ENTERING_WORLD")
@@ -58,9 +58,72 @@ test("the card fits around the rows, and one menu keeps one card", function()
 	equal(client.errors[1], nil)
 end)
 
+-- Our ring in the game's glow around a menu: the picture, and the frame it lies in.
+local function focusRing(glow)
+	local found, holder, count = nil, nil, 0
+	for _, layer in ipairs({ glow:GetChildren() }) do
+		for _, part in ipairs({ layer:GetRegions() }) do
+			if tostring(part.texture):find("Ring") then found, holder, count = part, layer, count + 1 end
+		end
+	end
+	return found, holder, count
+end
+
+test("a menu with the controller has our ring along its card, below its rows, however often it is lent", function()
+	local client, T = start(nil, true)
+	for lent = 1, 4 do
+		local which = lent == 3 and "MenuStyle2Mixin" or nil
+		local menu = client:menu(ROWS, which)
+		local glow, spot = menu.FrameGlow, nil
+		for _, part in ipairs(menu.children) do if part.card then spot = part end end
+		local ring, layer, count = focusRing(glow)
+		equal(count, 1, "rings, lent " .. lent)
+		equal(glow.GlowTexture:GetAlpha(), 0)
+		equal(ring:IsVisible(), false, "the menu is not chosen")
+		glow:Show()
+		equal(ring:IsVisible(), true)
+		is(T, ring.painted, "nightPrimary")
+		for i, side in ipairs({ ring:rect() }) do near(side, (select(i, spot.card:rect())), 0.01, "side " .. i .. ", lent " .. lent) end
+		assert(layer:GetFrameLevel() > spot.card:GetFrameLevel(), "above the card, lent " .. lent)
+		assert(layer:GetFrameLevel() < menu.rows[1]:GetFrameLevel(), "below the rows, lent " .. lent)
+		equal(layer:GetFrameStrata(), menu:GetFrameStrata())
+		glow:Hide()
+	end
+	equal(client.errors[1], nil)
+end)
+
+test("an open submenu has the ring, and the menu it came from has none", function()
+	local client = start(nil, true)
+	local function cardOf(menu)
+		for _, part in ipairs(menu.children) do if part.card then return part.card end end
+	end
+	for lent = 1, 3 do
+		local root = client:menu(ROWS)
+		root.FrameGlow:Show()
+		local rootRing = focusRing(root.FrameGlow)
+		equal(rootRing:IsVisible(), true)
+		-- The game takes the focus from the first menu before it gives it to the second (FrameControlsManager.lua:71).
+		local menu = client:menu(ROWS, nil, root.rows[2])
+		root.FrameGlow:Hide()
+		menu.FrameGlow:Show()
+		local ring, layer, count = focusRing(menu.FrameGlow)
+		assert(menu ~= root and ring ~= rootRing)
+		equal(count, 1, "rings, lent " .. lent)
+		equal(ring:IsVisible(), true)
+		equal(rootRing:IsVisible(), false, "a ring on each")
+		for i, side in ipairs({ ring:rect() }) do near(side, (select(i, cardOf(menu):rect())), 0.01, "side " .. i .. ", lent " .. lent) end
+		assert(layer:GetFrameLevel() > cardOf(menu):GetFrameLevel(), "above its card, lent " .. lent)
+		assert(layer:GetFrameLevel() > cardOf(root):GetFrameLevel(), "above the card of the first menu, lent " .. lent)
+		assert(layer:GetFrameLevel() < menu.rows[1]:GetFrameLevel(), "below its rows, lent " .. lent)
+		menu.FrameGlow:Hide()
+	end
+	equal(client.errors[1], nil)
+end)
+
 test("the game keeps its menus when they are turned off", function()
 	local client = start({ ["menus.on"] = false })
 	local menu = client:menu(ROWS)
 	equal(menu.rows[2].arrow.texture, "GameArrow")
+	equal(menu.FrameGlow.GlowTexture:GetAlpha(), 1)
 	equal(client.errors[1], nil)
 end)

@@ -184,6 +184,25 @@ test("auction: the question before buying, and the bar while posting", function(
 	noErrors(client)
 end)
 
+test("auction: what dims the window has the corners of the window at every scale, and lies below the question", function()
+	local client, T = start({ set = { ["size.scale"] = 1.4 } })
+	local w = client:auction("ask", { rows = { browse("Silk Cloth") } })
+	local border, corners, scrim, card = w.BuyDialog.Border
+	local function round(part) return part.slice * part:GetScale() end
+	for _, part in ipairs(w.children) do
+		if part.isFrame and part.shape and shape(part, "night") then corners = shape(part, "night") end
+	end
+	for _, part in ipairs(border.children) do
+		if part.isFrame and shape(part, "scrim") then scrim = part elseif part.isFrame and part.shadow then card = part end
+	end
+	for _, scale in ipairs({ 1.4, 0.8, 1 }) do
+		T.Settings.Set("size.scale", scale)
+		near(round(shape(scrim, "scrim")), round(corners), 0.001, "at " .. scale)
+	end
+	assert(scrim:GetFrameLevel() < card.shadow:GetFrameLevel(), "the shadow of the question lies above")
+	noErrors(client)
+end)
+
 test("auction: opened for the first time in combat, it waits", function()
 	local client, T = start()
 	client.combat = true

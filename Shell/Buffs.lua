@@ -145,8 +145,8 @@ local function place()
 end
 
 HUD.Part(function()
-	-- With a controller the game steers its own buffs.
-	if not Get("buffs.on") or InputUtil.IsGamepadUIEnabled() then
+	-- With a controller the game steers its own buffs, see GameBuffs.lua.
+	if not Get("buffs.on") or T.Pad.On() then
 		return
 	end
 	buffs = holder("TonalUIBuffs", "buffs", L["Buffs"], measureBuffs, top)

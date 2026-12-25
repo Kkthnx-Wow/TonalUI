@@ -93,10 +93,6 @@ end
 
 local bars = {}
 
-local function paintBar(bar)
-	bar:SetLook(Theme.Color("nightPrimary"))
-end
-
 local function setTime(theirs, value)
 	bars[theirs]:SetEmpty(value <= 0)
 	bars[theirs]:SetValue(value)
@@ -132,13 +128,7 @@ local function dressTimer(timer)
 	place:SetPoint("BOTTOMLEFT", SIDE, 5)
 	place:SetPoint("BOTTOMRIGHT", -SIDE, 5)
 	place:SetHeight(BAR)
-	local layer = HUD.Layer(place)
-	layer:SetAllPoints(place)
-	local bar = T.Bar.New(layer, BAR)
-	bar:SetPoint("LEFT", layer, "LEFT")
-	bar:SetPoint("RIGHT", layer, "RIGHT")
-	Theme.Bind(bar, paintBar)
-	bars[theirs] = bar
+	bars[theirs] = T.Loot.Bar(place)
 	theirs:HookScript("OnMinMaxChanged", setTimes)
 	theirs:HookScript("OnValueChanged", setTime)
 	setTimes(theirs, theirs:GetMinMaxValues())
@@ -212,8 +202,11 @@ end
 local function showRole(found, role)
 	local icon = found.RoleIcon
 	local atlas = icon:GetAtlas()
-	-- Ours has no such name, so it stays until the game sets its own again.
-	if atlas then
+	-- Ours has no such name, so it stays until the game sets its own again. A hidden name can not
+	-- be read, so the game's picture stays. It is pale by itself, and the row was used before.
+	if issecretvalue(atlas) then
+		icon:SetAlpha(1)
+	elseif atlas then
 		Media.Role(icon, role, icon:GetWidth() * T.Bars.Scaled(found))
 		icon:SetAlpha(atlas:lower():find("disabled", 1, true) and MISSING or 1)
 	end
@@ -334,7 +327,7 @@ local held
 -- Our card is as wide as the icon and the longer of the two lines.
 local function fitHeld(frame)
 	local x = select(4, frame.Icon:GetPoint())
-	if x and not issecretvalue(x) then
+	if not issecretvalue(x) and x then
 		held:SetWidth(2 * (HALF - x + AIR))
 	end
 end

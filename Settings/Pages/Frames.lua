@@ -19,7 +19,23 @@ local function build(page, column)
 		"frame.auras",
 		"frame.totems",
 		"frame.mana",
+		"frame.manaRule",
+		"frame.threat",
 	})
+	-- The look counts on nameplates too, the rest only with the player's card.
+	Layout.Options(page, column, L["Combo points"], { "combo.shape", "combo.gap", "combo.colors", "combo.shine" })
+	Layout.Options(page, column, nil, { "combo.height", "combo.own" }, "frame.player")
+	Layout.Options(page, column, nil, { "combo.width" }, "combo.own")
+	page.width = column.items[#column.items]
+	page.rows["combo.width"].instead = "combo.shape"
+end
+
+-- Dots are as wide as they are high.
+local function refresh(page)
+	Layout.RefreshReload(page)
+	if T.Settings.Get("combo.shape") == "dots" or not T.Settings.Get("frame.player") then
+		page.width.off = true
+	end
 end
 
 T.Pages.Register({
@@ -32,5 +48,5 @@ T.Pages.Register({
 		return T.HUD.IsOn()
 	end,
 	build = build,
-	refresh = Layout.RefreshReload,
+	refresh = refresh,
 })

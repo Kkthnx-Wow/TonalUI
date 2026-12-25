@@ -15,9 +15,9 @@
 
 local _, T = ...
 
-local ipairs, pairs, wipe, hooksecurefunc, CreateFrame = ipairs, pairs, wipe, hooksecurefunc, CreateFrame
+local ipairs, pairs, wipe, hooksecurefunc, CreateFrame, InCombatLockdown = ipairs, pairs, wipe, hooksecurefunc, CreateFrame, InCombatLockdown
 
-local Inventory = T.Inventory
+local HUD, Inventory = T.HUD, T.Inventory
 local Takeover = {}
 Inventory.Takeover = Takeover
 
@@ -52,9 +52,11 @@ local function putAway()
 end
 
 -- Back where the game wants them now: a fullscreen frame may have taken them meanwhile
--- (ContainerFrame.lua:137-161).
+-- (ContainerFrame.lua:137-161). Closed, or a shown one would run the game's OnShow below this call. Under our
+-- hidden frame closing runs nothing of the game.
 local function giveBack()
 	for window, home in pairs(homes) do
+		window:Hide()
 		home = fullscreen or home
 		if FrameUtil and FrameUtil.SetParentMaintainRenderLayering then
 			FrameUtil.SetParentMaintainRenderLayering(window, home)
@@ -73,7 +75,14 @@ end
 function Takeover.Follow()
 	local now
 	if controller() then
-		if next(homes) then giveBack() end
+		if next(homes) then
+			if InCombatLockdown() then
+				-- Until the fight is over there are no bags to see.
+				HUD.WhenSafe(Takeover.Follow)
+			else
+				giveBack()
+			end
+		end
 		now = false
 	else
 		if not next(homes) then putAway() end
@@ -91,6 +100,11 @@ function Takeover.Start()
 	for _, name in ipairs(OPENERS) do
 		if _G[name] then hooksecurefunc(name, Takeover.Follow) end
 	end
+	-- Given back at once when the player turns to the controller. At the next opening it would be our call that
+	-- shows the window, and the game's navigation takes none from an addon in a fight.
+	local listener = CreateFrame("Frame")
+	listener:RegisterEvent("INPUT_DEVICE_INTERFACE_TRANSITION")
+	listener:SetScript("OnEvent", Takeover.Follow)
 	-- The game parents its bag windows to a fullscreen frame (the world map) and back.
 	if ContainerFrame_SetFullScreenFrame then
 		hooksecurefunc("ContainerFrame_SetFullScreenFrame", function(frame)

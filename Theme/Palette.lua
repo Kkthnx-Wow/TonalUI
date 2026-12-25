@@ -41,12 +41,28 @@ local ROLES = {
 	-- A panel or a button on dark ground.
 	nightRaised = { "neutral", 20, 20 },
 	nightFaint = { "neutral", 50, 50 },
+	-- The edge of what lies empty on the world: the value of outline in the dark theme.
+	nightEdge = { "variant", 60, 60 },
 	nightLine = { "variant", 30, 30 },
 	nightPrimary = { "primary", 80, 80 },
 	nightContainer = { "primary", 30, 30 },
 	-- What fills a bar with words on it. They stay readable over it and beside it.
 	nightFill = { "primary", 40, 40 },
 	nightDanger = { "error", 62, 62 },
+	-- error and onError of the dark theme, for a badge on dark ground.
+	nightError = { "error", 80, 80 },
+	onNightError = { "error", 20, 20 },
+	-- The letters and shapes on the buttons of a controller. Red and blue are as dark as they can be on an
+	-- empty slot under the pointer (4.5:1): the lighter they are, the more they look pink and pale.
+	nightGreen = { "green", 80, 80 },
+	nightRed = { "error", 70, 70 },
+	nightBlue = { "blue", 70, 70 },
+	nightYellow = { "yellow", 84, 84 },
+	nightTeal = { "teal", 80, 80 },
+	nightPink = { "pink", 80, 80 },
+	-- With red, yellow and green the five combo points, from the first to the last.
+	nightOrange = { "orange", 74, 74 },
+	nightLime = { "lime", 82, 82 },
 	errorContainer = { "error", 90, 30 },
 	onErrorContainer = { "error", 30, 90 },
 	surface = { "neutral", 98, 6 },
@@ -71,6 +87,13 @@ local ROLES = {
 -- Below this chroma a seed has no hue worth building on, such as the white of priests.
 local COLORLESS = 8
 
+-- Hue and chroma of the signs on controller buttons; the red is that of errors. They say which button is
+-- meant, so they are data like the other colors of the game and follow no seed. UNCONFIRMED: picked by eye,
+-- because the game's own pictures of these buttons are grey.
+local SIGNS = { green = { 145, 70 }, blue = { 255, 60 }, yellow = { 91, 64 }, teal = { 190, 48 }, pink = { 330, 60 },
+	-- Between red and yellow, and between yellow and green, for combo points. UNCONFIRMED like the others.
+	orange = { 57, 76 }, lime = { 118, 67 } }
+
 local Theme = {}
 T.Theme = Theme
 
@@ -79,12 +102,28 @@ function Theme.Build(r, g, b, dark)
 	local plain = chroma < COLORLESS
 	local hues = { tertiary = plain and hue or (hue + 60) % 360, error = 25 }
 	local chromas = { primary = plain and 12 or 36, secondary = plain and 8 or 16, tertiary = plain and 16 or 24, neutral = plain and 2 or 6, variant = plain and 2 or 8, error = 84 }
+	for name, sign in pairs(SIGNS) do
+		hues[name], chromas[name] = sign[1], sign[2]
+	end
 	local colors = {}
 	for role, def in pairs(ROLES) do
 		local palette = def[1]
 		colors[role] = { Color.FromHCT(hues[palette] or hue, chromas[palette], def[dark and 3 or 2]) }
 	end
 	return colors
+end
+
+-- The class color of the player as "#RRGGBB".
+function Theme.ClassColor()
+	local _, class = UnitClass("player")
+	local color = RAID_CLASS_COLORS[class]
+	return color and Color.ToHex(color.r, color.g, color.b)
+end
+
+-- Makes everything from this color. The color first, so the theme does not pass through the old one.
+function Theme.UseColor(hex)
+	T.Settings.Set("theme.color", hex)
+	T.Settings.Set("theme.seed", "custom")
 end
 
 local current, seed

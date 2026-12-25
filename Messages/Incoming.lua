@@ -3,6 +3,7 @@ local M = T.Messages
 local Incoming = {}
 M.Incoming = Incoming
 
+-- In seconds.
 local RECENT = 300
 
 -- When Messages last sent to each person, by chat key.

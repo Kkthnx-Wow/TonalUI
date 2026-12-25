@@ -4,6 +4,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Layout, L = T.Layout, T.L
 local format, ipairs = string.format, ipairs
 

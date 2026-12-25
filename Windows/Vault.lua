@@ -626,8 +626,12 @@ local function refreshChannels(list)
 			arrows[row]:SetShown(row.Collapsed:IsShown())
 			-- The gold of a heading is written into its words.
 			T.Social.Words(row.Text, "nightPrimary", true)
-			local plain = (row.Text:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-			row.Text:SetText(plain)
+			-- The name of a community is hidden in a dungeon, so that heading stays gold.
+			local words = row.Text:GetText()
+			if not issecretvalue(words) then
+				local plain = (words or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+				row.Text:SetText(plain)
+			end
 			Look.SetIcon(arrows[row], Look.Shows(row.Collapsed, "voicechat-channellist-category-plus") and "keyboard_arrow_down" or "keyboard_arrow_up")
 		end
 	end

@@ -67,21 +67,11 @@ end
 
 -- Background, title, portrait and close button. right: the room the buttons need there.
 function Spells.Frame(window, right)
-	local C = T.Character
-	window.NineSlice:SetAlpha(0)
-	Look.Hide(window)
-	Look.Card(window, C.RADIUS)
-	C.Portrait(window)
-	local title = window.TitleContainer.TitleText
-	title:SetJustifyH("LEFT")
-	title:SetHeight(C.TITLE + 4)
+	local title = T.Talk.Head(window)
 	title:ClearAllPoints()
-	title:SetPoint("LEFT", window, "TOPLEFT", C.WORDS, -19)
+	title:SetPoint("LEFT", window, "TOPLEFT", T.Character.WORDS, -19)
 	title:SetPoint("RIGHT", window, "TOPRIGHT", -right, -19)
-	Look.Words(title, "onNight", true, C.TITLE)
-	Look.IconButton(window.CloseButton, "close", 16)
-	window.CloseButton:ClearAllPoints()
-	window.CloseButton:SetPoint("TOPRIGHT", -C.EDGE, -2)
+	T.Talk.Close(window)
 end
 
 -- ---------------------------------------------------------------------------
@@ -440,8 +430,7 @@ local function dressCommands(page)
 	-- As much room above it as below. The game's button to copy talents has the same place.
 	page.ApplyButton:ClearAllPoints()
 	page.ApplyButton:SetPoint("BOTTOM", 0, 3)
-	Look.Button(page.ApplyButton, "nightPrimary", "night", SUB)
-	Look.HideInside(page.ApplyButton)
+	Look.Apply(page.ApplyButton)
 	Look.Button(page.InspectCopyButton, "nightLine", "onNight", SUB)
 	local spec = page.ActiveSpec
 	Look.Button(spec.ActivateButton, "nightPrimary", "night", SUB)

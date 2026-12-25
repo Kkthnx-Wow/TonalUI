@@ -1,15 +1,20 @@
 -- Draws TonalUI's real layout as a web page, without the game.
 --   luajit tests/render.lua <out.html> [page] [key=value ...]
 -- setup shows the first-run setup, step=1 to 6. screen is the HUD page of the settings. The page can also be hud, move or conflict. hud takes target=low, dead, offline or boss, and
--- cast=start, channel or failed, and locked=1. class=ROGUE shows combo points. group=4 shows a party, group=40 a raid, ready=1 a ready check.
+-- cast=start, channel or failed, and locked=1. class=ROGUE shows combo points, points=5 how many. group=4 shows a party, group=40 a raid, ready=1 a ready check. roles=1 gives a raid roles, signs=1 puts all signs at once on its first cards, the second of them your target. The third and fifth lack a buff of a priest, the sixth is summoned, the seventh feigns death and the eighth is away. fight=1 is in a fight, with a ready check.
+-- For the hud too: threat=73 in percent with step=1 to 3 and lead=1, rule=2.5 seconds after a spell, aim=me, grave or both for the cast of the target, stopped=1 for one that was interrupted, pet=0 without your pet.
 -- boss=1 shows five bosses, two of them casting and one the target. plates=1 shows nameplates. quests=1 fills the quest tracker and shows speech bubbles, quests=folded folds it, card=0 takes its card away. questie=1, last, bottom or folded shows the tracker of Questie, with size=14 for its texts. typing=1, near=1 and scrolled=1 are for the chat, as are tabs=Whispers,Trade and combat=1 for the combat log.
 -- character=gear, reputation, skills, pvp, currency or statistics opens the character window, menu=game the menu.
 -- messages=1 opens the conversations window, messages=picker with its emoji picker. bank=1, pages or full opens the bank. inspect=gear, pvp or guild opens the inspect window. bags=one or each opens the bags, with tokens=1, filter=1 and search=linen.
 -- window=friends, raid, guild, noguild, book, talents, professions, craft, map, mapquest, gossip, quest, reward, merchant, buyback, trade, mail, letter or send opens that window of the game.
+-- padbags=open, fight or look opens the game's bags with a controller, with our sections, during a fight, or with our look only. room=0.711 adds the places of the controller buttons.
 -- inventory=1 opens the inventory, with tokens=1, find=silk (or anything else to find nothing) and inventory.columns=14.
 -- With character=gear also pane=sets or titles, and open=flyout or naming, and mood=1 to 3 with or without pane=pet.
 -- about egg=1, warp or end shows the surprise behind the version.
+-- steer=right,down,a uses the controller in a window of ours after it opened.
 -- quick=1 opens quick settings, mail=1, reputation=1 and honor=1 fill the bars.
+-- pad draws the controller buttons in every state, see tests/render_pad.lua. chatpad draws the whole screen with a controller, padall the same with buffs, quests and quick settings, see tests/render_chatpad.lua.
+-- room=0.71 (the game's UI scale) with hud shows the controller buttons as plain boxes and the room that our parts leave them. world=#EEF2F5 is another ground.
 -- Keys: dark, scale, locale, class, height, seed (#RRGGBB), scroll, menu, dialog, profiles.
 -- It shows sizes, positions and colors. How the game draws textures needs the game.
 package.path = "tests/?.lua;" .. package.path
@@ -21,6 +26,11 @@ for i = 3, #arg do
 	local key, value = arg[i]:match("^([%w.]+)=(.*)$")
 	set[key] = value
 end
+-- The controller buttons have a sheet of their own.
+if page == "pad" then return require("render_pad")(Fake, out, set) end
+if page == "hints" then return require("render_hints")(Fake, out, set) end
+if page == "chatpad" or page == "padall" then return require("render_chatpad")(Fake, out, set, page == "padall") end
+if page == "padwheel" then return require("render_padwheel")(Fake, out, set) end
 
 -- Slots for the action bars, with every state on bar 1.
 local actions, keys, tints = {}, {}, { { 0.6, 0.3, 0.15 }, { 0.2, 0.4, 0.75 }, { 0.45, 0.25, 0.65 }, { 0.25, 0.55, 0.3 }, { 0.65, 0.2, 0.25 }, { 0.6, 0.55, 0.2 }, { 0.2, 0.55, 0.55 } }
@@ -40,10 +50,13 @@ if page == "hud" or page == "bind" then
 	end
 end
 
-local client = Fake.new({ actions = actions, keys = keys, locale = set.locale, class = set.class, height = tonumber(set.height), shell = { guild = 8, mail = set.mail ~= nil, friends = { { "Kess", "Westfall" } }, battle = { { "A", "Ilo" } }, honorShown = set.honor ~= nil,
+local client = Fake.new({ actions = actions, keys = keys, locale = set.locale, class = set.class, height = tonumber(set.height), gamepad = (set.room or set.padbags or set.steer) and true, pad = set.room and { scale = (tonumber(set.height) or 1080) * tonumber(set.room) / 768 }, shell = { guild = 8, mail = set.mail ~= nil, friends = { { "Kess", "Westfall" } }, battle = { { "A", "Ilo" } }, honorShown = set.honor ~= nil,
 	faction = set.reputation and { name = "Stormwind", factionID = 72, reaction = 6, currentReactionThreshold = 9000, nextReactionThreshold = 21000, currentStanding = 16000 } or nil }, addons = page == "conflict" and { KkthnxUI = true } or nil,
-	saved = (set.messages or set.inventory) and { version = 1, profiles = { Default = { ["messages.on"] = set.messages ~= nil, ["inventory.on"] = set.inventory ~= nil } } } or nil })
-if set.inventory then
+	-- nobar=1: without the status bar.
+	-- kept=1: messages from before a reload, together with talk=1.
+	savedChat = set.kept and { version = 1, windows = { { name = "General", lines = { { "|Hplayer:Kess|h[|cffc79c6eKess|r]|h whispers: see you at the bridge", 1, 0.5, 1, os.time() }, { "[Guild] |Hplayer:Aelwyn|h[|cffffffffAelwyn|r]|h: well done everyone", 0.25, 1, 0.25, os.time() } } } } } or nil,
+	saved = set.kept and { version = 1, profiles = { Default = { ["chat.keep"] = true } } } or set.nobar and { version = 1, profiles = { Default = { ["status.on"] = false } } } or set.padbags and { version = 1, profiles = { Default = { ["inventory.on"] = set.padbags ~= "look" } } } or (set.messages or set.inventory) and { version = 1, profiles = { Default = { ["messages.on"] = set.messages ~= nil, ["inventory.on"] = set.inventory ~= nil } } } or nil })
+if set.inventory or set.padbags then
 	require("fake_inventory")(client)
 	client.known[4306], client.known[858] = { name = "Silk Cloth", quality = 1 }, { name = "Potion", quality = 3 }
 	client.classes = { [858] = 0, [30] = 2, [31] = 4, [32] = 15, [33] = 9 }
@@ -53,18 +66,27 @@ if set.inventory then
 	if set.tokens then client.watching = { { id = 1, quantity = 420 }, { id = 2, quantity = 15 }, { id = 3, quantity = 12500 } } end
 	client.shell.money = 123456789
 end
+if set.padbags then
+	for bag = 0, 3 do
+		for slot = 1, client.held[bag].size - bag * 3 do
+			if slot % 5 ~= 0 then client.held[bag][slot] = { id = ({ 4306, 858, 30, 31, 32, 33 })[(slot * 2 + bag) % 6 + 1], count = slot, new = slot == 7, starts = slot == 4 and bag == 0 } end
+		end
+	end
+	require("fake_padbags")(client, { prompts = set.locale == "deDE" and { { "PAD1", "Auswählen" }, { "PAD3", "Benutzen" }, { "PAD4", "Weitere Aktionen" }, { "PAD2", "Schließen" } } or nil })
+end
 if set.people or set.messages then
 	local s = client.shell
 	s.guild, s.motd = 18, "Raid at eight on Thursday. Bring flasks and food, and be at the stone in time."
 	s.friends = { { "Kess Vale", "Westfall" }, { "Ilo Marsh", "Ironforge" } }
-	s.battle = { { "Zed", "Torvald Marr", class = "WARRIOR", level = 58, zone = "Blackrock Mountain", afk = true, tag = "Zed#1234" }, { "Amy", app = true, tag = "Amy#1" },
-		{ "Seriane", "Seriane Vale", class = "PRIEST", level = 60, zone = "Stormwind City", tag = "Seri#1" } }
+	s.battle = { { "Zed", "Torvald Marr", class = "WARRIOR", level = 58, zone = "Blackrock Mountain", faction = "Horde", favorite = true, note = "raid leader", afk = true, tag = "Zed#1234" }, { "Amy", app = true, tag = "Amy#1" },
+		{ "Seriane", "Seriane Vale", class = "PRIEST", level = 60, zone = "Stormwind City", faction = "Alliance", tag = "Seri#1" } }
 	s.members = {}
 	for i, name in ipairs({ "Wren Holt", "Ash Marlowe", "Bramblefoot Hale", "Corin Vex", "Dara Finch", "Edda Moss", "Finn Aldermarsh", "Gale Orrin", "Hob Tarn", "Isla Reed", "Jory Pell", "Kara Voss", "Lom Harrow", "Mara Quill", "Nils Barrow", "Orla Dane" }) do
-		s.members[i] = { name, i % 2 == 0 and 8 or 1, 40 + i, i % 3 == 0 and "Stormwind City" or "The Hinterlands", i == 4 and 4 or 1, math.ceil(i / 4) }
+		s.members[i] = { name, i % 2 == 0 and 8 or 1, 40 + i, i % 3 == 0 and "Stormwind City" or "The Hinterlands", i == 4 and 4 or 1, math.ceil(i / 4), rank = ({ "Officer", "Raider", "Member", "Recruit" })[math.ceil(i / 4)], note = i % 5 == 0 and "alt of Wren" or nil }
 	end
 end
 if set.window and set.window:find("map") then client:worldMap() end
+if set.steer then require("fake_steer")(client, client.env) end
 local T = client:loadAll()
 if set.questie then require("fake_questie").add(client, { moveHeaderToBottom = set.questie == "bottom", trackerFontSizeQuest = tonumber(set.size), trackerFontSizeObjective = tonumber(set.size) }) end
 if set.card == "0" then
@@ -117,7 +139,7 @@ elseif page == "hud" then
 	}
 	u.rank, u.marker, u.pvp, u.coming = not u.player and "elite" or nil, 1, u.player, 150
 	client.units.player.fighting, client.units.player.threat, client.units.player.leader, client.units.player.coming = true, 3, true, 500
-	client.combo, client.mood = 3, 3
+	client.combo, client.mood, client.comboSeen = tonumber(set.points) or 3, 3, true
 	if set.class == "ROGUE" then client.units.player.kind = "ENERGY" end
 	if set.class == "DRUID" then
 		local u = client.units.player
@@ -134,6 +156,7 @@ elseif page == "hud" then
 	end
 	client.units.pet = { name = "Ashpaw", class = "WARRIOR", level = 60, health = 80, most = 100, power = 1, mostPower = 100, kind = "FOCUS", reaction = 5 }
 	client.units.targettarget, client.units.focus = client.units.player, client.units.pet
+	if set.pet == "0" then client.units.pet = nil end
 	client:watch()
 	client.units.focus.auras = u.auras
 	client:event("PLAYER_FOCUS_CHANGED")
@@ -146,13 +169,38 @@ elseif page == "hud" then
 			local class = classes[(i * 5) % 9 + 1]
 			list[i] = { name = names[i % 7 + 1], surname = "Duskmantle", class = class, level = 60, health = (i * 37) % 90 + 10, most = 100, power = 60, mostPower = 100,
 				kind = ({ WARRIOR = "RAGE", ROGUE = "ENERGY" })[class] or "MANA", reaction = 5, player = true, group = math.floor((i - 1) / 5) + 1,
+				role = set.roles and ({ PRIEST = "HEALER", DRUID = "HEALER", WARRIOR = "TANK" })[class] or set.roles and "DAMAGER" or nil,
 				offline = i == 4, dead = i == 8, far = i == 12 or i == 13, threat = i == 2 and 3 or nil, marker = i == 3 and 1 or nil, leader = i == 1, coming = i == 3 and 20 or 0,
 				ready = set.ready and ({ "ready", "waiting", "notready" })[i % 3 + 1], auras = i % 6 == 1 and {
 					{ harmful = true, removable = true, icon = { 0.35, 0.55, 0.85 }, time = "12 s", school = { 0.2, 0.6, 1 } }, { harmful = true, icon = { 0.5, 0.3, 0.6 }, time = "2 m", count = 5 }, { hot = true, icon = { 0.3, 0.7, 0.35 } }, { defensive = true, icon = { 0.85, 0.7, 0.3 } } }
 					or i % 3 == 0 and { { hot = true, icon = { 0.3, 0.7, 0.35 } }, { hot = true, icon = { 0.5, 0.8, 0.3 } }, { hot = true, icon = { 0.3, 0.6, 0.6 } }, { hot = true, icon = { 0.6, 0.8, 0.5 } } } or nil }
 		end
+		if set.signs then
+			local function icon(what, r, g, b) return { [what] = true, icon = { r, g, b } } end
+			local curse = { harmful = true, removable = true, icon = { 0.35, 0.55, 0.85 }, school = { 0.2, 0.6, 1 } }
+			local hots = { icon("hot", 0.3, 0.7, 0.35), icon("hot", 0.5, 0.8, 0.3), icon("hot", 0.3, 0.6, 0.6) }
+			local wall = icon("defensive", 0.85, 0.7, 0.3)
+			local shield, ward, stamina = icon("helps", 0.95, 0.85, 0.5), icon("helps", 0.85, 0.55, 0.85), icon("helps", 0.9, 0.9, 0.8)
+			shield.spell, ward.spell, stamina.spell = 17, 6346, 21562
+			client.known[1243] = true
+			client:event("SPELLS_CHANGED")
+			for _, u in ipairs(list) do u.auras = u.auras or {}; u.auras[#u.auras + 1] = stamina end
+			local all = { curse, wall, shield, ward, stamina, unpack(hots) }
+			for i, one in ipairs({ { threat = 3, marker = 1, auras = all }, { threat = 3, marker = 4, auras = all }, { auras = { curse } }, { marker = 8, auras = { wall, shield, stamina, unpack(hots) } }, {}, { summon = 1, auras = { stamina } }, { dead = true, feigning = true, auras = { stamina, shield } }, { away = true, auras = { stamina } } }) do
+				local u = list[i]
+				if not u then break end
+				u.class, u.kind, u.role, u.power = "PRIEST", "MANA", set.roles and (i % 2 == 1 and "HEALER" or "TANK") or nil, math.max(10, 90 - i * 15)
+				u.offline, u.dead, u.ready, u.leader, u.coming, u.health = nil, nil, nil, nil, 0, math.max(24, 100 - i * 14)
+				u.threat, u.marker, u.auras = one.threat, one.marker, one.auras
+				u.summon, u.dead, u.feigning, u.away = one.summon, one.dead, one.feigning, one.away
+				if set.fight then u.ready = "ready" end
+			end
+		end
 		client:join(#list > 5 and "raid" or "party", list)
+		if set.signs then client:target(list[2]) end
 		client:event("READY_CHECK", "x", 30)
+		if set.fight then client:event("PLAYER_REGEN_DISABLED") end
+		for _, w in ipairs(client.widgets) do if w.missing then w.missing.icon.painted = { 0.9, 0.9, 0.8 } end; if w.role and w.role.kind == "Texture" then w.role.painted = { 1, 1, 1 } end end
 	end
 	client:cast("Shadow Bolt Volley", 3, set.cast == "channel", "target", set.locked ~= nil)
 	client:cast("Mend Pet", 5, true, "focus")
@@ -173,6 +221,25 @@ elseif page == "hud" then
 	if set.quick then
 		client:click(client.env.TonalUIQuickToggle)
 		client:settle()
+	end
+	-- track=1: our own list, with every kind of quest. high=300 is its greatest height, turn=2 turns the wheel twice.
+	if set.track then
+		client.zoneNow, client.focus = "The Barrens", 3
+		client.popups = { { 77, "A Strange Letter", "OFFER" } }
+		client:track({
+			{ 1, "Raptor Horns", level = 18, zone = "The Barrens", ready = true },
+			{ 2, "Stolen Silver", level = 18, zone = "The Barrens", ready = true, note = "Return to Gazrog at the Crossroads." },
+			{ 3, "Consumed by Hatred", level = 20, zone = "The Barrens", goals = { { "8/60 Bristleback Quilboar Tusk", 8, 60 } } },
+			{ 4, "Chen's Empty Keg", level = 15, zone = "The Barrens", item = "Icon3", goals = { { "5/5 Savannah Lion Tusk", 5, 5 }, { "3/5 Plainstrider Kidney", 3, 5 }, { "0/1 Thunder Lizard Horn", 0, 1 } } },
+			{ 5, "Lost in Battle", level = 20, zone = "The Barrens", goals = { { "Find Mankrik's Wife", 0, 1 } } },
+			{ 6, "Bandarion Keep", level = 12, plain = true, zone = "Tirisfal Glades", goals = { { "Meet Leonid Barthalomew at Bandarion Keep in Tirisfal Glades", 0, 1 } } },
+			{ 8, "Deadmines Down", level = 20, kind = 81, tag = "(Dungeon)", zone = "Tirisfal Glades", failed = true },
+			{ 9, "Wanted: Hogger", level = 11, elite = true, zone = "Tirisfal Glades", goals = { { "0/1 Huge Gnoll Claw", 0, 1 } } },
+			{ 7, "Battle of Warsong Gulch", level = 19, tag = "(PvP)", kind = 41, zone = "Warsong Gulch", goals = { { "0/3 Warsong Gulch Mark of Honor", 0, 3 } } },
+		})
+		if set.high then T.Settings.Set("tracker.height", tonumber(set.high)) end
+		client:settle()
+		for _ = 1, tonumber(set.turn) or 0 do client.env.TonalUIQuests.scripts.OnMouseWheel(client.env.TonalUIQuests, -1); client:settle() end
 	end
 	if set.quests then
 		client:refreshWarning("World refresh in 5 Minutes")
@@ -235,6 +302,25 @@ elseif page == "hud" then
 	local window, at = client.env.ChatFrame1, 0
 	local talk = { { "[Trade] Seriane: WTS Copper Bar x20", 1, 0.75, 0.75 }, { "Torvald says: The mine is east of the farm, follow the road and stay left of the river.", 1, 1, 1 }, { "You receive loot: [Linen Cloth]x2.", 0, 0.67, 0 },
 		{ "[Party] Kess: ready when you are", 0.67, 0.67, 1 }, { "Aelwyn whispers: are you coming along?", 1, 0.5, 1 } }
+	-- talk=1: lines through our own changes, with a name to mark, web address and channels. talk=4 has as many new ones below.
+	if set.talk then
+		local me = client.env.UnitName("player")
+		client:chat("CHANNEL", "WTS |cff1eff00|Hitem:1|h[Linen Belt]|h|r, five silver", "Seriane")
+		client:chat("GUILD", me .. ", are you coming? The plan is on www.example.com", "Kess")
+		client:chat("PARTY_LEADER", "we need a healer and a tank", "Aelwyn")
+		client:chat("OFFICER", "ready when you are, " .. me:lower() .. "!", "Kess")
+		talk = {}
+		local tint = { { 1, 0.75, 0.75 }, { 0.25, 1, 0.25 }, { 0.67, 0.67, 1 }, { 0.25, 0.75, 0.25 } }
+		local first = #window.lines - 4
+		for i, line in ipairs(window.lines) do
+			local color = i > first and tint[i - first] or { line[2], line[3], line[4] }
+			talk[i] = { line[1]:gsub("|H.-|h(.-)|h", "%1"), unpack(color) }
+		end
+		if tonumber(set.talk) > 1 then
+			window:scrollBy(3)
+			for i = 1, tonumber(set.talk) do client:say("line " .. i) end
+		end
+	end
 	for i = #talk, 1, -1 do
 		local line = window:CreateFontString()
 		line:SetFont(window.font, window.fontSize)
@@ -250,6 +336,28 @@ elseif page == "hud" then
 	if set.tabs then for name in set.tabs:gmatch("[^,]+") do client.env.FCF_OpenNewWindow(name) end end
 	if set.combat then client:combatLog(); client:selectChat(client.env.ChatFrame2); client:settle() end
 	if set.scrolled then window:scrollBy(3) end
+	-- threat=73 in percent, with lead=1 how far ahead of the next.
+	if set.threat then
+		client.group = client.group or "party"
+		client.units.target.threatBy = { lead = set.lead ~= nil, step = tonumber(set.step or 0), raw = tonumber(set.threat), ahead = tonumber(set.threat) }
+		client:event("UNIT_THREAT_LIST_UPDATE", "target")
+	end
+	-- rule=2.5: so many seconds after a spell that cost mana.
+	if set.rule then
+		client.units.player.power = client.units.player.kind == "MANA" and 700 or client.units.player.power
+		client.costs[116] = { { type = 0, cost = 25, costPerSec = 0 } }
+		client:event("UNIT_POWER_UPDATE", "player", "MANA")
+		client:spell(116)
+		client:update(tonumber(set.rule))
+	end
+	-- aim=me, grave or both: a cast of the target. stopped=1: Seriane interrupted it.
+	if set.aim or set.stopped then
+		client.grave = set.aim == "grave" or set.aim == "both"
+		client:cast("Shadow Bolt", 3, false, "target", set.locked ~= nil, { name = "Seriane", class = "PALADIN", me = set.aim == "me" or set.aim == "both" })
+		client:update(1)
+		T.HUD.Frames.target.Castbar.Icon.painted = { 0.45, 0.25, 0.6 }
+		if set.stopped then client:endCast("INTERRUPTED", "target") end
+	end
 	if set.cast == "failed" then client:endCast("INTERRUPTED") end
 	if set.bags then
 		local colors = { { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 } }
@@ -274,6 +382,58 @@ elseif page == "hud" then
 		client:event("BAG_CONTAINER_UPDATE")
 		client:settle()
 		if set.find then T.Inventory.Window.Parts().search.box:SetText(set.find) client:settle() end
+	end
+	if set.padbags then
+		client.env.TonalUIDB.inventory = { marks = { ["858::"] = "favorite", ["33::"] = "junk" } }
+		if set.padbags == "fight" then client:padFight(true) end
+		client:padBags(true)
+		client:update(1 / 60) client:update(1 / 60)
+		client:padChoose(client:padSlot(0, set.padbags == "look" and 7 or 2))
+	end
+	-- tell=clock, experience or any other item of the status bar shows its tooltip, tell=card that of the experience card. With what
+	-- fills it: saved raids, an invitation, finished quests and some experience in the last minutes. The game decides how wide it is and
+	-- puts values at the right, so that is done here. night=1 is a moon on the map.
+	if set.night then client:event("DIEL_CYCLE_CHANGED", false) end
+	-- tell=unit is the tooltip of the target, with a guild rank, away and as a healer.
+	if set.tell == "unit" then
+		local u, tip, wide = client.units.target, client.env.GameTooltip, 0
+		u.player, u.name, u.class, u.level, u.guild, u.rank, u.away, u.role, u.hidden = true, "Aelwyn Dawnfield", "PRIEST", 32, "Stormwind Guard", "Veteran", true, "HEALER", nil
+		client:showUnit("target")
+		for i = 1, #tip.lines do wide = math.max(wide, tip:GetLeftLine(i):GetUnboundedStringWidth()) end
+		tip:SetSize(wide + 36, 20 + #tip.lines * 16)
+	elseif set.tell then
+		local shell, env = client.shell, client.env
+		shell.saved = { { "Molten Core", 187000, 3, 10 }, { "Onyxia's Lair", 5400, 1, 1 }, { "Hyjal Summit", 90000, 3, 8, "Normal" }, { "Hyjal Summit", 90000, 1, 8, "Heroic" } }
+		shell.bosses, shell.invites, shell.log = { { "Azuregos", 86400 } }, 2, { { "The People's Militia", 850, done = true }, { "A letter", 350, done = true } }
+		client:event("CALENDAR_UPDATE_PENDING_INVITES")
+		for _ = 1, 5 do
+			shell.xp[1] = shell.xp[1] + 120
+			client:event("PLAYER_XP_UPDATE", "player")
+			client:update(60)
+			client:update(0.01)
+		end
+		local owner = env.TonalUIExperience
+		for _, c in ipairs(env.TonalUIStatusBar.children) do if c.def and c.def.id == set.tell then owner = c.button end end
+		owner.scripts.OnEnter(owner)
+		client:event("UPDATE_INSTANCE_INFO")
+		local tip, wide = env.GameTooltip, 0
+		for i, words in ipairs(tip.lines) do
+			local left, right = words:match("^(.-) | (.*)$")
+			local line = tip:GetLeftLine(i)
+			line:SetText(left or words)
+			local width = line:GetUnboundedStringWidth()
+			if right then
+				local value = tip:CreateFontString()
+				value:SetFont(line:GetFont())
+				local r, g, b = unpack(tip.values[i])
+				value:SetTextColor(r or 1, g or 0.82, b or 0)
+				value:SetText(right)
+				value:SetPoint("TOPRIGHT", tip, "TOPRIGHT", -10, -10 - (i - 1) * 16)
+				width = width + 24 + value:GetUnboundedStringWidth()
+			end
+			wide = math.max(wide, width)
+		end
+		tip:SetSize(wide + 20, 20 + #tip.lines * 16)
 	end
 	-- people=friends or guild shows the card below that item of the status bar.
 	if set.people then
@@ -418,6 +578,7 @@ elseif set.dialog then
 	client:click(client:button(set.dialog))
 end
 if page ~= "hud" and not set.egg then client:settle() end
+if set.steer then for key in set.steer:gmatch("%a+") do client:pad(key) end client:settle() end
 for _, err in ipairs(client.errors) do
 	io.stderr:write("ERROR " .. tostring(err) .. "\n")
 end
@@ -431,7 +592,7 @@ for _, w in ipairs(client.widgets) do
 	if n then
 		local tint, by = tints[tonumber(n)] or { 0.5, 0.5, 0.5 }, w.painted or { 1, 1, 1 }
 		w.painted = { tint[1] * by[1], tint[2] * by[2], tint[3] * by[3] }
-	elseif w.kind == "Texture" and type(w.texture) == "string" and w.texture:find("Classes\\", 1, true) then
+	elseif w.kind == "Texture" and type(w.texture) == "string" and (w.texture:find("Classes\\", 1, true) or w.texture:find("Factions\\", 1, true)) then
 		w.painted = { 1, 1, 1 }
 	elseif w.kind == "Cooldown" and w.running and w.swipe then
 		w.drawn = w:CreateTexture()
@@ -453,7 +614,7 @@ end
 
 local items = {}
 for order, w in ipairs(client.widgets) do
-	if (w.kind == "Texture" or w.kind == "Line" and w.to or w.font) and w:IsVisible() and (w.layer ~= "HIGHLIGHT" or set.hover) then
+	if (w.kind == "Texture" or w.kind == "Line" and w.to or w.font) and w:IsVisible() and (w.layer ~= "HIGHLIGHT" or set.hover or w.parent.locked) then
 		local alpha, at, whole = 1, w, false
 		local cl, cb, cr, ct = 0, 0, client.width, client.height
 		while at do
@@ -463,6 +624,7 @@ for order, w in ipairs(client.widgets) do
 				local l, b, r, t = at:rect()
 				cl, cb, cr, ct = math.max(cl, l), math.max(cb, b), math.min(cr, r), math.min(ct, t)
 			end
+			if set.room and at == client.env.GamepadMainActionBarFrame then alpha = 0 end
 			at = at.parent
 		end
 		-- The game draws nothing for a texture without a picture.
@@ -479,7 +641,9 @@ table.sort(items, function(a, b)
 end)
 
 local function escape(text)
-	return (text:gsub("&", "&amp;"):gsub("<", "&lt;"))
+	return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub("|H.-|h(.-)|h", "%1"):gsub("|cff(%x%x%x%x%x%x)", '<span style="color:#%1">'):gsub("|r", "</span>")
+		-- A disc in place of the icon of a role.
+		:gsub("|T[^|]*Roles[^|]*:(%d+):%d+|t", '<span style="display:inline-block;width:%1px;height:%1px;border-radius:50%%;background:#5BC0A0;vertical-align:middle"></span>'))
 end
 
 local html = { ([[<!doctype html><meta charset=utf-8><style>
@@ -488,6 +652,27 @@ local html = { ([[<!doctype html><meta charset=utf-8><style>
 body{margin:0;width:%dpx;height:%dpx;background:linear-gradient(160deg,#6b7d5e,#3c4a55);position:relative;overflow:hidden}
 :root{--Track:url("data:image/svg+xml,%%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%%3E%%3Ccircle cx='128' cy='128' r='113.5' fill='none' stroke='black' stroke-width='25'/%%3E%%3C/svg%%3E");--Ticked:url("data:image/svg+xml,%%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%%3E%%3Cmask id='m'%%3E%%3Crect width='64' height='64' fill='white'/%%3E%%3Cpath d='M14 33L26.5 45.5L50 20.5' stroke='black' stroke-width='7' fill='none'/%%3E%%3C/mask%%3E%%3Crect width='64' height='64' rx='7' mask='url(%%23m)'/%%3E%%3C/svg%%3E")}
 div{position:absolute;box-sizing:border-box;white-space:pre}</style>]]):format(client.width, client.height) }
+
+if set.world then html[1] = html[1]:gsub("background:linear%-gradient%b()", "background:" .. set.world, 1) end
+if set.room then
+	local scale = (tonumber(set.height) or 1080) * tonumber(set.room) / 768
+	local x, y = client.width / 2, 211 * scale
+	local function box(left, bottom, size, color, round)
+		html[#html + 1] = ("<div style='left:%.1fpx;top:%.1fpx;width:%.1fpx;height:%.1fpx;background:%s;border:1px solid #0b0d11;border-radius:%s'></div>"):format(x + left * scale, client.height - y - (bottom + size) * scale, size * scale, size * scale, color, round)
+	end
+	for _, cluster in ipairs({ { 0, 58 }, { -195, 0 }, { 195, 0 }, { 0, -58 } }) do
+		for side, middle in ipairs({ -72, 72 }) do
+			for _, at in ipairs({ { 0, 25 }, { -42, 0 }, { 42, 0 }, { 0, -25 } }) do
+				box(cluster[1] + middle + at[1] - 18, cluster[2] + at[2] - 18, 36, "#2a2d35", side == 1 and "15%" or "50%")
+			end
+		end
+	end
+	for _, left in ipairs({ -158, 108 }) do box(left + 2, 100, 45, "#2a2d35", "10%") end
+	for _, left in ipairs({ -174, 124 }) do box(left, -139, 50, "#2a2d35", "50%") end
+	for _, area in ipairs(T.Pad.Areas()) do
+		html[#html + 1] = ("<div style='left:%.1fpx;top:%.1fpx;width:%.1fpx;height:%.1fpx;border:1px dashed #ffd54a'></div>"):format(area[1], client.height - area[4], area[3] - area[1], area[4] - area[2])
+	end
+end
 
 for _, item in ipairs(items) do
 	local w = item.w
@@ -508,10 +693,28 @@ for _, item in ipairs(items) do
 		-- A file of two corners is stretched by the two pixels in its middle.
 		local radius = w.slice and (w.slice + (tostring(Fake.reveal(w.texture)):find("Shadow") and 0 or 1)) * w.scale
 		w.texture = tostring(Fake.reveal(w.texture))
-		local class = w.texture:match("Classes\\(%w+%-%d+)")
+		local class = w.texture:match("Classes\\([%w%-]+%-%d+)")
 		if class then
 			text = ("<img src='classes/%s.png' style='width:100%%;height:100%%'>"):format(class)
 			rgb = "transparent"
+		end
+		local faction = w.texture:match("Factions\\(%a+)%-%d+")
+		if faction then
+			local drawing = assert(io.open("Tools/faction-icons/" .. faction:lower() .. ".svg")):read("*a")
+			text = "<img src='data:image/svg+xml,"  .. drawing:gsub("[^%w]", function(c) return ("%%%02X"):format(c:byte()) end) .. "' style='display:block;width:100%;height:100%'>"
+			rgb = "transparent"
+		end
+		-- As PNG in a folder beside the page, like the classes.
+		local role = w.texture:match("Roles\\(%u+%-%d+)")
+		if role then
+			text = ("<img src='roles/%s.png' style='display:block;width:100%%;height:100%%'>"):format(role)
+			rgb = "transparent"
+		end
+		-- Our quest icons from their drawings, in the color they are given.
+		local quest = w.texture:match("Quests\\(%a+)%-%d+")
+		if quest then
+			local drawing = assert(io.open("Tools/quest-icons/" .. quest .. ".svg")):read("*a")
+			css = css .. "mask:url(data:image/svg+xml," .. drawing:gsub("[^%w]", function(c) return ("%%%02X"):format(c:byte()) end) .. ") center/100% 100% no-repeat;"
 		end
 		if w.texture:find("Tail") then
 			css = css:gsub("clip%-path:[^;]*;", "") .. "clip-path:polygon(0 0,100% 0,55% 88%,50% 93%,45% 88%);"
@@ -533,6 +736,8 @@ for _, item in ipairs(items) do
 			local reach = T.dp(24 * (w.parent.size or 1))
 			css = css:gsub("clip%-path:[^;]*;", "") .. ("padding:0;background:none;"):format()
 			text = ("<div style='inset:%dpx;background:%s;border-radius:%dpx;box-shadow:0 0 %dpx %s'></div>"):format(reach, rgb, reach, reach, rgb)
+		elseif w.texture:find("Dot%-") then
+			css = css .. ("box-sizing:border-box;background:%s;border:%.2fpx solid #1f1f1f;border-radius:50%%;"):format(rgb, (r - l) / 10)
 		elseif w.texture:find("Circle") or w.mask and w.mask.texture and w.mask.texture:find("Circle") then
 			css = css .. "background:" .. rgb .. ";border-radius:50%;"
 		else

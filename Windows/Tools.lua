@@ -9,9 +9,9 @@
 local _, T = ...
 
 local HUD, Look, Media, Theme = T.HUD, T.Look, T.Media, T.Theme
-local ipairs, pairs, hooksecurefunc, CreateFrame = ipairs, pairs, hooksecurefunc, CreateFrame
+local ipairs, hooksecurefunc, CreateFrame = ipairs, hooksecurefunc, CreateFrame
 
--- What the guild bank shares with the macros.
+-- What the guild bank and the sets of armor share with the macros.
 local Tools = {}
 T.Tools = Tools
 
@@ -44,13 +44,9 @@ local function paintTile(tile)
 	tile:SetVertexColor(Theme.Color("nightLine"))
 end
 
--- A picture to choose. The tile shows where a macro can still be made.
-local function dressPick(button)
+-- A picture to choose.
+function Tools.Pick(button)
 	Look.Hide(button, button.Icon)
-	local tile = button:CreateTexture(nil, "BACKGROUND", nil, -1)
-	tile:SetAllPoints(button)
-	tile:SetTexture(Media.IconShape)
-	Theme.Bind(tile, paintTile)
 	Look.Picture(button.Icon, button)
 	Look.Light(button, ICON)
 	if button.SelectedTexture then
@@ -63,13 +59,23 @@ local function dressPick(button)
 	end
 end
 
+-- The tile shows where a macro can still be made.
+local function dressPick(button)
+	Tools.Pick(button)
+	local tile = button:CreateTexture(nil, "BACKGROUND", nil, -1)
+	tile:SetAllPoints(button)
+	tile:SetTexture(Media.IconShape)
+	Theme.Bind(tile, paintTile)
+end
+
 -- The game makes such a list when it shows for the first time.
-local function dressPicks(selector)
+-- pick: what dresses one of its buttons.
+local function dressPicks(selector, pick)
 	local ready
 	local function dress()
 		if not ready then
 			ready = true
-			Look.List(selector.ScrollBox, dressPick)
+			Look.List(selector.ScrollBox, pick or dressPick)
 		end
 	end
 	Look.ScrollBar(selector.ScrollBar)
@@ -79,8 +85,10 @@ local function dressPicks(selector)
 	end
 end
 
--- A window that names something and picks its icon, laid out as the one for sets of armor.
-function Tools.Naming(popup)
+-- A window that names something and picks its icon: macros, sets of armor, tabs of the guild bank.
+-- Words, field and icons begin on one line, and the buttons end on one, away from the round corner.
+-- pick: as above.
+function Tools.Naming(popup, pick)
 	local box, area = popup.BorderBox, popup.BorderBox.SelectedIconArea
 	popup.BG:SetAlpha(0)
 	Look.Hide(box)
@@ -102,7 +110,7 @@ function Tools.Naming(popup)
 	Look.Picture(area.SelectedIconButton.Icon, area.SelectedIconButton)
 	Look.Light(area.SelectedIconButton, ICON)
 	Look.Words(area.SelectedIconText.SelectedIconHeader, "onNightVariant")
-	dressPicks(popup.IconSelector)
+	dressPicks(popup.IconSelector, pick)
 end
 
 local function dressNaming()
@@ -159,7 +167,9 @@ local function dressMacros()
 	Look.Shape(ground, "nightRaised", FIELD)
 	local ring = Look.Shape(ground, "nightPrimary", FIELD, "BORDER")
 	Media.Ring(ring, FIELD, RING)
-	ring:SetShown(text:HasFocus())
+	-- HasFocus() can answer with a secret value (seen in the game 2026-12-24), so the two events tell.
+	local focus = text:HasFocus()
+	ring:SetShown(not issecretvalue(focus) and focus)
 	text:HookScript("OnEditFocusGained", function()
 		ring:Show()
 	end)

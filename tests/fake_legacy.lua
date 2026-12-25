@@ -243,6 +243,7 @@ return function(_, client, env, options)
 		list.SearchBox = searchBox(list, 1, 20)
 		put(list.SearchBox, "TOPLEFT", 13, -8); list.SearchBox:SetPoint("RIGHT", filter, "LEFT", -4, 0)
 		late(list.SearchBox, w)
+		if client.fieldSign then client.fieldSign(list.SearchBox, "GamepadFocusIcon", "PADBACK", 28); client.fieldSign(filter, "GamepadFocusIcon", "PADFORWARD", 28) end
 		between(M.list(list), 8, -35, -20, 5)
 		list.ScrollBar.Background:SetTexture(nil); list.ScrollBar.Background = nil
 		list.ScrollBox.pad = { 5, 0, 5, 1 }
@@ -334,6 +335,7 @@ return function(_, client, env, options)
 		named(panel.ResetButton, "Icon", "talents-button-reset"); named(panel.UndoButton, "Icon", "Legacy-Tree-Frame-reset-button")
 		panel.UndoButton:Hide()
 		panel.SearchBox = put(searchBox(panel, 184, 30), "TOPRIGHT", -10, -15)
+		if client.fieldSign then client.fieldSign(panel.SearchBox, "GamepadFocusIcon", "PADBACK", 28) end
 		for i = 1, 4 do
 			local node = put(press(panel, 40, 40), "CENTER", 60 + (i - 1) % 2 * 120, i > 2 and -60 or 60)
 			node.Icon = atlas(node, "Icon" .. i)

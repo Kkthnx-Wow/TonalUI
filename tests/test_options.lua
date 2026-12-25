@@ -113,6 +113,10 @@ test("a raid by role is one header with all forty cards", function()
 	for i = 1, 40 do list[i] = member("M" .. i, (i - 1) % 8 + 1) end
 	client.combat = true
 	client:join("raid", list)
+	-- While they fit themselves to the raid, the block keeps room for larger cards.
+	T.Settings.Set("raid.fit", false)
+	client.combat = false
+	client:event("PLAYER_REGEN_ENABLED")
 	equal(#T.HUD.RaidCards.headers, 1)
 	local last = T.HUD.RaidCards.headers[1]:GetAttribute("child40")
 	equal(last:IsVisible(), true)

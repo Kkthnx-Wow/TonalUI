@@ -10,8 +10,8 @@ local ZONES = {
 	{ "The Barrens", { "Raptor Thieves", { "0/12 Raptor Head" } } },
 }
 
-local function start(set, profile)
-	local client = Fake.new({ saved = set and { version = 1, profiles = { Default = set } } })
+local function start(set, profile, gamepad)
+	local client = Fake.new({ gamepad = gamepad, saved = set and { version = 1, profiles = { Default = set } } })
 	local T = client:loadAll()
 	Q.add(client, profile)
 	client:event("PLAYER_LOGIN")
@@ -38,6 +38,16 @@ test("Questie's tracker gets our font and colors, and its difficulty colors stay
 	T.Settings.Set("theme.dark", false)
 	client:settle()
 	is(T, row(1).label, "nightPrimary")
+	noErrors(client)
+end)
+
+test("with a controller Questie's tracker looks the same", function()
+	local T, client, base = start(nil, nil, true)
+	equal(T.Pad.On(), true)
+	equal(row(1).label:GetFont(), T.Media.Regular)
+	is(T, row(1).label, "nightPrimary")
+	is(T, row(3).label, "onNight")
+	equal(base.backdropInfo, nil, "our card in place of its background")
 	noErrors(client)
 end)
 

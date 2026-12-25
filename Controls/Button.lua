@@ -5,6 +5,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Size, dp = T.Controls, T.Size, T.dp
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
@@ -64,6 +65,7 @@ function Controls.Button(parent, kind, words, onClick, icon)
 	local look = KINDS[kind]
 	local button = CreateFrame("Button", nil, parent)
 	button.look, button.side = look, kind == "text" and TEXT or SIDE
+	button.ringOut = look[1] ~= nil
 	if look[1] then
 		button.shape = Controls.Shape(button, look[1], HIGH / 2)
 	end

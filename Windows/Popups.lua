@@ -11,6 +11,7 @@ local _, T = ...
 local HUD, Look, Media, Theme = T.HUD, T.Look, T.Media, T.Theme
 local ipairs = ipairs
 
+-- RADIUS: for Look.Card, the corners of a dialog. WORDS in the units of the window.
 local RADIUS, WORDS = 28, 13
 
 local function paintLine(line)
@@ -79,7 +80,7 @@ HUD.Part(function()
 	for i = 1, 4 do
 		local popup = _G["StaticPopup" .. i]
 		if popup and popup.BG then
-			dress(popup)
+			T.SafeCall(dress, popup)
 		end
 	end
 end)

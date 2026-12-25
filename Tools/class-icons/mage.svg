@@ -1,6 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 160 160" width="1024" height="1024"><defs><filter id="o" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="3.6" result="d"/><feFlood flood-color="#14161a"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#o)">
-<path d="M10 74C16 40 40 18 66 10 50 28 34 44 32 70zM54 118c34-6 56-30 64-56-18 16-34 32-60 34z" fill="#8f1f2c"/>
-<path d="M50 78L16 112" stroke="#3a59c4" stroke-width="16" stroke-linecap="round"/><path d="M36 82l10 10M24 94l10 10" stroke="#f2b23c" stroke-width="7" stroke-linecap="round"/>
-<path d="M44 40l-6 50 50-6" stroke="#f08a24" stroke-width="13" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M60 26l-6 48 48-6" stroke="#ffc44d" stroke-width="13" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M122 6l-6 38-34 24-22-22 24-34z" fill="#d6202f"/><path d="M122 6L82 68 60 46l24-34z" fill="#f0525c"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 340 340" width="1024" height="1024"><defs><filter id="o" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="8" result="d"/><feFlood flood-color="#14161a"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="13"/></filter><filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter><mask id="m" maskUnits="userSpaceOnUse" x="-20" y="-20" width="340" height="340"><rect x="4" y="4" width="292" height="292" rx="60" fill="#fff" filter="url(#e)"/></mask><filter id="e" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/></filter></defs>
+<g mask="url(#m)"><g filter="url(#b)" opacity="0.85" stroke-linejoin="round" stroke-linecap="round"><path d="M20 220L120 60 230 0 300 0 300 120 220 240 90 280Z" fill="#f0461a"/></g></g>
+<g filter="url(#o)" stroke-linejoin="round" stroke-linecap="round">
+<path d="M44 214C46 178 74 172 76 138 92 146 98 128 98 104 116 112 122 92 126 66 142 74 156 56 166 26 176 40 196 30 214 6L250 40 180 190 90 240Z" fill="#f7882c"/>
+<path d="M70 210C74 184 96 178 100 152 116 156 120 138 124 116 140 122 148 104 158 78L190 70 170 170 100 226Z" fill="#fde07a"/>
+<path d="M34 212L98 270 68 298Q30 304 0 282 -4 262 34 212Z" fill="#2f4f9e"/>
+<path d="M42 240L78 272M80 238L36 280" fill="none" stroke="#f7c948" stroke-width="9"/>
+<path d="M64 192Q76 178 92 190L142 214 266 118Q274 160 248 196 212 234 142 250L108 276Q92 282 80 268L52 232Q44 218 64 192Z" fill="#f7c948"/>
+<path d="M266 118Q274 160 248 196 212 234 142 250L108 276Q92 282 80 268L70 254 134 226Q228 206 266 118Z" fill="#c98a1e"/>
+<path d="M290 4L272 112 220 176 144 190 128 116 194 34Z" fill="#e0443a"/>
+<path d="M290 4L194 34 128 116 186 104Z" fill="#ff8078"/>
+<path d="M290 4L272 112 220 176 186 104Z" fill="#a81e2a"/>
+<path d="M228 40L196 120M178 62L250 78" fill="none" stroke="#ffffff" stroke-width="7"/>
+<path d="M276 24L256 100" fill="none" stroke="#ffb3ad" stroke-width="5"/>
+<path d="M150 128L182 116M150 182L188 112" fill="none" stroke="#a81e2a" stroke-width="4"/>
+<path d="M196 196L262 136Q262 164 238 186L200 206Z" fill="#fde07a"/>
+<path d="M84 204L142 230M150 236Q200 222 236 194" fill="none" stroke="#fde07a" stroke-width="6"/>
+<path d="M52 244L72 252 56 270 40 262Z" fill="#dfe8ff"/>
+<path d="M24 236L16 276" fill="none" stroke="#5c80d8" stroke-width="6"/>
+</g><g filter="url(#s)" opacity="0.9" stroke-linejoin="round" stroke-linecap="round"><circle cx="28" cy="96" r="8" fill="#ffb13d"/><circle cx="62" cy="60" r="6" fill="#f7882c"/><circle cx="96" cy="34" r="8" fill="#fde07a"/><circle cx="12" cy="150" r="6" fill="#f7882c"/><circle cx="46" cy="136" r="7" fill="#fde07a"/><circle cx="258" cy="236" r="7" fill="#ffb13d"/><circle cx="226" cy="266" r="6" fill="#f7882c"/><circle cx="290" cy="196" r="6" fill="#fde07a"/></g>
+<circle cx="28" cy="96" r="8" fill="#ffb13d"/>
+<circle cx="62" cy="60" r="6" fill="#f7882c"/>
+<circle cx="96" cy="34" r="8" fill="#fde07a"/>
+<circle cx="12" cy="150" r="6" fill="#f7882c"/>
+<circle cx="46" cy="136" r="7" fill="#fde07a"/>
+<circle cx="258" cy="236" r="7" fill="#ffb13d"/>
+<circle cx="226" cy="266" r="6" fill="#f7882c"/>
+<circle cx="290" cy="196" r="6" fill="#fde07a"/></svg>

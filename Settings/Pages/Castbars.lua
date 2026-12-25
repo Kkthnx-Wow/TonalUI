@@ -13,6 +13,7 @@ local function build(page, column)
 		"cast.icon",
 		"cast.time",
 		"cast.latency",
+		"cast.alert",
 	})
 end
 

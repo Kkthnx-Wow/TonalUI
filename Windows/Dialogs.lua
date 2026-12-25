@@ -13,7 +13,8 @@ local _, T = ...
 local HUD, Look, Media = T.HUD, T.Look, T.Media
 local ipairs, pairs, hooksecurefunc, CreateFrame = ipairs, pairs, hooksecurefunc, CreateFrame
 
--- In the units of the windows. RADIUS: a dialog. FIELD, ROW: a field and a line to click.
+-- RADIUS: for Look.Card, the corners of a dialog. The rest in the units of the windows. FIELD, ROW: a
+-- field and a line to click.
 local RADIUS, FIELD, ROW, WORDS, TITLE = 28, 4, 4, 12, 14
 -- Between two buttons, and around the buttons below a panel: the game leaves 28 for 22 of button.
 local GAP, FOOT = 8, 3
@@ -84,7 +85,11 @@ end
 -- ---------------------------------------------------------------------------
 
 -- The portrait of who asks stands 16 from the corner, and the words begin beside it.
-local EDGE, PORTRAIT, BESIDE = 16, 40, 67
+local EDGE, PORTRAIT, BESIDE, ANSWER = 16, 40, 67, 116
+
+local function shareReady(window)
+	Look.Share(window.YesButton, window.NoButton, 2 * ANSWER)
+end
 
 local function dressReady()
 	local window = _G.ReadyCheckListenerFrame
@@ -103,9 +108,13 @@ local function dressReady()
 	place(text, "TOPLEFT", BESIDE, -37)
 	text:SetJustifyH("LEFT")
 	Look.Words(text, "onNightVariant")
-	pair(window.YesButton, window.NoButton, 116)
+	pair(window.YesButton, window.NoButton, ANSWER)
 	place(window.YesButton, "BOTTOMLEFT", BESIDE, EDGE)
 	place(window.NoButton, "BOTTOMRIGHT", -EDGE, EDGE)
+	-- With a controller a sign stands beside the words, and then halves are too short in some languages.
+	if T.Pad.On() then
+		window:HookScript("OnShow", shareReady)
+	end
 end
 
 -- ---------------------------------------------------------------------------

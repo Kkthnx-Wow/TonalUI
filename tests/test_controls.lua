@@ -136,7 +136,9 @@ test("every radius is on Material's scale, or half of a height", function()
 			seen = seen + 1
 			local left, bottom, right, top = w.parent:rect()
 			local full = left and math.min(right - left, top - bottom) <= 2 * T.dp(w.radius) + 1
-			assert(scale[w.radius] or pictures[w.radius] or full, w.role .. ": " .. w.radius)
+			-- A line beside the edge of a card runs parallel to it, so it is the corner of the card that counts.
+			local corner = w.radius - (w.parent.card and w.parent.out or 0)
+			assert(scale[corner] or pictures[w.radius] or full, w.role .. ": " .. w.radius)
 		end
 	end
 	assert(seen > 100, seen)
@@ -158,8 +160,8 @@ test("the lines around a card are as round as the card, on the player and in a r
 				if part.kind == "Texture" and part.parent == w and part.role == "surfaceContainer" and part.radius then ground = part.radius end
 			end
 			assert(ground, "a ground")
-			-- A line that stands further in has the smaller corner that belongs there.
-			equal(ground, w.threat.radius + (w.threat.parent.inset or 0))
+			-- A line that stands further out has the larger corner that belongs there.
+			equal(w.threat.radius, ground + (w.threat.parent.out or 0))
 		end
 	end
 	assert(seen > 10, seen)

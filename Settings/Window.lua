@@ -5,6 +5,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Size, dp, L = T.Controls, T.Size, T.dp, T.L
 local ipairs, pairs, floor, max, min = ipairs, pairs, math.floor, math.max, math.min
 local sort = table.sort
@@ -302,7 +303,8 @@ local function build()
 			frame:Hide()
 		end
 	end)
-	frame:HookScript("OnHide", function()
+	T.Steer.Add(frame, { scroll = frame.scroll })
+	T.Steer.OnHide(frame, function()
 		frame.search.box:ClearFocus()
 		-- Closed some other way before the end: the setup counts as skipped. Not when the game
 		-- hides everything for a while, as for a film.
@@ -330,9 +332,12 @@ function Window.Open(id, key)
 	local changed = def.id ~= current
 	if changed and current then
 		byId[current].page.column:Hide()
+		-- With a controller the game scrolls to what is nearest, also when it is hidden, unless it has no place.
+		byId[current].page.column:ClearAllPoints()
 	end
 	current = def.id
 	local page = pageOf(def)
+	page.column:SetPoint("TOPLEFT")
 	page.column:Show()
 	if key and def.reveal then
 		def.reveal(page, key)
@@ -341,17 +346,24 @@ function Window.Open(id, key)
 	if not frame:IsShown() then
 		arrange()
 		frame:Show()
+	else
+		T.Steer.Enter(frame)
 	end
 	refreshPage(true)
 	arrangePage()
 	fillList()
+	T.Steer.Changed()
 	if changed then
 		frame.scroll:ScrollTo(0, true)
 	end
 	local row = key and page.rows[key]
 	-- What is not there while another option is off: show that one.
-	if row and row.needs and not T.Settings.Get(row.needs) then
+	while row and row.needs and not T.Settings.Get(row.needs) do
 		row = page.rows[row.needs]
+	end
+	-- Or while another has the wrong value.
+	if row and row.instead and not row:IsVisible() then
+		row = page.rows[row.instead]
 	end
 	if row then
 		frame.scroll:Reveal(row)
@@ -412,6 +424,7 @@ function Window.Rearrange()
 		refreshPage()
 		arrangePage()
 		fillList()
+		T.Steer.Changed()
 	end
 end
 
@@ -427,3 +440,4 @@ T.Listen("SizeChanged", function()
 end)
 T.Listen("ProfileChanged", Window.Rearrange)
 T.Listen("SettingChanged", Window.Rearrange)
+T.Listen("InterfaceSwitched", Window.Rearrange)

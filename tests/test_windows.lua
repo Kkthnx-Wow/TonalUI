@@ -17,6 +17,217 @@ local function ring(button)
 	end
 end
 
+-- ---------------------------------------------------------------------------
+-- The frame around the window that the controller is in
+-- ---------------------------------------------------------------------------
+
+-- Our ring in one of the game's glows: the picture, and the frame it lies in.
+local function focusRing(glow)
+	for _, layer in ipairs({ glow:GetChildren() }) do
+		for _, part in ipairs({ layer:GetRegions() }) do
+			if tostring(part.texture):find("Ring") then return part, layer end
+		end
+	end
+end
+
+-- The width of the line in pixels, from the file it is drawn with and how that is scaled.
+local function wide(ring)
+	return ring.texture:match("Ring%d+%-(%d+)") * ring.scale
+end
+
+local function cardOf(frame, holder)
+	for _, layer in ipairs({ (holder or frame):GetChildren() }) do
+		if layer.shape and layer.shadow then return layer end
+	end
+end
+
+test("the window with the controller has a ring of ours along its card, and none around its header", function()
+	local client = Fake.new({ gamepad = true })
+	client:worldMap()
+	local T, env = client:loadAll(), client.env
+	client:event("PLAYER_LOGIN")
+	client:event("PLAYER_ENTERING_WORLD")
+	client:settle()
+	client:gameMenu()
+	client:character()
+	env.WorldMapFrame:Show()
+	local menu, map = env.GameMenuFrame, env.WorldMapFrame
+	for name, window in pairs({
+		menu = { menu.FrameGlow, cardOf(menu, menu.Border), menu },
+		character = { env.CharacterFrame.FrameGlow, cardOf(env.CharacterFrame), env.CharacterFrame },
+		map = { map.BorderFrame.FrameGlow, cardOf(map), map },
+	}) do
+		local glow, card, frame = unpack(window)
+		local ring, layer = focusRing(glow)
+		assert(ring, name .. ": no ring")
+		equal(glow.GlowTexture:GetAlpha(), 0, name)
+		equal(#{ glow:GetChildren() }, 1, name .. ": one ring")
+		equal(ring:IsVisible(), false, name .. ": the window is not chosen")
+		glow:Show()
+		equal(ring:IsVisible(), true, name)
+		for i, side in ipairs({ ring:rect() }) do near(side, (select(i, card:rect())), 0.01, name .. ": side " .. i) end
+		equal(ring.radius, card.shape.radius, name)
+		-- Where the game has its own, on the map above the window itself.
+		equal(layer:GetFrameLevel(), glow:GetFrameLevel(), name)
+		equal(layer:GetFrameStrata(), name == "map" and "HIGH" or frame:GetFrameStrata(), name)
+		local r, g, b = T.Theme.Color("nightPrimary")
+		near(ring.painted[1], r, 0.01); near(ring.painted[2], g, 0.01); near(ring.painted[3], b, 0.01)
+		-- The color and the opacity that the player chose in the game (FocusEffects.lua:75-90).
+		glow.GlowTexture:SetVertexColor(0.3, 0.5, 1)
+		equal(glow.GlowTexture:GetAlpha(), 0, name .. ": another color")
+		glow:SetAlpha(0.4)
+		equal(ring:GetAlpha() == 1 and not layer.ownAlpha, true)
+		glow:Hide()
+		equal(ring:IsVisible(), false, name)
+	end
+	equal(menu.FrameGlow.HeaderGlowTexture:GetAlpha(), 0)
+	T.Settings.Set("size.scale", 1.4)
+	equal(focusRing(menu.FrameGlow).radius, cardOf(menu, menu.Border).shape.radius, "another scale")
+	equal(client.errors[1], nil)
+end)
+
+test("the ring is as wide around every window, whatever its corners, at 1080 and 1440 lines", function()
+	for height, want in pairs({ [1080] = 2, [1440] = 3 }) do
+		local client = Fake.new({ gamepad = true, height = height })
+		local T, env = client:loadAll(), client.env
+		client:event("PLAYER_LOGIN")
+		client:settle()
+		-- A window of the game does not grow with our scale, and neither do its corners.
+		for _, scale in ipairs({ 1, 1.4 }) do
+			T.Settings.Set("size.scale", scale)
+			local least, most = math.huge, 0
+			for name, frame in pairs({ menu = env.GameMenuFrame, character = env.CharacterFrame }) do
+				local ring = focusRing(frame.FrameGlow)
+				local file = ring.texture:gsub(".*TonalUI\\", ""):gsub("\\", "/")
+				assert(io.open(file, "rb"), "no file " .. file):close()
+				near(wide(ring), want, 0.3, name .. " at " .. height .. ", scale " .. scale)
+				least, most = math.min(least, wide(ring)), math.max(most, wide(ring))
+			end
+			near(most, least, 0.45, "side by side at " .. height .. ", scale " .. scale)
+		end
+		equal(client.errors[1], nil)
+	end
+end)
+
+test("a question with the controller has its ring above the card, though the game's glow lies below all", function()
+	local client = Fake.new({ gamepad = true })
+	local T, env = client:loadAll(), client.env
+	client:event("PLAYER_LOGIN")
+	client:settle()
+	local frame = env.CreateFrame("Frame", nil, env.UIParent)
+	frame:SetSize(300, 100)
+	frame:SetPoint("CENTER")
+	frame:SetFrameStrata("DIALOG")
+	client.focusGlow(frame, nil, true)
+	-- It may already be chosen when we dress it.
+	frame.FrameGlow:Show()
+	local card = T.Look.Card(frame, 28)
+	local _, layer = focusRing(frame.FrameGlow)
+	equal(layer:GetFrameStrata(), "DIALOG", "chosen before it was dressed")
+	frame.FrameGlow:Hide()
+	frame:SetFrameLevel(40)
+	frame.FrameGlow:Show()
+	equal(layer:GetFrameStrata(), "DIALOG")
+	equal(layer:GetFrameLevel() > card:GetFrameLevel(), true)
+	-- The game puts a question higher while it is open.
+	frame.FrameGlow:Hide()
+	frame:SetFrameStrata("FULLSCREEN_DIALOG")
+	frame.FrameGlow:SetFrameStrata("BACKGROUND")
+	frame.FrameGlow:Show()
+	equal(layer:GetFrameStrata(), "FULLSCREEN_DIALOG")
+	-- After a reload the question can be open already. The game has set its strata by then, which takes the glow
+	-- along, and only the level is too low (StaticPopup.lua:910).
+	local open = env.CreateFrame("Frame", nil, env.UIParent)
+	open:SetSize(300, 100)
+	open:SetPoint("CENTER")
+	client.focusGlow(open, nil, true)
+	open:SetFrameLevel(20)
+	open:SetFrameStrata("DIALOG")
+	open.FrameGlow:Show()
+	card = T.Look.Card(open, 28)
+	_, layer = focusRing(open.FrameGlow)
+	equal(layer:GetFrameStrata(), "DIALOG")
+	equal(layer:GetFrameLevel() > open:GetFrameLevel() and layer:GetFrameLevel() > card:GetFrameLevel(), true, "open before we came")
+	equal(client.errors[1], nil)
+end)
+
+test("without a controller no window has a ring", function()
+	local client = Fake.new()
+	local _, env = client:loadAll(), client.env
+	client:event("PLAYER_LOGIN")
+	client:settle()
+	client:gameMenu()
+	client:character()
+	equal(#{ env.GameMenuFrame.FrameGlow:GetChildren() }, 0)
+	equal(#{ env.CharacterFrame.FrameGlow:GetChildren() }, 0)
+	equal(client.errors[1], nil)
+end)
+
+test("a card inside a window takes no ring from it, and a window that is not dressed keeps the game's glow", function()
+	local client = Fake.new({ gamepad = true, saved = { version = 1, profiles = { Default = { ["gamemenu.on"] = false } } } })
+	local T, env = client:loadAll(), client.env
+	client:event("PLAYER_LOGIN")
+	client:settle()
+	local menu = client:gameMenu()
+	equal(focusRing(menu.FrameGlow), nil)
+	equal(menu.FrameGlow.GlowTexture:GetAlpha(), 1)
+	equal(menu.FrameGlow.HeaderGlowTexture:GetAlpha(), 1)
+	-- A question of the auction house: its card hangs on its own border.
+	local window = env.CreateFrame("Frame", nil, env.UIParent)
+	local glow, dialog = client.focusGlow(window), env.CreateFrame("Frame", nil, window)
+	T.Look.Card(dialog, 28, env.CreateFrame("Frame", nil, dialog))
+	equal(focusRing(glow), nil)
+	-- The window of the master looter has a second frame of the game, which always shows with a controller, also when
+	-- another window is chosen (GroupLootFrame.lua:833). A ring there would say the wrong thing.
+	local second = client.focusGlow(window)
+	window.FrameGlow, window.HighlightFrame = glow, second
+	T.Look.Card(window, 28)
+	T.Look.Card(window, 28)
+	equal(#{ glow:GetChildren() }, 1, "one ring, however often a card is made")
+	equal(focusRing(second), nil, "a ring in the frame that always shows")
+	equal(second.GlowTexture:GetAlpha(), 0)
+	-- A card on a frame of ours with other sides than its window, such as the help.
+	local help = env.CreateFrame("Frame", nil, env.UIParent)
+	local spot = env.CreateFrame("Frame", nil, help)
+	client.focusGlow(help)
+	help:SetSize(400, 300)
+	help:SetPoint("CENTER")
+	spot:SetPoint("TOPLEFT", 10, -30)
+	spot:SetPoint("BOTTOMRIGHT", -10, 0)
+	T.Look.Card(spot, 28, help)
+	local ring = focusRing(help.FrameGlow)
+	for i, side in ipairs({ ring:rect() }) do near(side, (select(i, spot:rect())), 0.01, "the ring of a card with other sides, " .. i) end
+	equal(client.errors[1], nil)
+end)
+
+-- HasFocus() answered with a secret value in the game (2026-12-24).
+test("the ring of a field follows the two events when the focus is a hidden value", function()
+	local _, T, env = start()
+	for _, case in ipairs({ { Fake.hide(true), false }, { true, true }, { false, false } }) do
+		local box = env.CreateFrame("EditBox", nil, env.UIParent)
+		box.HasFocus = function() return case[1] end
+		T.Look.FocusRing(box, 4)
+		local ring = box.children[#box.children]
+		equal(ring:IsShown(), case[2], "at the start")
+		box.scripts.OnEditFocusGained(box)
+		equal(ring:IsShown(), true)
+		box.scripts.OnEditFocusLost(box)
+		equal(ring:IsShown(), false)
+	end
+end)
+
+test("a hidden name of a picture counts as another picture", function()
+	local client, T, env = start()
+	local texture = env.UIParent:CreateTexture()
+	texture.GetAtlas = function() return Fake.hide("Options_Tab_Active_Left") end
+	equal(T.Look.Shows(texture, "Options_Tab_Active_Left"), false)
+	texture.GetAtlas = function() return "options_tab_active_left" end
+	equal(T.Look.Shows(texture, "Options_Tab_Active_Left"), true)
+	texture.GetAtlas = function() end
+	equal(T.Look.Shows(texture, "Options_Tab_Active_Left"), false)
+	equal(client.errors[1], nil)
+end)
+
 test("a worn item has a ring in the color of its quality", function()
 	local client = start()
 	client:character()
@@ -122,7 +333,7 @@ test("the menu is dressed each time it opens, also in combat", function()
 	near(shape(made["Return to Game"]).painted[1], primary[1], 0.01)
 	-- Nothing of ours among the children the menu measures.
 	for _, child in ipairs({ menu:GetChildren() }) do
-		assert(child == menu.Border or child == menu.Header or child.Left, "a foreign child")
+		assert(child == menu.Border or child == menu.Header or child == menu.FrameGlow or child.Left, "a foreign child")
 	end
 	equal(client.errors[1], nil)
 end)
@@ -309,4 +520,28 @@ test("our texts in the game's windows lose the shadow of the game's font", funct
 	local x, y = text:GetShadowOffset()
 	equal(x, 0)
 	equal(y, 0)
+end)
+
+test("windows: the corners of the game's windows do not grow with our scale", function()
+	local client = Fake.new({})
+	local T = client:loadAll()
+	client:event("PLAYER_LOGIN"); client:event("PLAYER_ENTERING_WORLD"); client:settle()
+	local parent = client.env.UIParent
+	local function card(radius)
+		local window = client.env.CreateFrame("Frame", nil, parent)
+		window:SetPoint("CENTER"); window:SetSize(320, 84)
+		return T.Look.Card(window, radius)
+	end
+	local dialog, bubble = card(28), card(12)
+	-- Also for a card that was there before the player chose another scale.
+	for _, scale in ipairs({ 1, 1.4, 0.8 }) do
+		T.Settings.Set("size.scale", scale)
+		for _, part in ipairs({ dialog, bubble, card(28), card(12) }) do
+			equal(T.dp(part.shape.radius), part.radius)
+			-- The shadow follows as the shared level says.
+			local same = T.Controls.Elevate(client.env.CreateFrame("Frame", nil, parent), 3, part.shape.radius)
+			near(part.shadow.size, same.size, 0.001)
+		end
+	end
+	equal(client.errors[1], nil)
 end)

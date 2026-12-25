@@ -6,13 +6,14 @@
 local _, T = ...
 
 local HUD, Controls, Theme, Media, dp = T.HUD, T.Controls, T.Theme, T.Media, T.dp
-local max, min, select = math.max, math.min, select
+local max, min, select, pcall = math.max, math.min, select, pcall
 local GetNetStats, UnitCastingInfo, UnitChannelInfo = GetNetStats, UnitCastingInfo, UnitChannelInfo
-local issecretvalue = issecretvalue
+local issecretvalue, IsInGroup, UnitExists, UnitCanAttack = issecretvalue, IsInGroup, UnitExists, UnitCanAttack
 
 local WIDTH, HEIGHT, RADIUS, ABOVE = T.HUD.CARD, 48, 16, 8
 local Y = -284
-local HOLD = 0.6
+-- How long a cast that ended badly stays, in seconds. NAMED: long enough to read who stopped it.
+local HOLD, NAMED = 0.6, 1.5
 -- Where the cards of player and target end, in dp from the middle of the screen.
 local CARDS = -172
 
@@ -32,7 +33,7 @@ local function showLatency(bar, channel)
 	local from, to = select(4, (channel and UnitChannelInfo or UnitCastingInfo)("player"))
 	local delay = select(4, GetNetStats())
 	late:Hide()
-	if not T.Settings.Get("cast.latency") or not from or issecretvalue(from) or issecretvalue(to) or delay < 1 or to <= from then
+	if not T.Settings.Get("cast.latency") or issecretvalue(from) or issecretvalue(to) or not from or delay < 1 or to <= from then
 		return
 	end
 	local side = channel and "LEFT" or "RIGHT"
@@ -45,14 +46,23 @@ end
 
 -- Gray and with a lock when the cast cannot be interrupted. The game may hide whether it can.
 local function showLock(bar, _, _, locked)
-	if not bar.over then
+	if not bar.lock then
 		return
 	end
 	if not issecretvalue(locked) and not locked then
 		locked = false
 	end
-	bar.over:SetAlphaFromBoolean(locked, 1, 0)
+	bar:ShowOver(locked)
 	bar.lock:SetAlphaFromBoolean(locked, 1, 0)
+end
+
+-- Alone, everything is meant for you and the line would say nothing. Nameplates show it all the same.
+local function hasCompany(bar)
+	if bar.alert ~= "cast.alert" or IsInGroup() then
+		return true
+	end
+	local pet = UnitExists("pet")
+	return issecretvalue(pet) or pet
 end
 
 -- Whom the cast is meant for and how dangerous it is. The game hides both, so the answers go to
@@ -63,10 +73,16 @@ local function showAim(bar, unit, spell)
 	end
 	bar.aimed:SetAlpha(0)
 	bar.grave:SetAlpha(0)
-	if unit and T.Settings.Get("plate.castAlert") then
-		bar.aimed:SetAlphaFromBoolean(PlayerIsSpellTarget(unit), 1, 0)
-		if issecretvalue(spell) or spell then
-			bar.grave:SetAlphaFromBoolean(C_Spell.IsSpellImportant(spell), 1, 0)
+	if unit and T.Settings.Get(bar.alert) then
+		-- Not for the heal of a friend.
+		local foe = UnitCanAttack("player", unit)
+		if issecretvalue(foe) or foe then
+			if hasCompany(bar) then
+				bar.aimed:SetAlphaFromBoolean(PlayerIsSpellTarget(unit), 1, 0)
+			end
+			if issecretvalue(spell) or spell then
+				bar.grave:SetAlphaFromBoolean(C_Spell.IsSpellImportant(spell), 1, 0)
+			end
 		end
 	end
 	if not bar.whom then
@@ -87,11 +103,25 @@ local function showAim(bar, unit, spell)
 	end
 end
 
+-- The words end before the time, or where that ends while there is none.
+local function endText(bar, alone)
+	bar.alone = alone
+	if alone then
+		bar.Text:SetPoint("RIGHT", bar.Time, "RIGHT", 0, 0)
+	else
+		bar.Text:SetPoint("RIGHT", bar.Time, "LEFT", -dp(8), 0)
+	end
+end
+
 local function onStart(bar, unit, spell, locked)
 	-- The id of the cast is the only part of it that is never hidden.
 	local channel = select(11, UnitChannelInfo(unit)) ~= nil
+	bar.timeToHold = HOLD
 	-- A failed cast switched the clock off.
 	bar.Time.binding:SetEnabled(true)
+	if bar.alone then
+		endText(bar, false)
+	end
 	look(bar, channel and "tertiary" or "primary", "onSurface")
 	showLock(bar, unit, spell, locked)
 	showAim(bar, unit, spell)
@@ -109,6 +139,36 @@ local function onFail(bar)
 	showLock(bar)
 	showAim(bar)
 	look(bar, "danger", "danger")
+end
+
+-- The name for the id of whoever interrupted a cast, which can be hidden as the id can, and whether there is one.
+local function nameOf(who)
+	if not issecretvalue(who) and (not who or who == "") then
+		return nil, false
+	end
+	-- Whether the game takes every hidden id is not known, and without an answer the plain word has to do.
+	local ok, name = pcall(UnitNameFromGUID, who)
+	if not ok then
+		return nil, false
+	end
+	return name, issecretvalue(name) or name ~= nil and name ~= "" and name ~= UNKNOWNOBJECT
+end
+
+-- Runs before oUF, which reads there how long the bar stays (see HUD.Castbar).
+local function hearWho(self, _, _, _, _, who)
+	local bar = self.Castbar
+	bar.who, bar.named = nameOf(who)
+	bar.timeToHold = bar.named and NAMED or HOLD
+end
+
+local function onInterrupt(bar)
+	onFail(bar)
+	if bar.named then
+		if T.Settings.Get("cast.time") then
+			endText(bar, true)
+		end
+		bar.Text:SetFormattedText(T.L["Interrupted by %s"], bar.who)
+	end
 end
 
 local function arrange(holder)
@@ -137,8 +197,9 @@ local function arrange(holder)
 	bar.Time:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -right, -dp(8))
 	bar.Text:SetPoint("TOPLEFT", holder, "TOPLEFT", left, -dp(7))
 	if showTime then
-		bar.Text:SetPoint("RIGHT", bar.Time, "LEFT", -dp(8), 0)
+		endText(bar, false)
 	else
+		bar.alone = nil
 		bar.Text:SetPoint("RIGHT", holder, "RIGHT", -right, 0)
 	end
 	if bar.late and not T.Settings.Get("cast.latency") then
@@ -213,13 +274,33 @@ local function attach(holder)
 	arrange(holder)
 end
 
+-- How much a castbar takes above its card, in pixels.
+function HUD.CastRoom()
+	return dp(ABOVE) + T.dpEven(HEIGHT)
+end
+
 -- Once it is known on which side the card has its portrait.
 function HUD.ArrangeCast(card)
 	arrange(card.Castbar.holder)
 end
 
+-- The upper edge of the controller buttons that the castbar has to stand on, in pixels. 0 when it
+-- stands clear of them where it is, as with a mouse.
+function T.Pad.Top()
+	local across, down = HUD.Root:GetSize()
+	local half, high = dp(WIDTH / 2), T.dpEven(HEIGHT)
+	local bottom = (down - high) / 2 + dp(Y)
+	local rise = T.Pad.Rise(T.Pad.Areas(), across / 2 - half, bottom, across / 2 + half, bottom + high, 0)
+	return rise > 0 and bottom + rise - dp(ABOVE) or 0
+end
+
 -- At a large UI size the action bars reach further up, and the castbar makes room.
 local function default()
+	local pad = T.Pad.Top()
+	if pad > 0 then
+		local down, factor = T.Size.Screen()
+		return (pad + dp(ABOVE) + T.dpEven(HEIGHT) / 2 - down / 2) / factor
+	end
 	local bars = T.Bars.Top()
 	local low = bars + ABOVE + HEIGHT / 2
 	if low <= Y then
@@ -253,6 +334,7 @@ local function addLock(bar, top, radius)
 	Controls.Shape(bar.lock, "surfaceContainerHighest", radius)
 	Controls.Glyph(bar.lock, "lock", radius + 4, "onSurface", true):SetPoint("CENTER")
 	bar.lock:SetAlpha(0)
+	bar:AddOverTrack()
 	bar.PostCastInterruptible = showLock
 end
 
@@ -267,6 +349,32 @@ local function addTexts(bar, top, style, timeStyle)
 	Theme.Bind(bar, paint)
 end
 
+local INSIDE = 3
+
+local function arrangeInner(inner)
+	local ground, off = inner:GetParent(), dp(INSIDE)
+	inner:SetPoint("TOPLEFT", ground, "TOPLEFT", off, -off)
+	inner:SetPoint("BOTTOMRIGHT", ground, "BOTTOMRIGHT", -off, off)
+end
+
+-- The lines for what is meant for you and for what is dangerous, which stays in sight inside the other. On a large
+-- card it lies apart: there both can get the same picture, and one would cover the other. The small one has no room
+-- for that between bar and edge, so there it is only thicker. option: the key that turns them on.
+local function addAlert(bar, radius, option, apart)
+	bar.alert = option
+	if apart then
+		local inner = CreateFrame("Frame", nil, bar.ground)
+		inner:SetFrameLevel(bar.ground:GetFrameLevel())
+		T.Size.Bind(inner, arrangeInner)
+		bar.grave = Controls.Outline(inner, "tertiary", radius - INSIDE, 2, 1)
+	else
+		bar.grave = Controls.Outline(bar.ground, "tertiary", radius, 3, 1)
+	end
+	bar.aimed = Controls.Outline(bar.ground, "danger", radius, 2, 2)
+	bar.grave:SetAlpha(0)
+	bar.aimed:SetAlpha(0)
+end
+
 -- always: it does not follow the option of the nameplates.
 function HUD.PlateCast(self, body, always)
 	local holder = CreateFrame("Frame", nil, body)
@@ -276,12 +384,8 @@ function HUD.PlateCast(self, body, always)
 	local top = addGround(holder, bar, 8)
 	addLock(bar, top, 6)
 	addTexts(bar, top, "labelSmall", "labelSmall")
-	-- Inside its edge, so it stays apart from the line around the card above it. The dangerous one
-	-- is thicker and stays in sight inside the other.
-	bar.grave = Controls.Outline(bar.ground, "tertiary", 8, 3, 1)
-	bar.aimed = Controls.Outline(bar.ground, "danger", 8, 2, 2)
-	bar.grave:SetAlpha(0)
-	bar.aimed:SetAlpha(0)
+	-- Inside its edge, so it stays apart from the line around the card above it.
+	addAlert(bar, 8, "plate.castAlert")
 	-- The card of a boss has no room below its castbar.
 	if not always then
 		bar.whom = bar:CreateFontString(nil, "OVERLAY")
@@ -305,13 +409,19 @@ function HUD.Castbar(unitFrame, unit)
 		bar.late:Hide()
 	else
 		addLock(bar, top, 8)
+		addAlert(bar, RADIUS, "cast.alert", true)
 	end
 	addTexts(bar, top, "titleSmall", "labelMedium")
 	unitFrame.Castbar = bar
 	if not own then
 		holder.card = unitFrame
+		bar.PostCastInterrupted = onInterrupt
+		-- oUF listens only after the card is built, so this comes first.
+		unitFrame:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED", hearWho)
+		unitFrame:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP", hearWho)
 		HUD.Bind(holder, attach)
 		return
 	end
 	HUD.Movable(holder, { id = "castbar", words = T.L["Your castbar"], x = 0, upwards = default, stacked = true, width = WIDTH, height = HEIGHT, radius = RADIUS, inside = arrange })
+	T.Pad.OnMoved(holder.mover.update)
 end

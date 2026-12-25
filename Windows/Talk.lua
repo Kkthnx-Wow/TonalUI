@@ -42,21 +42,46 @@ function Talk.Panel(window, left, top, right, bottom)
 	return spot
 end
 
--- Card, title and close button of a window. keep: a picture of the window that stays.
-function Talk.Window(window, y, keep)
+-- The card, the round picture and the title, which is returned and still needs its place.
+-- keep: a picture of the window that stays.
+function Talk.Head(window, keep)
 	local C = T.Character
 	window.NineSlice:SetAlpha(0)
 	Look.Hide(window, keep)
 	Look.Card(window, C.RADIUS)
-	Look.Hide(window.Inset)
-	window.Inset.NineSlice:SetAlpha(0)
 	C.Portrait(window)
 	local title = window.TitleContainer.TitleText
 	title:SetJustifyH("LEFT")
 	title:SetHeight(C.TITLE + 4)
 	Look.Words(title, "onNight", true, C.TITLE)
+	return title
+end
+
+-- The close button in the corner, for windows whose title stands lower.
+function Talk.Close(window)
+	Look.IconButton(window.CloseButton, "close", 16)
+	window.CloseButton:ClearAllPoints()
+	window.CloseButton:SetPoint("TOPRIGHT", -T.Character.EDGE, -2)
+end
+
+-- Card, title and close button of a window. keep: as above.
+function Talk.Window(window, y, keep)
+	Talk.Head(window, keep)
+	Look.Hide(window.Inset)
+	window.Inset.NineSlice:SetAlpha(0)
 	Talk.Title(window, y)
 	Look.IconButton(window.CloseButton, "close", 16)
+end
+
+-- For a map, which has square corners and reaches the sides of its window. So the card reaches a
+-- little further, or the corners would show outside its round ones.
+function Talk.MapCard(window)
+	local C = T.Character
+	local spot = CreateFrame("Frame", nil, window)
+	spot:SetPoint("TOPLEFT", -C.EDGE, 0)
+	spot:SetPoint("BOTTOMRIGHT", C.EDGE, -C.EDGE)
+	spot:SetFrameLevel(window:GetFrameLevel())
+	Look.Card(spot, C.RADIUS, window)
 end
 
 function Talk.Texts(role, ...)

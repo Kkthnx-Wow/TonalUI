@@ -180,18 +180,23 @@ local function hideNotes()
 end
 
 -- Two things hang on the game's menu and would go away with it: the button of an answered
--- ticket and the frame rate. Both go below the left end of the status bar.
+-- ticket and the frame rate. Both go below the left end of the status bar, and with a controller
+-- beside the game's box with hints.
+local function fromLeft()
+	return 8 + T.Pad.HintsReach()
+end
+
 local function keepTicket()
 	local ticket = _G.HelpOpenWebTicketButton
 	if ticket then
 		ticket:ClearAllPoints()
-		ticket:SetPoint("TOPLEFT", Shell.Bar, "BOTTOMLEFT", 8, -32)
+		ticket:SetPoint("TOPLEFT", Shell.Bar, "BOTTOMLEFT", fromLeft(), -32)
 	end
 end
 
 local function keepFrameRate(frame)
 	frame:ClearAllPoints()
-	frame:SetPoint("TOPLEFT", Shell.Bar, "BOTTOMLEFT", 8, -8)
+	frame:SetPoint("TOPLEFT", Shell.Bar, "BOTTOMLEFT", fromLeft(), -8)
 end
 
 local function keepOthers()
@@ -203,6 +208,15 @@ local function keepOthers()
 	if _G.FramerateFrame then
 		hooksecurefunc(_G.FramerateFrame, "UpdatePosition", keepFrameRate)
 		keepFrameRate(_G.FramerateFrame)
+	end
+	-- The box comes once the game has loaded its settings.
+	if T.Pad.On() then
+		EventUtil.ContinueOnVariablesLoaded(function()
+			keepTicket()
+			if _G.FramerateFrame then
+				keepFrameRate(_G.FramerateFrame)
+			end
+		end)
 	end
 end
 

@@ -68,6 +68,27 @@ test("folded, the card is as high as the head", function()
 	equal(client.errors[1], nil)
 end)
 
+-- The shadow is 28 dp round at size 1, and in this client a unit of the window is a pixel.
+test("the shadow is never less round than the card, at any scale", function()
+	local client, T = start({ ["size.scale"] = 0.8 })
+	local window = client:meter(ROWS)
+	local shadow
+	for _, part in ipairs(window.children) do
+		for _, child in ipairs(part.children) do
+			if child.isFrame and child.owner == part then shadow = child end
+		end
+	end
+	for _, scale in ipairs({ 0.8, 1.4, 1 }) do
+		T.Settings.Set("size.scale", scale)
+		local round = 28 * shadow.size * scale
+		assert(round >= 12 - 0.01, scale .. ": " .. round)
+		-- The place is what is drawn: it has to follow in the same pass.
+		near(window:GetLeft() - shadow:GetLeft(), T.dp(T.Media.ShadowReach * shadow.size), 0.01, "at " .. scale)
+	end
+	near(shadow.size, 0.5, 0.001)
+	equal(client.errors[1], nil)
+end)
+
 test("a second window and the list of spells are dressed too", function()
 	local client, _, env = start()
 	client:meter(ROWS)

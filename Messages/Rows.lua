@@ -3,6 +3,7 @@ local M = T.Messages
 local R = {}
 M.Rows = R
 
+-- After this many seconds a message of the same person begins a new group.
 local GROUP_GAP = 300
 local max = math.max
 

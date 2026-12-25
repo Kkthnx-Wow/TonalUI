@@ -12,6 +12,7 @@ return function(_, client, env)
 	panel.Background = pic(panel, "GM-bg")
 	local display = child(panel, "Frame", "CompactRaidFrameManagerDisplayFrame"); display:SetAllPoints(panel); display:Hide()
 	panel.displayFrame = display
+	client.focusGlow(panel)
 	panel.toggleButtonForward, panel.toggleButtonBack = at(button(panel, 16, 35), "RIGHT", -7, 0), at(button(panel, 16, 35), "RIGHT", -7, -20)
 	display.label, display.memberCountLabel = at(words(display, "RAID"), "TOPLEFT", 10, -15), at(words(display, "10/10"), "TOPRIGHT", -30, -15)
 	local function dropdown(width) local d = button(display, width, 25); d.Text = words(d, "Party"); at(d.Text, "LEFT", 8, 0); return d end
@@ -53,7 +54,7 @@ return function(_, client, env)
 	B.button(bottom, "CompactRaidFrameManagerLeaveInstanceGroupButton", "Leave Instance Group", 160, 24)
 
 	-- The game may touch its protected panel in combat too.
-	local function game(fn) local now = client.combat; client.combat = false; fn(); client.combat = now end
+	local function game(fn) client:asGame(fn) end
 	local state = {}
 	function env.CompactRaidFrameManager_UpdateRaidIcons()
 		for i = 1, 8 do

@@ -241,20 +241,7 @@ local function route()
 	end
 end
 
--- The hint shows once a session: the player can switch devices again and again.
-local toldReload = false
-
-local function onEvent(_, event)
-	if event == "INPUT_DEVICE_INTERFACE_TRANSITION" then
-		if not toldReload and InputUtil.IsGamepadUIEnabled() then
-			toldReload = true
-			-- A card, not a chat line: the player did not ask. A click reloads.
-			if T.Notify then
-				T.Notify.Post({ kind = "reload", icon = "restart_alt", title = L["Reload for a controller"], text = L["Type /reload to use the game's bars for a controller."], open = ReloadUI })
-			end
-		end
-		return
-	end
+local function onEvent()
 	for _, bar in pairs(Bars.List) do
 		for i, button in ipairs(bar.buttons) do
 			Bars.ShowKey(button, bar.def.binding .. i)
@@ -376,7 +363,7 @@ function Bars.Wanted()
 		return false
 	end
 	-- The game has other bars for a controller.
-	return T.Settings.Get("bars.on") and not InputUtil.IsGamepadUIEnabled()
+	return T.Settings.Get("bars.on") and not T.Pad.On()
 end
 
 HUD.Part(function()
@@ -403,6 +390,5 @@ HUD.Part(function()
 	Bars.DressBags()
 	Bars.PlaceGame()
 	watcher:RegisterEvent("UPDATE_BINDINGS")
-	watcher:RegisterEvent("INPUT_DEVICE_INTERFACE_TRANSITION")
 	watcher:SetScript("OnEvent", onEvent)
 end)

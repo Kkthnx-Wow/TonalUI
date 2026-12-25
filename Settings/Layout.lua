@@ -5,6 +5,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, L, dp = T.Controls, T.L, T.dp
 local ipairs, ceil, floor, max = ipairs, math.ceil, math.floor, math.max
 
@@ -30,6 +31,10 @@ local function arrangeColumn(self, width)
 			item:SetPoint("TOPLEFT", side, -y)
 			item:SetSize(room, height)
 			y = y + height
+		end
+		if item.off then
+			-- See Window.Open: hidden is not enough with a controller.
+			item:ClearAllPoints()
 		end
 		item:SetShown(not item.off)
 	end
@@ -203,6 +208,7 @@ local function toggleRow(parent, def, beside)
 		switch:Hold(false)
 	end)
 	switch:EnableMouse(false)
+	T.Steer.Skip(switch)
 	row.Refresh = function(_, instant)
 		switch:Set(isToggled(def), instant)
 	end
@@ -294,9 +300,49 @@ local function choiceRow(parent, def)
 	return row
 end
 
+-- For words the player types. They count on Enter or when the cursor leaves the field.
+local function arrangeWords(self, width)
+	local pad = dp(16)
+	self.field:SetPoint("TOPLEFT", pad, -dp(8))
+	self.field:SetWidth(width - 2 * pad)
+	local height = self.field:Arrange(width - 2 * pad)
+	self.field:SetHeight(height)
+	return dp(8) + height + dp(12)
+end
+
+local function wordsRow(parent, def)
+	local row = CreateFrame("Frame", nil, parent)
+	local function keep(words)
+		if T.Options.Clean(def, words) == nil then
+			row.field:SetProblem(T.L["Only letters, digits, spaces and commas"])
+		else
+			T.Settings.Set(def.key, words)
+		end
+	end
+	row.field = Controls.TextField(row, {
+		label = def.name,
+		hint = def.desc,
+		letters = 100,
+		surface = "surfaceContainerHigh",
+		onLeave = keep,
+		onCommit = function()
+			row.field.box:ClearFocus()
+		end,
+	})
+	Controls.AddFlash(row, 12)
+	row.Refresh = function(self)
+		local focus = self.field.box:HasFocus()
+		if issecretvalue(focus) or not focus and not self.field.problem then
+			self.field:SetText(T.Settings.Get(def.key))
+		end
+	end
+	row.Arrange = arrangeWords
+	return row
+end
+
 Layout.Toggle = toggleRow
 
-local BUILDERS = { toggle = toggleRow, range = rangeRow, choice = choiceRow }
+local BUILDERS = { toggle = toggleRow, range = rangeRow, choice = choiceRow, words = wordsRow }
 
 -- Adds a row for an option to a card, and tells the page about it.
 function Layout.Option(page, card, key)
@@ -323,13 +369,14 @@ function Layout.Options(page, column, words, keys, needs)
 	end
 end
 
--- A button that is only there while something waits for a reload.
-function Layout.Reload(page, column)
+-- A button that is only there while something waits for a reload. name: where the page keeps it, for a
+-- second one that the page shows and hides itself.
+function Layout.Reload(page, column, name)
 	local flow = column:Add(Layout.Flow(column), 16)
 	flow:Add(Controls.Button(flow, "filled", T.L["Reload to apply"], function()
 		ReloadUI()
 	end))
-	page.reload = flow
+	page[name or "reload"] = flow
 end
 
 function Layout.RefreshReload(page)

@@ -56,7 +56,7 @@ test("an interrupt is not shown on the next target, a running cast is", function
 	local bar = T.HUD.Frames.target.Castbar
 	client:cast("Shadow Bolt", 2, false, "target", true)
 	client:endCast("INTERRUPTED", "target")
-	equal(bar.Text.text, "Interrupted")
+	equal(bar.Text.text, "Interrupted by Seriane Vale")
 	equal(bar.lock.alpha, 0)
 	client:target(creature({ name = "Other" }))
 	equal(bar:IsVisible(), false)

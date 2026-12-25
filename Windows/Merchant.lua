@@ -24,27 +24,42 @@ local GOODS, OFFERS = 12, 7
 -- Tabs below a window, also for the mail
 -- ---------------------------------------------------------------------------
 
-local pills = {}
+local pills, sizes = {}, {}
 
--- The game moves the words of a tab up and down with its own picture.
+-- The game moves the words of a tab up and down with its own picture. The open tab is a disabled button.
 local function refreshTab(tab)
-	local pill = pills[tab]
+	local pill, size = pills[tab], sizes[tab]
 	if pill then
 		local open = tab.LeftActive:IsShown()
 		pill:SetShown(open)
-		tab:SetNormalFontObject(Look.Font("onNightVariant", Talk.WORDS))
-		tab:SetHighlightFontObject(Look.Font("onNight", Talk.WORDS))
-		tab:SetDisabledFontObject(Look.Font(open and "onNight" or "nightFaint", Talk.WORDS))
+		tab:SetNormalFontObject(Look.Font("onNightVariant", size))
+		tab:SetHighlightFontObject(Look.Font("onNight", size))
+		tab:SetDisabledFontObject(Look.Font(open and "onNight" or "nightFaint", size))
 		tab.Text:SetPoint("CENTER", tab, "CENTER", 0, 0)
 	end
 end
 
-function Talk.Tabs(window, tabs)
+-- One tab with words, on a pill while it is open. height: of the pill. size: of the words. inset: how
+-- far the pill stays from the sides of the tab.
+function Talk.Pill(tab, height, size, inset)
 	if not next(pills) then
 		for _, name in ipairs({ "PanelTemplates_SelectTab", "PanelTemplates_DeselectTab", "PanelTemplates_SetDisabledTabState" }) do
 			hooksecurefunc(name, refreshTab)
 		end
 	end
+	inset = inset or 0
+	Look.Hide(tab)
+	local spot = CreateFrame("Frame", nil, tab)
+	spot:SetPoint("LEFT", inset, 0)
+	spot:SetPoint("RIGHT", -inset, 0)
+	spot:SetHeight(height)
+	pills[tab], sizes[tab] = Look.Shape(tab, "nightContainer", height / 2), size
+	pills[tab]:SetAllPoints(spot)
+	Look.Press(tab, Look.Light(tab, height / 2, spot))
+	refreshTab(tab)
+end
+
+function Talk.Tabs(window, tabs)
 	local rail = CreateFrame("Frame", nil, window)
 	rail:SetPoint("TOPLEFT", tabs[1], "TOPLEFT", -GAP, 0)
 	rail:SetPoint("BOTTOMRIGHT", tabs[#tabs], "BOTTOMRIGHT", GAP, 0)
@@ -57,15 +72,7 @@ function Talk.Tabs(window, tabs)
 		else
 			tab:SetPoint("TOPLEFT", tabs[i - 1], "TOPRIGHT", GAP, 0)
 		end
-		Look.Hide(tab)
-		local spot = CreateFrame("Frame", nil, tab)
-		spot:SetPoint("LEFT")
-		spot:SetPoint("RIGHT")
-		spot:SetHeight(PILL)
-		pills[tab] = Look.Shape(tab, "nightContainer", PILL / 2)
-		pills[tab]:SetAllPoints(spot)
-		Look.Press(tab, Look.Light(tab, PILL / 2, spot))
-		refreshTab(tab)
+		Talk.Pill(tab, PILL, Talk.WORDS)
 	end
 end
 

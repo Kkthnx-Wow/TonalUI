@@ -14,16 +14,30 @@ local GAP, LINE = 4, 2
 local DEBUFFS, BUFFS = { key = "debuffs", filter = "HARMFUL", harmful = true }, { key = "buffs", filter = "HELPFUL" }
 -- The game's own filter for the heals over time you cast yourself.
 local HOTS = { key = "hots", filter = "HELPFUL|PLAYER|RAID_IN_COMBAT", option = "group.hots" }
+-- Buffs of anybody that a healer has to know of: whom a shield protects already, and who is safe from fear or gets
+-- mana back. The container compares IDs, so every rank is here. Where they come from: tests/test_signs.lua.
+local SHIELDS = { [17] = true, [592] = true, [600] = true, [3747] = true, [6065] = true, [6066] = true, [10898] = true, [10899] = true, [10900] = true, [10901] = true }
+local WARDS = { [6346] = true, [29166] = true }
+HUD.Watched = { shield = SHIELDS, ward = WARDS }
+-- While those show, your own are not shown a second time among your heals.
+HOTS.except = { "group.watch", {} }
+for _, list in pairs(HUD.Watched) do
+	for id in pairs(list) do
+		HOTS.except[2][id] = true
+	end
+end
 -- The line around a card in the color of a debuff: how thick, and how far it reaches past the card.
--- It leaves the inner half of the line for threat in sight.
+-- The line for threat is as large and lies on it, so only one of the two is seen (addThreat in States.lua).
 local EDGE, PAST = 3, 2
+HUD.EDGE, HUD.PAST = EDGE, PAST
 
 -- What a kind of card shows. count: how many of each group, which is also the length of a row.
 -- point, to, x and y: where the icons start on the card. slots: single icons in a place of their
 -- own on the card, with the same fields. A slot with edge, the radius of its card, also colors the
 -- line around the card, and with bare it does only that. faceless: the slot stands on the portrait,
 -- and this is its place on a card without one. plain: no texts, for small icons.
--- without, in a group: an option, and what its filter also leaves out while that is on.
+-- without, in a group: an option, and what its filter also leaves out while that is on. except: the same with IDs of
+-- spells. spells, in a slot: the only IDs it shows, and only for those who heal.
 -- ringRole: a line around the icon in a color of ours, for a slot that is no debuff.
 -- timed: a slot with the seconds left on it. asRow: a slot as large as the icons of the row. spare():
 -- how many places at the end of the row are left for slots.
@@ -41,25 +55,41 @@ local KINDS = {
 	-- Side by side, the next card stands beside a card, so they go below it.
 	partyBelow = { size = 28, radius = 4, across = HUD.PARTY, groups = { DEBUFFS }, point = "TOPLEFT", to = "BOTTOMLEFT", x = 0, y = -8 },
 	-- RAID leaves only what the player can remove. Radius 3: the corners that Media.ClipIcon cuts
-	-- are 9/64 of the icon, which is 2.5 here.
+	-- are 9/64 of the icon, which is 2.5 here. y: it ends where the health bar begins on a card with a line
+	-- of mana (arrangeCompact in Card.lua).
 	raid = { groups = {}, slots = {
-		{ key = "removable", filter = "HARMFUL|RAID", harmful = true, edge = 8, size = 18, radius = 3, point = "TOPRIGHT", to = "TOPRIGHT", x = -4, y = -4 },
+		{ key = "removable", filter = "HARMFUL|RAID", harmful = true, edge = 8, size = 18, radius = 3, point = "TOPRIGHT", to = "TOPRIGHT", x = -4, y = -3 },
 	} },
 	-- What helps a member: your heals over time across the lower edge of the card, and a big
 	-- defensive. They end before the next card begins.
+	-- partyHelp: the watched buffs stand in the same row, from where the bars begin. Without a portrait they stand
+	-- right of the place that the raid marker of the next card takes.
 	partyHelp = { size = 16, radius = 3, count = 4, plain = true, leftwards = true, groups = { HOTS }, point = "TOPRIGHT", to = "TOPRIGHT", x = -16, y = -42, slots = {
 		{ key = "defensive", filter = "HELPFUL|BIG_DEFENSIVE", option = "group.defensive", size = 24, radius = 3, point = "CENTER", to = "CENTER", x = 0, y = 0,
 			-- Left of the health number, above the bar.
 			faceless = { size = 18, radius = 3, point = "TOPRIGHT", to = "TOPRIGHT", x = -48, y = -4 } },
+		{ key = "shield", filter = "HELPFUL", spells = SHIELDS, option = "group.watch", size = 16, radius = 3, point = "TOPLEFT", to = "TOPRIGHT", x = 10, y = -34,
+			faceless = { size = 16, radius = 3, point = "TOPLEFT", to = "TOPLEFT", x = 44, y = -42 } },
+		{ key = "ward", filter = "HELPFUL", spells = WARDS, option = "group.watch", size = 16, radius = 3, point = "TOPLEFT", to = "TOPRIGHT", x = 30, y = -34,
+			faceless = { size = 16, radius = 3, point = "TOPLEFT", to = "TOPLEFT", x = 64, y = -42 } },
 	} },
-	-- The defensive stands left of the debuff, where it hides the end of a long name and no health.
-	raidHelp = { size = 12, radius = 2, count = 3, plain = true, leftwards = true, groups = { HOTS }, point = "TOPRIGHT", to = "TOPRIGHT", x = -4, y = -30, slots = {
-		{ key = "defensive", filter = "HELPFUL|BIG_DEFENSIVE", option = "group.defensive", size = 18, radius = 3, point = "TOPRIGHT", to = "TOPRIGHT", x = -24, y = -4 },
+	-- The defensive stands left of the debuff, where it hides the end of a long name and no health. The heals
+	-- hang on the lower edge, because raid cards differ in height. Across from them the watched buffs, each always
+	-- in the same place. The raid marker of the next card just fits between the two (HUD.GroupStates).
+	raidHelp = { size = 12, radius = 2, count = 3, plain = true, leftwards = true, groups = { HOTS }, point = "TOPRIGHT", to = "BOTTOMRIGHT", x = -4, y = 10, slots = {
+		{ key = "defensive", filter = "HELPFUL|BIG_DEFENSIVE", option = "group.defensive", size = 18, radius = 3, point = "TOPRIGHT", to = "TOPRIGHT", x = -24, y = -3 },
+		{ key = "shield", filter = "HELPFUL", spells = SHIELDS, option = "group.watch", size = 12, radius = 2, point = "TOPLEFT", to = "BOTTOMLEFT", x = 4, y = 10 },
+		{ key = "ward", filter = "HELPFUL", spells = WARDS, option = "group.watch", size = 12, radius = 2, point = "TOPLEFT", to = "BOTTOMLEFT", x = 18, y = 10 },
 	} },
 }
 
--- Who can heal over time. A group costs ten buttons for every card, so nobody else gets them.
+-- Who can heal, and heal over time. A group costs ten buttons for every card, so nobody else gets them.
 local HEALERS = { PRIEST = true, DRUID = true, SHAMAN = true, PALADIN = true }
+
+-- Whether raid cards show watched buffs now.
+function HUD.Watches()
+	return T.Settings.Get("group.watch") and HEALERS[select(2, UnitClass("player"))] or false
+end
 
 local skins, containers = {}, {}
 
@@ -91,6 +121,12 @@ function HUD.AuraSize(kind)
 		kind:refresh()
 	end
 	return (measure(kind))
+end
+
+-- How far rows of icons below a large card reach, in pixels. One row, unless rows says more.
+function HUD.FirstRow(rows)
+	rows = rows or 1
+	return dp(-KINDS.large.y) + rows * measure(KINDS.large) + (rows - 1) * dp(GAP)
 end
 
 local function kindOf(container)
@@ -215,6 +251,13 @@ local function filterOf(group)
 	return without and T.Settings.Get(without[1]) and group.filter .. without[2] or group.filter
 end
 
+-- The IDs a group leaves out now, as the container wants them. nil for none: an empty table would make the game
+-- look at every aura once more.
+local function exceptOf(group)
+	local except = group.except
+	return except and T.Settings.Get(except[1]) and { excludeSpellIDs = except[2] } or nil
+end
+
 -- What the player turned off.
 local function fitOptions(container)
 	for _, group in ipairs(container.shows) do
@@ -224,8 +267,14 @@ local function fitOptions(container)
 		if group.without then
 			container:SetAuraGroupFilterString(group.key, filterOf(group))
 		end
+		if group.except then
+			container:SetAuraGroupCandidateFilters(group.key, exceptOf(group))
+		end
+		if group == BUFFS and container.brief ~= nil then
+			container:SetAuraGroupEnabled(group.key, not container.brief)
+		end
 	end
-	for _, slot in ipairs(container.kind.slots or {}) do
+	for _, slot in ipairs(container.slotted) do
 		if slot.option then
 			container:SetAuraSlotEnabled(slot.key, T.Settings.Get(slot.option))
 		end
@@ -383,11 +432,11 @@ local function build(button, container, harmful, slot)
 end
 
 -- Without those the player's class can never fill.
-local function groupsOf(kind)
-	local list = {}
-	for _, group in ipairs(kind.groups) do
-		if group ~= HOTS or HEALERS[select(2, UnitClass("player"))] then
-			list[#list + 1] = group
+local function usable(parts)
+	local list, heals = {}, HEALERS[select(2, UnitClass("player"))]
+	for _, part in ipairs(parts or {}) do
+		if heals or part ~= HOTS and not part.spells then
+			list[#list + 1] = part
 		end
 	end
 	return list
@@ -395,7 +444,8 @@ end
 
 local function create(card, unit, kind, name)
 	local container = CreateFrame("AuraContainer", nil, card, "CustomAuraContainerTemplate")
-	container.card, container.kind, container.shows = card, kind, groupsOf(kind)
+	container.card, container.kind, container.shows = card, kind, usable(kind.groups)
+	container.slotted = usable(kind.slots)
 	if kind.refresh then
 		kind:refresh()
 	end
@@ -409,6 +459,7 @@ local function create(card, unit, kind, name)
 				build(button, container, group.harmful)
 			end,
 			layout = layout(kindOf(container)),
+			candidateFilters = exceptOf(group),
 		})
 	end
 	if kind.enchants then
@@ -423,8 +474,9 @@ local function create(card, unit, kind, name)
 		container:SetItemEnchantmentLayout(layout(kind))
 	end
 	-- Groups make ten buttons each, a slot only one. With 40 cards that matters.
-	for _, slot in ipairs(kind.slots or {}) do
+	for _, slot in ipairs(container.slotted) do
 		container:AddAuraSlot(slot.key, slot.filter, {
+			candidateFilters = slot.spells and { includeSpellIDs = slot.spells } or nil,
 			initializeFrame = function(button)
 				build(button, container, slot.harmful, slot)
 			end,
@@ -469,6 +521,20 @@ function HUD.UpdateAuras(card)
 	end
 	if card.help then
 		follow(card.help, card.unit)
+	end
+end
+
+-- Whether a large card shows its debuffs only, which never fill more than one row.
+function HUD.DebuffsOnly(card, only)
+	local container = card.auras
+	if container and (container.brief or false) ~= only then
+		container.brief = only
+		if locked() then
+			everything = true
+			wait()
+		else
+			fitOptions(container)
+		end
 	end
 end
 

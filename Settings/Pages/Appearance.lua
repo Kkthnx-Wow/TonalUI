@@ -6,18 +6,6 @@ local _, T = ...
 
 local Controls, Layout, L = T.Controls, T.Layout, T.L
 
-local function classColor()
-	local _, class = UnitClass("player")
-	local color = RAID_CLASS_COLORS[class]
-	return color and T.Color.ToHex(color.r, color.g, color.b)
-end
-
-local function useColor(hex)
-	-- The color first, so the theme does not pass through the old custom color.
-	T.Settings.Set("theme.color", hex)
-	T.Settings.Set("theme.seed", "custom")
-end
-
 local function build(page, column)
 	column:Add(Layout.Header(column, L["Color"]))
 	local card = column:Add(Layout.Card(column, 16, 16, 16))
@@ -27,8 +15,8 @@ local function build(page, column)
 	}, function(value)
 		T.Settings.Set("theme.seed", value)
 	end))
-	page.swatches = card:Add(Controls.Swatches(card, useColor))
-	page.picker = card:Add(Controls.ColorPicker(card, "surfaceContainerHigh", useColor))
+	page.swatches = card:Add(Controls.Swatches(card, T.Theme.UseColor))
+	page.picker = card:Add(Controls.ColorPicker(card, "surfaceContainerHigh", T.Theme.UseColor))
 
 	-- Search results for either color option lead to this card.
 	local glow = Controls.Shape(card, "primary", 12, "BORDER")
@@ -54,7 +42,7 @@ local function refresh(page)
 	local seed, color = T.Settings.Get("theme.seed"), T.Settings.Get("theme.color")
 	local custom = seed == "custom"
 	page.choice:Set(seed)
-	page.swatches:Set(custom and color or classColor())
+	page.swatches:Set(custom and color or T.Theme.ClassColor())
 	page.picker.off = not custom
 	page.picker:Set(color)
 end

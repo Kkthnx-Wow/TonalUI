@@ -87,6 +87,24 @@ end
 -- put away at the edge of the screen. So the stack stands above the card, and above the world
 -- refresh warning while that shows. With no room above, it starts below the card.
 local LOW = 64
+-- How wide a toast is, in units of the game (BNet.xml, SocialToastTemplate).
+local WIDE = 250
+
+-- With a large scale the card of the pet can stand where the toasts would. They go above it then.
+local function clearOfPet(card, cardScale, away, scale)
+	local pet = _G.TonalUIPet
+	local left = pet and pet:GetLeft()
+	if not left or issecretvalue(left) then
+		return away
+	end
+	local petScale, from = Bars.Scaled(pet), card:GetTop() * cardScale + away
+	local x = card:GetLeft() * cardScale
+	local over = pet:GetTop() * petScale + dp(GAP)
+	if left * petScale < x + WIDE * scale and pet:GetRight() * petScale > x and from < over and from + dp(LOW) > pet:GetBottom() * petScale then
+		return away + over - from
+	end
+	return away
+end
 
 local function placeStack()
 	local stack, card = _G.ChatAlertFrame, Chat.Card(ChatFrame1)
@@ -95,15 +113,16 @@ local function placeStack()
 	end
 	local scale, cardScale = Bars.Scaled(stack), Bars.Scaled(card)
 	local warning = _G.ShardTransferImminentFrame
-	local away = Chat.InputReach() + dp(GAP)
+	local away = Chat.InputReach(true) + dp(GAP)
 	if warning and warning:IsShown() and warning:GetTop() then
 		away = warning:GetTop() * Bars.Scaled(warning) - card:GetTop() * cardScale + dp(GAP)
 	end
+	away = clearOfPet(card, cardScale, away, scale)
 	stack:ClearAllPoints()
 	if card:GetTop() * cardScale + away + dp(LOW) <= HUD.Root:GetHeight() then
 		stack:SetPoint("BOTTOMLEFT", card, "TOPLEFT", 0, away / scale)
 	else
-		stack:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, -(away + dp(LOW)) / scale)
+		stack:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, -(max(away, Chat.InputReach() + dp(GAP)) + dp(LOW)) / scale)
 	end
 end
 
@@ -116,7 +135,7 @@ local function dressText(text)
 	Theme.Bind(text, paintText)
 end
 
--- Above the typing field, or below the chat where there is no room.
+-- Above the chat and its typing field, or below both where there is no room.
 local function place()
 	local frame, fold = _G.ShardTransferImminentFrame, _G.ShardTransferImminentMinimizeButton
 	local card = Chat.Card(ChatFrame1)
@@ -124,7 +143,7 @@ local function place()
 		return
 	end
 	local scale = Bars.Scaled(frame)
-	local away = Chat.InputReach() + dp(GAP)
+	local away = Chat.InputReach(true) + dp(GAP)
 	local top = card:GetTop()
 	local above = not top or top * Bars.Scaled(card) + away + frame:GetHeight() * scale <= HUD.Root:GetHeight()
 	local x = fold:GetWidth() + dp(GAP) / scale
@@ -132,7 +151,7 @@ local function place()
 	if above then
 		frame:SetPoint("BOTTOMLEFT", card, "TOPLEFT", x, away / scale)
 	else
-		frame:SetPoint("TOPLEFT", card, "BOTTOMLEFT", x, -away / scale)
+		frame:SetPoint("TOPLEFT", card, "BOTTOMLEFT", x, -(Chat.InputReach() + dp(GAP)) / scale)
 	end
 	fold:ClearAllPoints()
 	fold:SetPoint("RIGHT", frame, "LEFT", -dp(GAP) / scale, 0)
@@ -165,6 +184,8 @@ HUD.Part(function()
 	local friend = _G.BNToastFrame
 	if friend then
 		dressFriend(friend)
+		-- The card of the pet is placed after this file ran.
+		friend:HookScript("OnShow", placeStack)
 		if friend.CloseButton then
 			HUD.Strip(friend.CloseButton)
 			addIcon(friend.CloseButton, "close", 14)

@@ -8,10 +8,10 @@ local _, T = ...
 
 local HUD, Look, Media, Theme, Controls = T.HUD, T.Look, T.Media, T.Theme, T.Controls
 local WHITE = "Interface\\Buttons\\WHITE8X8"
-local ipairs, hooksecurefunc = ipairs, hooksecurefunc
+local ipairs, max, hooksecurefunc = ipairs, math.max, hooksecurefunc
 
--- RADIUS in dp for the cards. The rest in the game's units: BAR is the corner of a row, SMALL
--- the size of the buttons in the head, GLYPH that of their icons.
+-- In the game's units. RADIUS: the corners of a card. BAR: those of a row. SMALL: the buttons in
+-- the head, GLYPH: their icons. WORDS: the room beside the words of a row and of the head.
 local RADIUS, BAR, SMALL, GLYPH, WORDS = 12, 4, 22, 16, 8
 -- Between a window and the list that opens beside it.
 local GAP = 6
@@ -84,6 +84,20 @@ end
 -- Windows
 -- ---------------------------------------------------------------------------
 
+-- The corners of the card in dp, as the shadow wants them. The card does not grow with our scale.
+local function round(card)
+	local _, dot = T.Size.Screen()
+	return RADIUS * T.Bars.Scaled(card:GetParent()) / dot
+end
+
+-- The shadow at level 2 as in Controls.Elevate: its smallest size, and its corners at full size.
+local SHADOW, SHADOW_ROUND = 0.5, 28
+
+-- Runs before the shadow draws itself again, because the card was bound first.
+local function fitCard(card)
+	card.shadow.size = max(SHADOW, round(card) / SHADOW_ROUND)
+end
+
 -- The card is drawn on the window itself: its level is so low that a frame below it would meet
 -- its own shadow.
 local function newCard(window)
@@ -91,7 +105,8 @@ local function newCard(window)
 	local shape = Look.Shape(window, "night", RADIUS, "BACKGROUND", -8)
 	shape:SetAllPoints(card)
 	HUD.Veil(shape)
-	Controls.Elevate(card, 2, RADIUS)
+	card.shadow = Controls.Elevate(card, 2, round(card))
+	card.fit = fitCard
 	return card
 end
 

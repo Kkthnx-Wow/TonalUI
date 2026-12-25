@@ -8,7 +8,7 @@ return function(Fake, client, env)
 	env.C_NamePlateManager = { SetNamePlateHitTestInsets = nothing }
 	env.UnitNameplateShowsWidgetsOnly, env.UnitIsGameObject = function(t) return client.units[t].widgets or false end, function() return false end
 	env.UnitCanAttack = function(_, t) return not client.units[t].friend end
-	env.UnitGroupRolesAssigned = function() return client.role or "NONE" end
+	env.UnitGroupRolesAssigned = function(t) return client.hideRoles and Fake.hide("HEALER") or client.units[t] and client.units[t].role or client.role or "NONE" end
 	env.IsInGroup = env.IsInGroup or function() return client.group ~= nil end
 	-- client.stance: in the stance of a tank without the role.
 	env.PlayerUtil = { IsPlayerEffectivelyTank = function() return client.stance or env.UnitGroupRolesAssigned("player") == "TANK" end }

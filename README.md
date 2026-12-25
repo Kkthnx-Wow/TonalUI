@@ -36,6 +36,10 @@ Character, bags, bank, spellbook, talents, professions, quest log, map, mail, me
 
 ![Character window and bags](docs/images/windows.jpg)
 
+### With a controller
+
+The game's controller buttons, hints and wheels get the same look, and the chat, map, status bar and quest list make room for them. You walk through TonalUI's own windows with the d-pad.
+
 ## Install
 
 1. Download the zip from [CurseForge](https://www.curseforge.com/wow/addons/tonalui).

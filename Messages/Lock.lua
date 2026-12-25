@@ -10,6 +10,7 @@ local REPLAY = true
 local CHAT = Enum.AddOnRestrictionType.Chat
 local INACTIVE = Enum.AddOnRestrictionState.Inactive
 
+-- In seconds.
 local SECOND_TRY = 5
 
 local SENT = M.Identity.SENT
@@ -107,9 +108,9 @@ local function replay(lastTry)
 	local i, lost = 1, false
 	while waiting[i] do
 		local line = waiting[i]
-		local ok, id, text, name, guid
+		local ok, id, text
 		if REPLAY then
-			ok, id, text, name, guid = pcall(readBack, line)
+			ok, id, text = pcall(readBack, line)
 		end
 		if ok and id then
 			table.remove(waiting, i)

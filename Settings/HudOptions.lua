@@ -40,6 +40,14 @@ local function choice(page, key, values, labels, name, desc, how, default)
 	add({ key = key, type = "choice", values = values, labels = labels, default = default or values[1], page = page, name = name, desc = desc, [how] = true })
 end
 
+local function whole(value)
+	return ("%d"):format(value)
+end
+
+local function slider(page, key, least, most, step, default, name, desc)
+	add({ key = key, type = "range", min = least, max = most, step = step, default = default, page = page, name = name, desc = desc, show = whole, late = true, hud = true })
+end
+
 toggle("frames", "frame.player", L["Player"], OWN, "reload")
 toggle("frames", "frame.target", L["Target"], OWN, "reload")
 toggle("frames", "frame.targettarget", L["Target of target"], L["Needs the target card. The game's own only shows when Target is off"], "reload")
@@ -51,6 +59,8 @@ choice("frames", "class.style", { "bold", "color", "white" }, { L["Bold"], L["Co
 toggle("frames", "frame.auras", L["Buffs and debuffs"], L["Shown below target and focus"], "hud")
 toggle("frames", "frame.totems", L["Totems"], L["For shamans: which ones stand and for how long, above your card"], "hud")
 toggle("frames", "frame.mana", L["Mana in a form"], L["For druids: a third bar on your card"], "hud")
+toggle("frames", "frame.manaRule", L["Five-second rule"], L["For classes with mana: a mark on your mana bar runs until mana comes back at its full rate"], "hud")
+toggle("frames", "frame.threat", L["Threat"], L["In a group: how near you are to drawing the target's attention, or how far ahead of the next when you have it"], "hud")
 toggle("frames", "frame.power", L["Power as a number"], L["Adds mana, rage or energy next to its bar"], "hud", false)
 choice("frames", "frame.health", HEALTH, HEALTH_LABELS, L["Your health"], L["What the text on your card shows"], "hud")
 choice("frames", "frame.healthTarget", HEALTH, HEALTH_LABELS, L["Health of target and focus"], L["What the text on their cards shows"], "hud", "percent")
@@ -65,13 +75,40 @@ toggle("groups", "boss.on", L["Bosses"], OWN, "reload")
 toggle("groups", "group.self", L["Show yourself"], L["Adds your own card to the party"], "hud", false)
 toggle("groups", "group.portrait", L["Portrait"], L["Shows the face"], "hud")
 choice("groups", "group.class", CLASS, CLASS_LABELS, L["Class icon"], L["On the cards of the party"], "hud")
+toggle("groups", "group.role", L["Role icon"], L["Before the name of tanks and healers"], "hud")
 toggle("groups", "group.fade", L["Fade when out of range"], L["Dims the cards of members who are too far away"], "hud")
 toggle("groups", "group.dispel", L["Color of removable debuffs"], L["Outlines the card in the color of a debuff you can remove"], "hud")
 toggle("groups", "group.hots", L["Your heals over time"], L["Shown on the lower edge of the card, for classes that have them"], "hud")
 toggle("groups", "group.defensive", L["Big defensives"], L["Shows on the card when a member is strongly protected"], "hud")
+toggle("groups", "group.watch", L["Important buffs"], L["Shields, protection from fear and mana regeneration from anyone, for classes that heal"], "hud")
+toggle("groups", "group.missing", L["Missing buffs"], L["Outside of fights: who lacks a buff you can cast. For priests, druids and mages"], "hud")
 choice("groups", "group.stack", { "down", "side" }, { L["Stacked"], L["Side by side"] }, L["Party layout"], L["How the party cards are lined up"], "hud")
 choice("groups", "group.health", HEALTH, HEALTH_LABELS, L["Health in the party"], L["What the text on party cards shows"], "hud")
 choice("groups", "group.sort", { "group", "role" }, { L["Group"], L["Role"] }, L["Raid order"], L["What the raid cards are sorted by"], "reload")
+
+toggle("groups", "group.target", L["Outline your target"], L["A light line inside the card of the member you have targeted"], "hud")
+toggle("groups", "raid.fit", L["Fit cards to the raid"], L["Larger cards while the raid is small, and no gaps for empty groups"], "hud")
+slider("groups", "raid.width", 80, 200, 4, 92, L["Width"], L["Of a raid card"])
+slider("groups", "raid.height", 40, 64, 4, 40, L["Height"], L["Of a raid card"])
+choice("groups", "raid.flow", { "columns", "rows" }, { L["Columns"], L["Rows"] }, L["Raid layout"], L["How the members of a group are lined up"], "hud")
+toggle("groups", "raid.numbers", L["Group numbers"], L["Next to each group, while the raid is sorted by group"], "hud", false)
+choice("groups", "raid.power", { "none", "healers", "mana" }, { L["Off"], L["Healers"], L["All with mana"] }, L["Mana in the raid"], L["A line on the card. Anyone without a role counts as a healer if the class can heal"], "hud", "healers")
+
+-- ---------------------------------------------------------------------------
+-- Combo points
+-- ---------------------------------------------------------------------------
+
+choice("frames", "combo.shape", { "dots", "bars" }, { L["Dots"], L["Long bars"] }, L["Shape"], L["For rogues and druids, also on nameplates"], "hud")
+slider("frames", "combo.height", 8, 28, 2, 16, L["Height"], L["Of dots also the width"])
+slider("frames", "combo.gap", 2, 12, 1, 6, L["Gap"], L["Between two points"])
+toggle("frames", "combo.colors", L["A color for each point"], L["From red to green. Otherwise all have the same"], "hud")
+toggle("frames", "combo.shine", L["Glow at five points"], L["Tells you that a finishing move is at its strongest"], "hud")
+toggle("frames", "combo.own", L["Separate combo points"], L["Takes them off your card, so you can move them in move mode"], "hud", false)
+slider("frames", "combo.width", 120, 480, 4, 216, L["Width"], L["Of all five long bars together"])
+-- These need not wait for the end of a fight.
+for _, key in ipairs({ "combo.shape", "combo.gap", "combo.colors", "combo.shine" }) do
+	T.Options.Get(key).live = true
+end
 
 -- ---------------------------------------------------------------------------
 -- Castbars
@@ -83,12 +120,15 @@ toggle("castbars", "cast.focus", L["Castbar of the focus"], L["Sits above the ca
 toggle("castbars", "cast.icon", L["Spell icon"], L["Shows the icon of the spell"], "hud")
 toggle("castbars", "cast.time", L["Time left"], L["Counts down to the end of the cast"], "hud")
 toggle("castbars", "cast.latency", L["Latency"], L["Marks the end of your cast, where you can already start the next one"], "hud")
+toggle("castbars", "cast.alert", L["Dangerous casts"], L["A line around the castbar of target and focus: red when it is meant for you while you are in a group or have a pet out, another color when the game calls the spell important"], "hud")
 
 -- ---------------------------------------------------------------------------
 -- Action bars
 -- ---------------------------------------------------------------------------
 
 toggle("bars", "bars.on", L["TonalUI's action bars"], L["Turn off to use the game's own bars"], "reload")
+toggle("bars", "pad.on", L["Controller buttons"], L["Gives the game's controller buttons TonalUI's look"], "reload")
+toggle("bars", "pad.colors", L["Colored button signs"], L["Colors the letters or shapes like the buttons of your controller"], "hud", false)
 
 toggle("bars", "bars.keys", L["Key texts"], L["Shows the key in the corner of a button"], "hud")
 toggle("bars", "bars.names", L["Macro names"], L["Shows the name of a macro at the bottom"], "hud", false)
@@ -134,6 +174,7 @@ toggle("plates", "plate.class", L["Class icon"], L["Beside players"], "hud")
 toggle("plates", "plate.quest", L["Quest sign"], L["Beside enemies that one of your quests is about"], "hud")
 toggle("plates", "plate.threat", L["Threat outline"], L["In a group: red when an enemy attacks you, or for a tank, when it attacks someone else"], "hud")
 toggle("plates", "plate.combo", L["Combo points"], L["For rogues and druids: on the card of your target"], "hud")
+slider("plates", "plate.comboHeight", 6, 16, 2, 10, L["Height of combo points"], L["Their look is on the page Player and target"])
 toggle("plates", "plate.control", L["Crowd control"], L["Stuns, fears and the like from anyone, left of the card"], "hud")
 toggle("plates", "plate.purge", L["Buffs to remove"], L["What you or your group can take off an enemy, above the card"], "hud")
 toggle("plates", "plate.castTarget", L["Target of a cast"], L["Shown below the castbar"], "hud")
@@ -181,7 +222,7 @@ end
 
 choice("bars", "bags.show", { "pointer", "always", "never" }, { L["Under the pointer"], L["Always"], L["Never"] }, L["Bag bar"], L["For changing bags. It also shows while you carry an item. Your bags open from the status bar and with their key"], "hud")
 
-toggle("bars", "xp.on", L["Experience bar"], L["Experience, reputation and honor below bar 1. Turn off to use the game's own"], "reload")
+toggle("bars", "xp.on", L["Experience bar"], L["Shows experience, reputation and honor. Turn off to use the game's own"], "reload")
 toggle("bars", "xp.text", L["Text on the bar"], L["Shows your level and how far you are"], "hud", false)
 
 -- ---------------------------------------------------------------------------
@@ -231,6 +272,7 @@ add({
 })
 choice("minimap", "map.shape", { "square", "circle" }, { L["Square"], L["Circle"] }, L["Shape"], L["The square shows more of the map"], "hud")
 toggle("minimap", "map.coords", L["Coordinates on the map"], L["At the lower edge"], "hud", false)
+toggle("minimap", "map.day", L["Day and night"], L["A small sun or moon in a corner of the map"], "hud")
 toggle("minimap", "map.tray", L["Collect buttons of addons"], L["Keeps them on a small card that opens from the corner of the map"], "reload")
 
 -- ---------------------------------------------------------------------------
@@ -249,7 +291,8 @@ toggle("tooltip", "tip.on", L["Tooltip"], L["A card for units, items and spells.
 choice("tooltip", "tip.place", { "corner", "pointer" }, { L["Corner"], L["At the pointer"] }, L["Place"], L["The corner can be moved in move mode"], "hud")
 toggle("tooltip", "tip.quality", L["Border of items"], L["In the color of their quality, from uncommon up"], "hud")
 toggle("tooltip", "tip.target", L["Target"], L["Whom the unit is targeting"], "hud")
-toggle("tooltip", "tip.calm", L["Hide units in combat"], L["Tooltips of items and spells stay"], "hud", false)
+toggle("tooltip", "tip.details", L["Details of players"], L["Guild rank, away or busy, and the role in your group"], "hud")
+toggle("tooltip", "tip.calm", L["Hide units in combat"], L["Tooltips of items and spells stay. Hold Shift while you point at a unit to see it anyway"], "hud", false)
 
 -- ---------------------------------------------------------------------------
 -- Chat
@@ -259,6 +302,16 @@ toggle("chat", "chat.on", L["Chat card"], L["Turn off to use the game's own chat
 add({ key = "chat.width", type = "range", min = 300, max = 600, step = 2, default = 374, page = "chat", name = L["Width"], desc = L["Of the first window"], show = plain, late = true, hud = true })
 add({ key = "chat.height", type = "range", min = 160, max = 480, step = 4, default = 236, page = "chat", name = L["Height"], desc = L["Of the first window"], show = plain, late = true, hud = true })
 toggle("chat", "chat.fade", L["Card only under the pointer"], L["Without it only the messages show"], "hud", false)
+local function plainToggle(key, name, desc, default)
+	add({ key = key, type = "toggle", default = default, page = "chat", name = name, desc = desc })
+end
+plainToggle("chat.hover", L["Tooltips on links"], L["Point at an item, spell or quest in chat"], true)
+plainToggle("chat.short", L["Short channel names"], L["[2] and [G] in place of the whole name, for new lines"], false)
+plainToggle("chat.keep", L["Keep messages"], L["Shows up to 100 earlier lines of each window after a reload or login. They are saved on this computer, whispers too, and anyone who uses it can read them (WTF folder). This counts for all characters with this profile, and each has a file of its own. Lines older than 3 days are deleted when you play the character again, and all of them when you turn this off: at once for this character, for the others when you play them"], false)
+plainToggle("chat.arrows", L["Arrow keys bring back what you sent"], L["Without Alt. While you type they no longer turn your character"], false)
+plainToggle("chat.mention", L["Mark your name"], L["In color when someone says it in chat"], true)
+add({ key = "chat.words", type = "words", default = "", page = "chat", name = L["Your words"], desc = L["Marked like your name. Put spaces or commas between them"] })
+plainToggle("chat.mentionSound", L["Sound for your name and words"], L["Also puts a dot on the tab while it is closed"], false)
 gameToggle("chat", "showTimestamps", L["Time of messages"], L["An option of the game, for all profiles"], function(value)
 	return value ~= nil and value ~= "none"
 end, function(on)
@@ -315,6 +368,8 @@ kind("notify.waits", L["Changes after combat"], L["When a change waits for the f
 -- ---------------------------------------------------------------------------
 
 toggle("tracker", "tracker.on", L["Quest tracker"], L["Also for Questie's tracker. Turn off for their own look"], "reload")
+toggle("tracker", "tracker.own", L["Our own list"], L["Quests by zone, with bars. With a controller or Questie their list stays"], "reload")
+slider("tracker", "tracker.height", 200, 1000, 20, 480, L["Greatest height"], L["Of our own list. What does not fit comes with the mouse wheel"])
 toggle("tracker", "tracker.card", L["Card behind it"], L["Without it only the texts show"], "reload")
 
 -- ---------------------------------------------------------------------------
@@ -339,19 +394,44 @@ toggle("windows", "menus.on", L["Menus"], L["What opens with a right-click or dr
 toggle("windows", "popups.on", L["Questions"], L["Small windows that ask you something, such as before you destroy an item"], "reload")
 toggle("windows", "meter.on", L["Damage meter"], L["The game's own list of damage, healing and interrupts"], "reload")
 toggle("windows", "gear.levels", L["Item level on your gear"], L["In the character window, on each piece you wear"], "hud", false)
+toggle("windows", "gear.room", L["Home of the race"], L["A faded picture behind the character, also when you inspect others"], "hud")
+add({
+	key = "worldmap.size",
+	type = "range",
+	min = 50,
+	max = 100,
+	step = 5,
+	default = 80,
+	page = "windows",
+	name = L["Size of the large map"],
+	desc = L["Drag it by its title. A double click there brings it back to the middle"],
+	show = function(value)
+		return ("%d%%"):format(value)
+	end,
+	late = true,
+	hud = true,
+})
 toggle("windows", "worldmap.coords", L["Coordinates on the world map"], L["Where you are, and where the pointer is"], "hud")
 toggle("windows", "loot.on", L["Loot and rolls"], L["What you pick up, and rolling for it"], "reload")
 toggle("windows", "notices.on", L["Notices on the screen"], L["Errors, names of places, and the bars for breath and fatigue"], "reload")
 toggle("windows", "trainer.on", L["Trainers, stable and flights"], L["Learning from a trainer, your pets in the stable, and the flight master"], "reload")
 toggle("windows", "auction.on", L["Auction house"], L["Buying, selling and your own auctions"], "reload")
 toggle("windows", "tools.on", L["Macros, addons and clock"], L["Also the stopwatch and the window for colors"], "reload")
-toggle("windows", "dialogs.on", L["Small windows"], L["Splitting a stack, ready checks, choosing a role, and petitions"], "reload")
+toggle("windows", "binding.on", L["Binding keys"], L["Pointing at a button to give it a key, and spells on a click"], "reload")
+toggle("windows", "dialogs.on", L["Small windows"], L["Splitting a stack, ready checks, roles, petitions, and invitations to battlegrounds, war games and guilds"], "reload")
 toggle("windows", "vault.on", L["Guild bank, calendar and channels"], L["Also what an officer sets for the guild"], "reload")
 toggle("windows", "legacy.on", L["Legacy and dressing room"], L["Your Legacy, and trying on what you find"], "reload")
 toggle("windows", "collections.on", L["Collections"], L["Mounts, pets, toys and appearances you have"], "reload")
 toggle("windows", "manager.on", L["Group panel"], L["At the left edge: ready check, roles, countdown and markers"], "reload")
 toggle("windows", "chatsettings.on", L["Chat settings"], L["The game's window for tabs, colors and the combat log"], "reload")
 toggle("windows", "scoreboard.on", L["Battleground scores"], L["The scores during a battleground and at its end"], "reload")
+toggle("windows", "toasts.on", L["Announcements"], L["Large words such as a new level, the bonus roll, and friends who look for a group"], "reload")
+toggle("windows", "films.on", L["Films"], L["The question before a film ends"], "reload")
+toggle("windows", "recruit.on", L["Recruit a friend"], L["Its rewards, and the link for a friend"], "reload")
+toggle("windows", "cooldowns.on", L["Cooldowns and countdowns"], L["The game's own display of cooldowns, its settings and the bar before a match"], "reload")
+toggle("windows", "help.on", L["Help window"], L["The game's support window and its notes"], "reload")
+toggle("windows", "editmode.on", L["Edit Mode"], L["The game's window for placing its parts, and the boxes over them"], "reload")
+toggle("windows", "settings.on", L["Game settings"], L["The game's own window for its options and keys"], "reload")
 
 -- ---------------------------------------------------------------------------
 -- What TonalUI does by itself

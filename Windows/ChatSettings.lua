@@ -63,6 +63,23 @@ local function dim(button)
 	end
 end
 
+-- Text -> its box, while its place could not be read.
+local late = {}
+
+-- The game's words stand higher than their box and close to it. In a dungeon the name of a community is
+-- hidden, and its place can be hidden too: then the words stay where the game put them for now.
+local function space(text, button)
+	local point, beside, _, x = text:GetPoint()
+	if issecretvalue(point) or issecretvalue(x) then
+		late[text] = button
+		return
+	end
+	late[text] = nil
+	if point == "LEFT" and beside == button then
+		text:SetPoint("LEFT", button, "RIGHT", max(x + NEAR, 0), 0)
+	end
+end
+
 -- colored: its words have the color of a kind of message.
 local function dressCheck(button, colored)
 	if button:GetDisabledCheckedTexture() then
@@ -80,19 +97,14 @@ local function dressCheck(button, colored)
 	Look.Relight(button:GetHighlightTexture(), button:GetHeight() / 2, button)
 	eachText(button, function(text)
 		labels[button] = text
-		-- The game's words stand higher than its box and close to it.
-		local point, beside, _, x = text:GetPoint()
-		if point == "LEFT" and beside == button then
-			text:SetPoint("LEFT", button, "RIGHT", max(x + NEAR, 0), 0)
-		end
+		space(text, button)
 		if colored then
 			Look.Face(text)
 		else
 			Look.Words(text, "onNight")
 		end
 	end)
-	button:HookScript("OnEnable", dim)
-	button:HookScript("OnDisable", dim)
+	Look.OnUse(button, dim)
 	dim(button)
 end
 
@@ -122,7 +134,8 @@ end
 
 -- Our font is wider than the game's: words that would run into what is beside them get smaller,
 -- and end in dots when that is not enough.
-local tight = {} -- text -> its room, its size before, and whether it was cut
+-- text -> its room, its size before, whether it was cut, and whether its width was hidden then
+local tight = {}
 
 local function shrink(text, room)
 	local kept = tight[text] or { size = Look.SizeOf(text) }
@@ -131,9 +144,16 @@ local function shrink(text, room)
 		text:SetWidth(0)
 		kept.cut = nil
 	end
+	kept.hidden = nil
 	for size = kept.size, 10, -1 do
 		Look.Face(text, false, size)
-		if text:GetStringWidth() <= room then
+		local wide = text:GetStringWidth()
+		-- The name of a community is hidden in a dungeon, and with it how wide it is.
+		if issecretvalue(wide) then
+			kept.hidden = true
+			break
+		end
+		if wide <= room then
 			return
 		end
 	end
@@ -206,7 +226,21 @@ local function dressPart(part)
 	fitColumns(part)
 end
 
+-- What was hidden when it was dressed, measured again.
+local function finish()
+	for text, button in pairs(late) do
+		space(text, button)
+	end
+	for text, kept in pairs(tight) do
+		if kept.hidden then
+			shrink(text, kept.room)
+		end
+	end
+end
+
+-- Runs each time the game fills its rows, also when a page opens again.
 local function dressRows(box)
+	finish()
 	for _, row in ipairs({ box:GetChildren() }) do
 		if row ~= box.NineSlice then
 			dressPart(row)

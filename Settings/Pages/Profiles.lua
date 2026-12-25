@@ -4,6 +4,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Layout, L, dp = T.Controls, T.Layout, T.L, T.dp
 local Settings = T.Settings
 local ipairs, format = ipairs, string.format

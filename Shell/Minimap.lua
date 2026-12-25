@@ -60,6 +60,7 @@ local function drawShape()
 	card.round:SetShown(round)
 	mask()
 	card.coords:SetShown(Get("map.coords"))
+	card.showDay()
 end
 
 -- The map keeps the game's scale, so that the marks on it keep their size.
@@ -85,8 +86,10 @@ local function placeCorner(self)
 	local away = dp(Shell.PAD) + dp(INSET)
 	local left, low = self.corner:find("LEFT"), self.corner:find("BOTTOM")
 	self:SetSize(T.dpEven(CORNER), T.dpEven(CORNER))
+	-- Beside another one that has the corner while it shows.
+	local aside = self.beside and self.beside:IsShown() and T.dpEven(CORNER) + dp(4) or 0
 	self:ClearAllPoints()
-	self:SetPoint(self.corner, card, self.corner, left and away or -away, low and away or -away)
+	self:SetPoint(self.corner, card, self.corner, left and away + aside or -away - aside, low and away or -away)
 end
 
 -- A round button in a corner of the card. Without onClick it is only a picture.
@@ -138,9 +141,39 @@ local function addMail()
 	corner:RegisterEvent("PLAYER_ENTERING_WORLD")
 	local function update(self)
 		self:SetShown(HasNewMail() and true or false)
+		if card.day then
+			placeCorner(card.day)
+		end
 	end
 	corner:SetScript("OnEvent", update)
 	update(corner)
+	card.mail = corner
+end
+
+local function showDay()
+	card.day:SetShown(Get("map.day") and Minimap:IsShown())
+end
+
+-- The game shows a sun or a moon on its own map, and that goes away with the rest. Clicks on ours go
+-- through to the map.
+local function addDay()
+	local corner = newCorner("TOPRIGHT", "light_mode")
+	corner.beside = card.mail
+	placeCorner(corner)
+	corner:EnableMouse(true)
+	Controls.Tip(corner)
+	-- After the scripts, in case hanging one on it lets it take clicks again.
+	corner:SetMouseClickEnabled(false)
+	local function update(isDay)
+		Controls.SetIcon(corner.glyph, isDay and "light_mode" or "bedtime", true)
+		corner.tip = isDay and L["Day"] or L["Night"]
+	end
+	corner:RegisterEvent("DIEL_CYCLE_CHANGED")
+	corner:SetScript("OnEvent", function(_, _, isDay)
+		update(isDay)
+	end)
+	update(C_DateAndTime.IsDayTime())
+	card.day = corner
 end
 
 -- ---------------------------------------------------------------------------
@@ -232,6 +265,7 @@ local function followMap()
 		part:SetAlpha(shown and 1 or 0)
 	end
 	card.tracking:SetAlpha(shown and 1 or 0)
+	card.showDay()
 end
 
 -- The game pings inside a circle only, so the corners of the square are ours.
@@ -281,6 +315,8 @@ HUD.Part(function()
 	if not Shell.IsOn("status") then
 		addMail()
 	end
+	addDay()
+	card.showDay = showDay
 	takeMap()
 	_G.GetMinimapShape = shapeName
 	HUD.Movable(card, {

@@ -4,6 +4,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Size, dp = T.Controls, T.Size, T.dp
 local ipairs, ceil = ipairs, math.ceil
 

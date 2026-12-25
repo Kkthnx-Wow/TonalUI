@@ -12,7 +12,7 @@ local setmetatable, error = setmetatable, error
 local SafeCall = T.SafeCall
 
 -- The two inner points of each curve. LEGACY is what Compose uses when a component names no
--- curve, and LEGACY_OUT its LinearOutSlowIn (MotionTokens.kt).
+-- curve, and LEGACY_OUT its LinearOutSlowIn (MotionTokens.kt). LINEAR stays nil: no curve is a straight line.
 local LINEAR
 local LEGACY, LEGACY_OUT = { 0.4, 0, 0.2, 1 }, { 0, 0, 0.2, 1 }
 local STANDARD, STANDARD_IN, STANDARD_OUT = { 0.2, 0, 0, 1 }, { 0.3, 0, 1, 1 }, { 0, 0, 0, 1 }

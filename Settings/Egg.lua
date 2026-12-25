@@ -7,6 +7,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Media, Theme, Tween, Size, dp = T.Controls, T.Media, T.Theme, T.Tween, T.Size, T.dp
 local ipairs, max, min, abs, floor, random = ipairs, math.max, math.min, math.abs, math.floor, math.random
 local sin, cos, PI = math.sin, math.cos, math.pi
@@ -28,7 +29,6 @@ local BUBBLE, ICON = 64, 40
 -- Turns of the bubbles around the middle in a second, and how far out they are, as a share of
 -- the window.
 local TURN, WIDE, HIGH = 0.02, 0.36, 0.34
-local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 
 local Egg = {}
 T.Egg = Egg
@@ -246,7 +246,7 @@ local function build()
 		stars[i] = star
 	end
 	logo, words, bubbles = newLogo(sky.panel), newWords(sky.panel), {}
-	for i, class in ipairs(CLASSES) do
+	for i, class in ipairs(Controls.CLASSES) do
 		bubbles[i] = newBubble(sky.panel, class)
 	end
 	warp = Tween.New("warp", 0, function(value)
@@ -277,7 +277,7 @@ local function build()
 			self:Hide()
 		end
 	end)
-	sky:HookScript("OnHide", function()
+	T.Steer.OnHide(sky, function()
 		drift:Stop()
 		warp:Snap(0)
 		spread:Stop()

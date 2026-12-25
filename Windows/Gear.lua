@@ -7,6 +7,7 @@ local _, T = ...
 
 local Bars, Controls, Look, Values = T.Bars, T.Controls, T.Look, T.Values
 local ipairs, pairs, hooksecurefunc, CreateFrame, GetInventoryItemTexture = ipairs, pairs, hooksecurefunc, CreateFrame, GetInventoryItemTexture
+local min = math.min
 
 local Gear = {}
 T.Gear = Gear
@@ -14,8 +15,7 @@ T.Gear = Gear
 -- In the units of the window. CARD, GROUP: the corners of a group of values, and the room above it.
 -- EDGE: between the side of the window and what lies in its panel.
 local CARD, GROUP, EDGE = 8, 10, 10
--- LINE: where the parts begin in the window that names a set.
-local RING, DIALOG, LINE = 2, 28, 26
+local RING = 2
 
 local SLOTS = { "Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "Wrist", "Hands", "Waist", "Legs", "Feet", "Finger0", "Finger1",
 	"Trinket0", "Trinket1", "MainHand", "SecondaryHand", "Ranged", "Ammo" }
@@ -37,7 +37,7 @@ local function refreshLevel(button)
 		return
 	end
 	local level = T.Settings.Get("gear.levels") and C_Item.DoesItemExist(place) and C_Item.GetCurrentItemLevel(place)
-	label:SetText(level and not issecretvalue(level) and level > 1 and level or "")
+	label:SetText(not issecretvalue(level) and level and level > 1 and level or "")
 end
 
 local function addLevel(button)
@@ -213,6 +213,82 @@ function Gear.ModelButton(button, icon, size)
 	Look.Press(button, light)
 end
 
+-- The picture of the race behind a model, for the character window and for inspecting. The game has one of
+-- each race, 294 wide and 494 high, for its wardrobe. They are so dark that one laid on the panel only makes
+-- it darker. So their light is added to it, twice, in the color of the theme. Material has no values for that.
+-- SHARE: how much higher than the model's place it may be, or its sky would be cut off.
+local ROOM, TALL, SHARE = "transmog-background-race-%s", 494 / 294, 1.15
+local rooms = {}
+
+local function paintRoom(picture)
+	picture:SetVertexColor(T.Theme.Color("nightPrimary"))
+end
+
+-- It stands on the floor, between the slots, and runs out softly on all sides.
+local function fitRoom(model, width, height)
+	local room = rooms[model]
+	local wide = min(width, height / TALL * SHARE)
+	for _, picture in ipairs(room) do
+		picture:SetSize(wide, wide * TALL)
+	end
+	room.mask:SetSize(wide, height)
+end
+
+local function refreshRoom(model, unit)
+	local room = rooms[model]
+	if not room then
+		return
+	end
+	room.unit = unit
+	-- The inspect window is there before it has someone to show.
+	local race
+	if unit then
+		race = select(2, UnitRace(unit))
+	end
+	-- Of others the game can hide it, in a dungeon for example. Then there is only the panel.
+	local name = race and not issecretvalue(race) and ROOM:format(race:lower())
+	local on = name and T.Settings.Get("gear.room") and C_Texture.GetAtlasInfo(name) ~= nil or false
+	for _, picture in ipairs(room) do
+		if on then
+			picture:SetAtlas(name)
+		end
+		picture:SetShown(on)
+	end
+end
+
+function Gear.Room(model, unit)
+	if not T.Media.CanClip then
+		return
+	end
+	if not next(rooms) then
+		-- The game calls this for both windows, whenever one shows or shows someone else.
+		hooksecurefunc("SetPaperDollBackground", refreshRoom)
+	end
+	local room = {}
+	for i = 1, 2 do
+		local picture = model:CreateTexture(nil, "BACKGROUND", nil, i - 8)
+		picture:SetPoint("BOTTOM")
+		picture:SetBlendMode("ADD")
+		picture:SetDesaturation(1)
+		T.Theme.Bind(picture, paintRoom)
+		room[i] = picture
+	end
+	room.mask = T.Media.Fade(room[1], model)
+	room.mask:ClearAllPoints()
+	room.mask:SetPoint("BOTTOM")
+	room[2]:AddMaskTexture(room.mask)
+	rooms[model] = room
+	model:HookScript("OnSizeChanged", fitRoom)
+	fitRoom(model, model:GetSize())
+	refreshRoom(model, unit)
+end
+
+T.Listen("HudChanged", function()
+	for model, room in pairs(rooms) do
+		refreshRoom(model, room.unit)
+	end
+end)
+
 local function dressModel(scene)
 	-- The game sets the pictures of the room again and leaves their strength alone. With the
 	-- shade over them it is the other way round.
@@ -220,6 +296,7 @@ local function dressModel(scene)
 		scene[part]:SetAlpha(0)
 	end
 	scene.BackgroundOverlay:SetTexture(nil)
+	Gear.Room(scene, "player")
 	local controls = scene.ControlFrame
 	for name, icon in pairs(CONTROLS) do
 		Gear.ModelButton(controls[name], icon)
@@ -349,64 +426,12 @@ end
 -- The window that names a set
 -- ---------------------------------------------------------------------------
 
-local function dressChoice(button)
-	Look.Hide(button, button.Icon)
-	Look.Picture(button.Icon, button)
-	-- 5: the corners of the game's pictures.
-	Look.Light(button, 5)
-	Look.Reuse(button.SelectedTexture, "nightPrimary", 5, button)
-	Bars.Ring(button.SelectedTexture, button:GetWidth(), RING)
-end
-
+-- Beside the pages of the window instead of over them.
 local function dressNaming(popup)
-	local box, choices = popup.BorderBox, popup.IconSelector
-	popup.BG:SetAlpha(0)
-	Look.Hide(box)
-	Look.Card(popup, DIALOG)
-	-- Beside the pages of the window instead of over them.
+	T.Tools.Naming(popup, T.Tools.Pick)
 	popup:ClearAllPoints()
 	popup:SetPoint("TOPLEFT", popup:GetParent(), "TOPRIGHT", 76, 0)
 	popup:SetClampedToScreen(true)
-
-	Look.Words(box.EditBoxHeaderText, "onNightVariant")
-	Look.Words(box.IconSelectionText, "onNightVariant")
-	-- Words, field and icons begin on one line, and end on one.
-	box.EditBoxHeaderText:ClearAllPoints()
-	box.EditBoxHeaderText:SetPoint("TOPLEFT", LINE, -16)
-	box.IconSelectionText:ClearAllPoints()
-	box.IconSelectionText:SetPoint("TOPLEFT", LINE, -79)
-	box.IconSelectorEditBox:ClearAllPoints()
-	box.IconSelectorEditBox:SetPoint("TOPLEFT", LINE + 8, -38)
-	Look.Field(box.IconSelectorEditBox, 8, 8)
-	Look.Dropdown(box.IconTypeDropdown)
-	box.IconTypeDropdown:ClearAllPoints()
-	box.IconTypeDropdown:SetPoint("TOPRIGHT", -24, -68)
-	Look.Button(box.OkayButton, "nightPrimary", "night", 12)
-	Look.Button(box.CancelButton, "nightLine", "onNight", 12)
-	-- Away from the round corner, and as far apart as in a dialog of Material.
-	box.CancelButton:ClearAllPoints()
-	box.CancelButton:SetPoint("BOTTOMRIGHT", -24, 13)
-	box.OkayButton:ClearAllPoints()
-	box.OkayButton:SetPoint("RIGHT", box.CancelButton, "LEFT", -8, 0)
-
-	local area = box.SelectedIconArea
-	area:ClearAllPoints()
-	area:SetPoint("TOPRIGHT", -19.5, -14)
-	Look.Hide(area.SelectedIconButton, area.SelectedIconButton.Icon)
-	Look.Picture(area.SelectedIconButton.Icon, area.SelectedIconButton)
-	Look.Light(area.SelectedIconButton, 5)
-	Look.Face(area.SelectedIconText.SelectedIconHeader)
-	Look.Calm(area.SelectedIconText.SelectedIconHeader)
-
-	Look.ScrollBar(choices.ScrollBar)
-	-- The game makes the list when it shows for the first time.
-	local ready
-	choices:HookScript("OnShow", function()
-		if not ready then
-			ready = true
-			Look.List(choices.ScrollBox, dressChoice)
-		end
-	end)
 end
 
 -- ---------------------------------------------------------------------------

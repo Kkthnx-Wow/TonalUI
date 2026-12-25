@@ -229,6 +229,19 @@ local function discOf(toast)
 	end
 end
 
+test("toasts keep clear of the pet's card at every scale", function()
+	for _, screen in ipairs({ { 1080, 1 }, { 1080, 1.4 }, { 1440, 1.4 } }) do
+		local _, client, env = start({ height = screen[1], set = { ["size.scale"] = screen[2] } })
+		client:friendToast("ONLINE")
+		client:update(0.02)
+		local l, b, r, t = env.BNToastFrame:rect()
+		local pl, pb, pr, pt = env.TonalUIPet:rect()
+		assert(l >= pr or r <= pl or b >= pt or t <= pb, ("on the pet at %d, %.1f"):format(screen[1], screen[2]))
+		assert(b >= 0 and t <= screen[1], "on screen")
+		noErrors(client)
+	end
+end)
+
 test("Battle.net toasts stand above the chat on screen, with our icon inside the card", function()
 	local T, client, env = start()
 	local friend, box = env.BNToastFrame, env.ChatFrame1.editBox

@@ -13,6 +13,7 @@ local UnitIsTapDenied, UnitPlayerControlled, UnitPowerType = UnitIsTapDenied, Un
 local UnitHealthPercent, AbbreviateNumbers = UnitHealthPercent, AbbreviateNumbers
 local UnitAffectingCombat, UnitClassification, UnitIsGroupLeader = UnitAffectingCombat, UnitClassification, UnitIsGroupLeader
 local UnitIsPVP, UnitThreatSituation, IsResting, GetComboPoints = UnitIsPVP, UnitThreatSituation, IsResting, GetComboPoints
+local UnitDetailedThreatSituation, UnitThreatPercentageOfLead = UnitDetailedThreatSituation, UnitThreatPercentageOfLead
 local select = select
 local Theme, Color = T.Theme, T.Color
 
@@ -71,8 +72,13 @@ function Values.State(unit)
 	elseif UnitIsGhost(unit) then
 		return T.L["Ghost"]
 	elseif UnitIsDead(unit) then
-		return T.L["Dead"]
+		return known(UnitIsFeignDeath(unit)) and T.L["Feign Death"] or T.L["Dead"]
 	end
+end
+
+-- Whether a player is away. The game hides it in dungeons and raids, and then nobody is.
+function Values.Away(unit)
+	return known(UnitIsAFK(unit))
 end
 
 -- how: number, percent, both or none.
@@ -175,6 +181,32 @@ function Values.PowerColor(unit)
 	return tone(not issecretvalue(token) and POWER[token] or POWER.MANA)
 end
 
+-- Who can heal, for people without a role.
+local HEALS = { PRIEST = true, DRUID = true, SHAMAN = true, PALADIN = true }
+
+local function roleOf(unit)
+	local role = UnitGroupRolesAssigned(unit)
+	return not issecretvalue(role) and role or "NONE"
+end
+
+-- TANK, HEALER or DAMAGER, and NONE for no role or one that is hidden.
+Values.Role = roleOf
+
+-- Whether the card of a raid member shows mana. who: none, healers, or mana for everyone who has some.
+-- A druid in a form still has it. Only the person on the card counts, so no card waits for news of others.
+function Values.ShowsMana(unit, who)
+	if who == "none" or not UnitExists(unit) then
+		return false
+	end
+	local class = Values.Class(unit)
+	if who == "mana" then
+		local kind = UnitPowerType(unit)
+		return class == "DRUID" or not issecretvalue(kind) and kind == Enum.PowerType.Mana
+	end
+	local role = roleOf(unit)
+	return role == "HEALER" or role == "NONE" and class ~= nil and HEALS[class] == true
+end
+
 function Values.ManaColor()
 	return tone(POWER.MANA)
 end
@@ -191,6 +223,33 @@ function Values.ThreatColor(threat)
 		return Theme.Color("danger")
 	end
 	return Color.FromHex(THREAT[T.Settings.Get("theme.dark") and true or false][threat])
+end
+
+-- Whether the player is a tank: someone the game gave the role, and also one in the stance or form of
+-- a tank, because most groups here never hand out roles.
+function Values.IsTank()
+	local role = UnitGroupRolesAssigned("player")
+	return not issecretvalue(role) and known(PlayerUtil.IsPlayerEffectivelyTank())
+end
+
+-- How near the player is to drawing the unit's attention, in percent, or for the one who has it how far
+-- ahead of the next, as on the game's own target card. nil when there is nothing to tell. The
+-- number can be hidden. The second value is a step for ThreatColor, or nil when it is hidden.
+function Values.ThreatPercent(unit)
+	local tanking, step, _, percent = UnitDetailedThreatSituation("player", unit)
+	-- With a hidden answer the plain percentage has to do.
+	if known(tanking) then
+		percent = UnitThreatPercentageOfLead("player", unit)
+	end
+	if not issecretvalue(percent) and (not percent or percent == 0) then
+		return nil
+	elseif issecretvalue(tanking) or issecretvalue(step) then
+		return percent
+	elseif Values.IsTank() then
+		-- Good for a tank is what is bad for others, and one who lost it needs to act.
+		step = tanking and step == 3 and 0 or 2
+	end
+	return percent, step
 end
 
 -- ---------------------------------------------------------------------------
@@ -232,6 +291,23 @@ function Values.Rising(unit)
 	end
 end
 
+-- Signs for a summon, by Enum.SummonStatus. All are pins, and none is one of a ready check.
+local SUMMONS = {
+	[Enum.SummonStatus.Pending] = { "location_on", "onSurfaceVariant" },
+	[Enum.SummonStatus.Accepted] = { "beenhere", "primary" },
+	[Enum.SummonStatus.Declined] = { "location_off", "danger" },
+}
+
+function Values.Summoned(unit)
+	if known(C_IncomingSummon.HasIncomingSummon(unit)) then
+		local status = C_IncomingSummon.IncomingSummonStatus(unit)
+		local sign = not issecretvalue(status) and SUMMONS[status]
+		if sign then
+			return sign[1], sign[2]
+		end
+	end
+end
+
 -- How strong a card in a group is drawn. The game never tells an addon whether someone is in
 -- range, so this number is hidden. faded counts when the game checked and found them too far.
 function Values.RangeAlpha(unit, faded)
@@ -247,6 +323,18 @@ function Values.IsTarget(unit)
 		return false
 	end
 	return UnitIsUnit(unit, "target")
+end
+
+-- Whether the unit is the player. nil when the game does not say so to an addon.
+function Values.IsPlayer(unit)
+	if not C_Secrets.CanCompareUnitTokens(unit, "player") then
+		return nil
+	end
+	local is = UnitIsUnit(unit, "player")
+	if issecretvalue(is) then
+		return nil
+	end
+	return is and true or false
 end
 
 -- Whether a creature is attacking the unit. 2 and 3 mean it is the one being attacked.

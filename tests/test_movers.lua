@@ -1,6 +1,11 @@
 local Fake = require("fake")
 
+-- set: what the saved profile holds before login. The game's bags with a controller are not looked at here.
 local function start(options)
+	if options and options.set then
+		if options.gamepad then options.set["bags.on"] = false end
+		options.saved = { version = 1, profiles = { Default = options.set } }
+	end
 	local client = Fake.new(options)
 	local T = client:loadAll()
 	client:event("PLAYER_LOGIN")
@@ -66,7 +71,9 @@ test("the default places do not cover each other", function()
 			local c = T.HUD.Movers[j]
 			local al, ab, aw, ah = T.HUD.Rect(a)
 			local cl, cb, cw, ch = T.HUD.Rect(c)
-			assert(al + aw <= cl or cl + cw <= al or ab + ah <= cb or cb + ch <= ab, a.id .. " covers " .. c.id)
+			-- Never both at once: a party and a raid. The block of a raid has room for its largest cards.
+			local either = a.id == "party" and c.id == "raid"
+			assert(either or al + aw <= cl or cl + cw <= al or ab + ah <= cb or cb + ch <= ab, a.id .. " covers " .. c.id)
 		end
 	end
 end)
@@ -413,6 +420,199 @@ test("the cards never lie on the chat, and stay where they are when there is roo
 			clear(at)
 			equal(at.HUD.Frames.player.mover.upwards(), at.HUD.Frames.target.mover.upwards(), "side by side")
 			equal(client.errors[1], nil)
+		end
+	end
+end)
+
+-- ---------------------------------------------------------------------------
+-- Places of their own for the controller
+-- ---------------------------------------------------------------------------
+
+-- Every part with its place on the screen, and where its frame is.
+local function everywhere(T)
+	local list = {}
+	for _, m in ipairs(T.HUD.Movers) do
+		local l, b, w, h = T.HUD.Rect(m)
+		local fl, fb = m.frame:rect()
+		list[#list + 1] = ("%s %d %d %d %d, %d %d"):format(m.id, l, b, w, h, fl + 0.5, fb + 0.5)
+	end
+	return table.concat(list, "\n")
+end
+
+-- A profile in which every part was moved, under this name for the set.
+local function allMoved(T, set)
+	local values = {}
+	for i, m in ipairs(T.HUD.Movers) do values["place." .. set .. m.id] = ("CENTER %d.00 %d.00"):format(i * 7 - 60, 90 - i * 5) end
+	return values
+end
+
+test("a part moved with a controller leaves the mouse place alone", function()
+	local T, client = start({ gamepad = true, set = { ["place.player"] = "CENTER -300.00 -100.00" } })
+	equal(T.Settings.Position("player"), nil)
+	T.HUD.MoveTo(mover(T, "player"), 100, 700)
+	equal(T.Settings.Position("player") ~= nil, true)
+	equal((T.HUD.Rect(mover(T, "player"))), 100); equal((select(2, T.HUD.Rect(mover(T, "player")))), 700)
+	local values = client.env.TonalUIDB.profiles.Default
+	equal(values["place.player"], "CENTER -300.00 -100.00")
+	equal(type(values["place.pad.player"]), "string")
+	T.Settings.PlaceSet("")
+	equal(select(2, T.Settings.Position("player")), -300)
+	noErrors(client)
+end)
+
+test("a part moved with a mouse leaves the controller place alone", function()
+	local T, client = start({ set = { ["place.pad.player"] = "CENTER -300.00 -100.00" } })
+	equal(T.Settings.Position("player"), nil)
+	T.HUD.MoveTo(mover(T, "player"), 100, 700)
+	T.HUD.ResetPlace(mover(T, "player"))
+	T.HUD.MoveTo(mover(T, "target"), 900, 700)
+	T.HUD.ResetPlaces()
+	local values = client.env.TonalUIDB.profiles.Default
+	equal(values["place.pad.player"], "CENTER -300.00 -100.00")
+	equal(values["place.player"], nil); equal(values["place.target"], nil)
+	noErrors(client)
+end)
+
+test("reset all clears only the places of the present mode", function()
+	local T, client = start({ gamepad = true, set = { ["place.player"] = "CENTER -300.00 -100.00", ["place.pad.player"] = "CENTER 0.00 0.00" } })
+	equal((select(2, T.Settings.Position("player"))), 0)
+	T.HUD.ResetPlaces()
+	equal(T.Settings.Position("player"), nil)
+	T.Settings.PlaceSet("")
+	equal(select(2, T.Settings.Position("player")), -300)
+	noErrors(client)
+end)
+
+test("what was moved in one mode moves nothing in the other, from the first moment on", function()
+	for _, pad in ipairs({ true, false }) do
+		local T = start({ gamepad = pad, set = {} })
+		local before, moved = everywhere(T), allMoved(T, pad and "" or "pad.")
+		local other, client = start({ gamepad = pad, set = moved })
+		equal(everywhere(other), before, pad and "with a controller" or "with a mouse")
+		noErrors(client)
+	end
+end)
+
+test("a place chosen with a controller stays exactly there", function()
+	local T, client = start({ gamepad = true, set = {} })
+	-- In the middle of the buttons, where nothing of ours would go by itself.
+	for i, id in ipairs({ "castbar", "player", "target", "chat" }) do
+		local m = mover(T, id)
+		T.HUD.MoveTo(m, 400 + i * 40, 60 + i * 20)
+	end
+	client:settle()
+	client.env.EditModeManagerFrame:UpdateLayoutInfo()
+	for i, id in ipairs({ "castbar", "player", "target", "chat" }) do
+		local l, b = mover(T, id).frame:rect()
+		near(l, 400 + i * 40, 0.01, id); near(b, 60 + i * 20, 0.01, id)
+	end
+	T.HUD.ResetPlaces()
+	client:settle()
+	local fresh, other = start({ gamepad = true, set = {} })
+	other:settle()
+	equal(everywhere(T), everywhere(fresh), "and back to where they stand by themselves")
+	noErrors(client)
+end)
+
+test("a profile carries the places of both modes: copied, as text, and reset", function()
+	local T, client = start({ gamepad = true, set = { ["place.player"] = "CENTER -300.00 -100.00", ["place.pad.player"] = "BOTTOMLEFT 12.00 -20.50" } })
+	local function both(what)
+		equal((T.Settings.Position("player")), "BOTTOMLEFT", what)
+		T.Settings.PlaceSet("")
+		equal((select(2, T.Settings.Position("player"))), -300, what)
+		T.Settings.PlaceSet("pad.")
+	end
+	local text = T.Settings.Export()
+	equal(T.Settings.Create("Raid", "Default"), true)
+	equal(T.Settings.Import("Sent", text), true)
+	for _, name in ipairs({ "Raid", "Sent" }) do
+		T.Settings.Switch(name)
+		both(name)
+	end
+	T.Settings.Reset()
+	local values = client.env.TonalUIDB.profiles.Sent
+	equal(values["place.player"], nil); equal(values["place.pad.player"], nil)
+	T.Settings.Switch("Default")
+	both("the first one")
+	noErrors(client)
+end)
+
+test("move mode says when the places for the controller are the ones that change", function()
+	local WORDS = "Places for the controller"
+	local function shown(client)
+		local found
+		for _, w in ipairs(client.widgets) do
+			if w.kind == "FontString" and w.text == WORDS and w:IsVisible() then found = w end
+		end
+		return found
+	end
+	local T, client = start({ set = {} })
+	T.HUD.MoveMode()
+	equal(shown(client), nil, "with a mouse")
+	for _, locale in ipairs({ "enUS", "deDE", "ruRU" }) do
+		for _, scale in ipairs({ 1, 1.4 }) do
+			local T, client = start({ gamepad = true, locale = locale, set = { ["size.scale"] = scale } })
+			WORDS = T.L["Places for the controller"]
+			T.HUD.MoveMode()
+			client:settle()
+			local label = shown(client)
+			assert(label, "with a controller")
+			local bar = label:GetParent()
+			local last = 0
+			for i, part in ipairs(bar.parts) do
+				if part:IsShown() then
+					local l, _, r = part:rect()
+					assert(l >= last, i .. " lies on the one before it")
+					last = r
+				end
+			end
+			local l, _, r = bar:rect()
+			equal(l % 1, 0, "whole pixels, or the line turns soft")
+			assert(l >= 0 and r <= client.width and last < r, ("the toolbar fits: %d to %d of %d, %s"):format(l, r, client.width, locale))
+			noErrors(client)
+		end
+	end
+end)
+
+test("after a switch to the other interface move mode offers the reload", function()
+	for _, pad in ipairs({ false, true }) do
+		for _, locale in ipairs({ "enUS", "deDE", "ruRU" }) do
+			local options = { gamepad = pad, height = 720, locale = locale, set = { ["size.scale"] = 1.4 } }
+			local T, client = start(options)
+			local words = T.L[pad and "Reload for mouse and keyboard" or "Reload for a controller"]
+			T.HUD.MoveMode()
+			client:settle()
+			local bar
+			for _, w in ipairs(client.widgets) do if w.switches and w.reload then bar = w end end
+			local function there() return bar.reload:IsVisible() end
+			equal(bar.reload.label.text, words)
+			equal(there(), false, "nothing changed yet")
+			-- Also while it is open.
+			options.gamepad = not pad
+			client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+			equal(there(), true, words)
+			equal(bar.words:IsShown(), false, "one or the other")
+			local l, _, r = bar:rect()
+			assert(l >= 0 and r <= client.width, ("the toolbar fits: %d to %d of %d, %s"):format(l, r, client.width, locale))
+			local last = 0
+			for i, part in ipairs(bar.parts) do
+				if part:IsShown() then
+					local pl, _, pr = part:rect()
+					assert(pl >= last, i .. " lies on the one before it")
+					last = pr
+				end
+			end
+			-- What is hidden takes no room.
+			local rl, _, rr = bar.reload:rect()
+			near(rl, l + T.dp(12), 1, "the button starts the bar"); near((bar.line:rect()), rr + T.dp(24), 1, "the line follows it")
+			client:click(bar.reload)
+			equal(client.reloads, 1)
+			options.gamepad = pad
+			client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+			equal(there(), false, "back again")
+			equal(bar.words:IsShown(), pad)
+			near((bar.parts[pad and 1 or 4]:rect()), (bar:rect()) + T.dp(24), 1, "the first words start the bar")
+			noErrors(client)
 		end
 	end
 end)

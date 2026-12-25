@@ -12,8 +12,9 @@ local HUD, Bars, Controls, Look, Media, Theme = T.HUD, T.Bars, T.Controls, T.Loo
 local ipairs, pairs, select, hooksecurefunc, CreateFrame = ipairs, pairs, select, hooksecurefunc, CreateFrame
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
--- The rail beside the window, with the same numbers as that of the professions.
-local RAIL, PILL_W, PILL_H, ICON, SHIFT, GAP = 60, 52, 32, 24, 4, 12
+-- The rail beside the window, as with the professions. SHIFT: how far its pills stand left of the middle
+-- of the tabs. GAP: from the window to the tabs. SHIFT is in it, so that the rail keeps its distance.
+local SHIFT, GAP = 4, 12
 -- The tabs with words: Material's 32 would touch the title and the panel.
 local LOW, WORDS = 28, 14
 -- HIGH: search boxes and menus. ROW: the corners of a line in a list and of a card.
@@ -96,8 +97,7 @@ local function dressMenu(button)
 	if button.ResetButton then
 		place(button.Text, "CENTER", -8, 0)
 		Look.IconButton(button.ResetButton, "close", 12)
-		button:HookScript("OnEnable", refreshMenu)
-		button:HookScript("OnDisable", refreshMenu)
+		Look.OnUse(button, refreshMenu)
 		refreshMenu(button)
 	end
 end
@@ -116,20 +116,9 @@ local function dressCount(count)
 	Look.Words(count.Count, "onNight", true)
 end
 
-local function paintFill(fill)
-	fill:SetVertexColor(Theme.Color("nightFill"))
-end
-
 local function dressBar(bar, words)
-	bar:SetStatusBarTexture(WHITE)
-	local fill, radius = bar:GetStatusBarTexture(), 6
-	Look.Hide(bar, fill)
-	Look.Shape(bar, "nightLine", radius)
-	Theme.Bind(fill, paintFill)
-	local mask = Media.Clip(fill, bar)
-	if mask then
-		Media.Round(mask, radius)
-	end
+	Look.Hide(bar)
+	T.Talk.Fill(bar, 6, "nightLine")
 	Look.Words(words, "onNight")
 end
 
@@ -145,32 +134,16 @@ end
 -- The pages beside the window
 -- ---------------------------------------------------------------------------
 
-local function refreshSide(tab)
-	tab.Icon:SetSize(ICON, ICON)
-	tab.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-end
-
 -- By the id of the tab. Mounts keep the game's picture: our icon font has none for them.
 local SIDES = { [2] = "pets", [3] = "extension", [4] = "crown", [5] = "checkroom", [6] = "home" }
 
 local function dressSide(tab)
 	local icon = SIDES[tab:GetID()]
-	Look.Hide(tab, not icon and tab.Icon or nil)
-	local spot = CreateFrame("Frame", nil, tab)
-	spot:SetSize(PILL_W, PILL_H)
-	spot:SetPoint("CENTER", -SHIFT, 0)
-	Look.Reuse(tab.SelectedTexture, "nightContainer", PILL_H / 2, spot)
-	-- The game draws it above the icon; the pill belongs behind it.
-	tab.SelectedTexture:SetDrawLayer("BACKGROUND", 1)
-	Look.Relight(tab.HighlightTexture, PILL_H / 2, spot)
 	if icon then
-		Look.Glyph(tab, icon, ICON, "onNight"):SetPoint("CENTER", spot)
-		return
+		T.Social.Tab(tab, icon, tab.SelectedTexture, tab.HighlightTexture, -SHIFT)
+	else
+		T.Social.PictureTab(tab, -SHIFT)
 	end
-	tab.Icon:RemoveMaskTexture(tab.Mask)
-	Look.Picture(tab.Icon, tab)
-	refreshSide(tab)
-	hooksecurefunc(tab, "SetChecked", refreshSide)
 end
 
 local function dressRail(window)
@@ -182,10 +155,7 @@ local function dressRail(window)
 	host:ClearAllPoints()
 	host:SetPoint("TOPLEFT", window, "TOPRIGHT", GAP, 0)
 	host:SetPoint("BOTTOMLEFT", window, "BOTTOMRIGHT", GAP, 0)
-	local rail = CreateFrame("Frame", nil, window)
-	rail:SetFrameLevel(window:GetFrameLevel())
-	rail:SetWidth(RAIL)
-	Look.Shape(rail, "night", 16)
+	local rail = T.Social.Rail(window)
 	local function fit()
 		local first, last
 		for _, tab in ipairs(host.Tabs) do
@@ -489,33 +459,6 @@ end
 -- Appearances: tabs, slots and models
 -- ---------------------------------------------------------------------------
 
-local pills = {}
-
--- The game moves the words up and down with its own picture. The open tab is a disabled button.
-local function refreshTab(tab)
-	local pill = pills[tab]
-	if pill then
-		local open = tab.LeftActive:IsShown()
-		pill:SetShown(open)
-		tab:SetNormalFontObject(Look.Font("onNightVariant", WORDS))
-		tab:SetHighlightFontObject(Look.Font("onNight", WORDS))
-		tab:SetDisabledFontObject(Look.Font(open and "onNight" or "nightFaint", WORDS))
-		tab.Text:SetPoint("CENTER", tab, "CENTER", 0, 0)
-	end
-end
-
-local function dressTab(tab)
-	Look.Hide(tab)
-	local spot = CreateFrame("Frame", nil, tab)
-	spot:SetPoint("LEFT", 2, 0)
-	spot:SetPoint("RIGHT", -2, 0)
-	spot:SetHeight(LOW)
-	pills[tab] = Look.Shape(tab, "nightContainer", LOW / 2)
-	pills[tab]:SetAllPoints(spot)
-	Look.Press(tab, Look.Light(tab, LOW / 2, spot))
-	refreshTab(tab)
-end
-
 local function dressSlot(button)
 	local size = button:GetWidth()
 	local small = size < 30
@@ -669,12 +612,9 @@ end
 
 local function dressWardrobe(page)
 	T.SafeCall(T.Spells.Help, page.InfoButton, "RIGHT", _G.CollectionsJournal.CloseButton, "LEFT", -4, 0)
-	dressTab(page.ItemsTab)
-	dressTab(page.SetsTab)
+	T.Talk.Pill(page.ItemsTab, LOW, WORDS, 2)
+	T.Talk.Pill(page.SetsTab, LOW, WORDS, 2)
 	Look.Hide(page.SetsTab.FlashFrame)
-	for _, name in ipairs({ "PanelTemplates_SelectTab", "PanelTemplates_DeselectTab", "PanelTemplates_SetDisabledTabState" }) do
-		hooksecurefunc(name, refreshTab)
-	end
 	dressSearch(page.SearchBox)
 	T.SafeCall(dressLoading, page.SearchBox.ProgressFrame)
 	dressMenu(page.FilterButton)

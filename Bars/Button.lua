@@ -15,6 +15,7 @@ T.Bars = Bars
 
 -- The corners of Media.IconShape, as a share of its size.
 local CORNER = 9 / 64
+Bars.CORNER = CORNER
 local HOVER, PRESSED = 0.1, 0.24
 local RING, GLOW = 2, 3
 
@@ -88,7 +89,7 @@ end
 -- ---------------------------------------------------------------------------
 
 local function paintTile(tile)
-	tile:SetVertexColor(Theme.Color("pictureSlot"))
+	tile:SetVertexColor(Theme.Color(tile.role or "pictureSlot"))
 end
 
 local function paintRing(ring)
@@ -99,13 +100,6 @@ local function paintFlash(flash)
 	flash:SetVertexColor(Theme.Color("pictureFlash"))
 end
 
-local function sweep(cooldown, r, g, b, a)
-	cooldown:SetDrawSwipe(true)
-	cooldown:SetSwipeTexture(Media.IconShape, r, g, b, a)
-	cooldown:SetDrawEdge(false)
-	cooldown:SetDrawBling(false)
-end
-
 -- A ring for a button of this size. Both in the units of the button.
 function Bars.Ring(texture, size, width)
 	Media.Ring(texture, size * CORNER, width)
@@ -114,6 +108,14 @@ end
 -- How many pixels one unit of a frame is.
 function Bars.Scaled(frame)
 	return frame:GetEffectiveScale() / T.HUD.Root:GetEffectiveScale()
+end
+
+-- The same as Bars.Ring for a round button: a whole circle. The file is chosen by pixels, because
+-- a circle drawn larger than its file is soft all around.
+function Bars.RoundRing(texture, size, width)
+	local scaled = Bars.Scaled(texture:GetParent())
+	Media.RoundRing(texture, size / 2 * scaled, width * scaled)
+	texture:SetScale(texture:GetScale() / scaled)
 end
 
 local function fit(look)
@@ -151,55 +153,117 @@ function Bars.Resize(button, size)
 	end
 end
 
--- Over the whole button, without the size and the cut the game gave it.
-local function spread(texture, button)
-	texture:SetTexCoord(0, 1, 0, 1)
-	texture:SetBlendMode("BLEND")
-	texture:ClearAllPoints()
-	texture:SetAllPoints(button)
+-- The controller buttons of the game are round or square and lie close together. So the parts
+-- below take two more arguments. shape: "round", or nil for the rounded square. inset: how much
+-- smaller than the button a part is on each side, in the units of the button, nil for not at all.
+
+-- The picture of a part on a frame, for the size the frame has now.
+local function shapeFile(frame, shape, inset)
+	if shape ~= "round" then
+		return Media.IconShape
+	end
+	return Media.DiscFile((frame:GetWidth() - 2 * (inset or 0)) * Bars.Scaled(frame))
 end
 
-function Bars.Hover(button)
-	button:SetHighlightTexture(Media.IconShape, "BLEND")
+local function place(region, frame, inset)
+	region:ClearAllPoints()
+	if inset then
+		region:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
+		region:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
+	else
+		region:SetAllPoints(frame)
+	end
+end
+
+-- Over the whole button, without the size and the cut the game gave it.
+local function spread(texture, button, inset)
+	texture:SetTexCoord(0, 1, 0, 1)
+	texture:SetBlendMode("BLEND")
+	place(texture, button, inset)
+end
+
+-- With a shape or an inset it may run in combat, on protected buttons. There it only touches the
+-- pictures the button has: its own setters may change the parent of a picture, which is guarded.
+function Bars.Hover(button, shape, inset)
+	local file, direct = shapeFile(button, shape, inset), shape or inset
+	if direct and button:GetHighlightTexture() then
+		button:GetHighlightTexture():SetTexture(file)
+	else
+		button:SetHighlightTexture(file, "BLEND")
+	end
 	local light = button:GetHighlightTexture()
-	spread(light, button)
+	spread(light, button, inset)
 	light:SetAlpha(HOVER)
 	if button:GetPushedTexture() then
-		button:SetPushedTexture(Media.IconShape)
+		if direct then
+			button:GetPushedTexture():SetTexture(file)
+		else
+			button:SetPushedTexture(file)
+		end
 		local press = button:GetPushedTexture()
-		spread(press, button)
+		spread(press, button, inset)
 		press:SetAlpha(PRESSED)
 	end
 end
 
--- The plain place of an empty button.
-function Bars.Tile(frame)
-	local tile = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
-	tile:SetAllPoints(frame)
-	tile:SetTexture(Media.IconShape)
-	Theme.Bind(tile, paintTile)
+-- shape as above. The color is that of the part still to wait for.
+function Bars.Sweep(cooldown, shape, r, g, b, a)
+	cooldown:SetDrawSwipe(true)
+	cooldown:SetSwipeTexture(shapeFile(cooldown, shape), r, g, b, a)
+	cooldown:SetDrawEdge(false)
+	cooldown:SetDrawBling(false)
 end
 
--- The parts that our buttons and the game's have in common.
-function Bars.Picture(button)
+-- The plain place of an empty button. role: its color, nil for the one on our cards. Returns it.
+function Bars.Tile(frame, shape, role, inset)
+	local tile = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
+	place(tile, frame, inset)
+	tile:SetTexture(shapeFile(frame, shape, inset))
+	tile.role = role
+	Theme.Bind(tile, paintTile)
+	return tile
+end
+
+-- What is still to wait for, on all three cooldowns. May run in combat. casting: the game takes the
+-- shade of the first one away while it fills the button with a cast (ActionButton.lua:1227).
+function Bars.Sweeps(button, shape, casting)
+	Bars.Sweep(button.cooldown, shape, 0, 0, 0, casting and 0 or 0.65)
+	Bars.Sweep(button.chargeCooldown, shape, 0, 0, 0, 0.35)
+	Bars.Sweep(button.lossOfControlCooldown, shape, 0.2, 0, 0, 0.7)
+end
+
+-- The parts that our buttons and the game's have in common. Once for each button, because it
+-- makes a mask, which it returns (nil when clipping is off).
+function Bars.Picture(button, shape, inset)
 	button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	Media.ClipIcon(button.icon, button)
-	Bars.Hover(button)
+	local mask = (shape == "round" and Media.ClipDisc or Media.ClipIcon)(button.icon, button)
+	Bars.Hover(button, shape, inset)
 	local checked = button:GetCheckedTexture()
 	spread(checked, button)
+	if inset then
+		place(button.icon, button, inset)
+		if mask then
+			place(mask, button, inset)
+			-- The disc was chosen for the whole button.
+			if shape == "round" then
+				Media.Disc(mask, (button:GetWidth() - 2 * inset) * Bars.Scaled(button))
+			end
+		end
+		-- A ring has a scale, which would count for an inset of its own.
+		place(checked, button.icon)
+	end
 	Theme.Bind(checked, paintRing)
 
 	-- Red while auto attack or auto shot runs.
-	button.Flash:SetTexture(Media.IconShape)
-	spread(button.Flash, button)
+	button.Flash:SetTexture(shapeFile(button, shape, inset))
+	spread(button.Flash, button, inset)
 	button.Flash:SetAlpha(0.4)
 	Theme.Bind(button.Flash, paintFlash)
 	-- The library's mark for worn items.
 	button.Border:SetTexture(nil)
 
-	sweep(button.cooldown, 0, 0, 0, 0.65)
-	sweep(button.chargeCooldown, 0, 0, 0, 0.35)
-	sweep(button.lossOfControlCooldown, 0.2, 0, 0, 0.7)
+	Bars.Sweeps(button, shape)
+	return mask
 end
 
 -- size in dp.
@@ -240,6 +304,11 @@ local function newGlow(look)
 	local halo = Controls.Shadow(glow, 0.8, 0.3)
 	halo:SetFrameLevel(button:GetFrameLevel() - 1)
 	Controls.Paint(halo.texture, "pictureGlow")
+	return Bars.Breathing(glow)
+end
+
+-- Gives a frame the slow movement of a glow. Returns it.
+function Bars.Breathing(glow)
 	glow.breath = glow:CreateAnimationGroup()
 	glow.breath:SetLooping("BOUNCE")
 	local fade = glow.breath:CreateAnimation("Alpha")
@@ -252,13 +321,22 @@ end
 
 local host = {}
 
+-- on: whether the glow shows. Makes nothing, so it may run in combat.
+function Bars.Light(glow, on)
+	glow:SetShown(on)
+	lit[glow] = on or nil
+	if on then
+		breathe(glow)
+	else
+		glow.breath:Stop()
+	end
+end
+
 function Bars.ShowGlow(button)
 	local look = looks[button]
 	if look then
 		look.glow = look.glow or newGlow(look)
-		look.glow:Show()
-		lit[look.glow] = true
-		breathe(look.glow)
+		Bars.Light(look.glow, true)
 	end
 end
 
@@ -269,9 +347,7 @@ end)
 Kit.RegisterCallback(host, "GlowHidden", function(_, button)
 	local look = looks[button]
 	if look and look.glow then
-		lit[look.glow] = nil
-		look.glow.breath:Stop()
-		look.glow:Hide()
+		Bars.Light(look.glow, false)
 	end
 end)
 

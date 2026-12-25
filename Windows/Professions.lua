@@ -13,10 +13,10 @@ local HUD, Bars, Look, Media, Theme, Spells = T.HUD, T.Bars, T.Look, T.Media, T.
 local ipairs, min, hooksecurefunc, CreateFrame = ipairs, math.min, hooksecurefunc, CreateFrame
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
--- The rail beside the window, with the numbers of the character window and the bank. The game
--- draws the icon of a tab 4 to the left of its middle, so the pill lies there as well, and the
--- first tab stands that much further out.
-local RAIL, PILL_W, PILL_H, ICON, SHIFT, GAP = 60, 52, 32, 24, 4, 12
+-- The rail beside the window. SHIFT: the game draws the icon of a tab 4 to the left of its middle, so
+-- the pill lies there as well. GAP: from the window to the tabs. SHIFT is in it, so that the rail
+-- keeps its distance.
+local SHIFT, GAP = 4, 12
 -- Where the panels of the page begin below the top of the window, and the room for the buttons
 -- below the recipe. Both are where the game puts its list and its recipe.
 local TOP, FOOT = 72, 40
@@ -210,41 +210,18 @@ end
 -- The tabs beside the window
 -- ---------------------------------------------------------------------------
 
--- The game sets size and crop of the icon each time a tab is selected, and always the same place.
-local function refreshTab(tab)
-	tab.Icon:SetSize(ICON, ICON)
-	tab.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-end
-
-local function dressTab(tab)
-	Look.Hide(tab, tab.Icon)
-	local spot = CreateFrame("Frame", nil, tab)
-	spot:SetSize(PILL_W, PILL_H)
-	spot:SetPoint("CENTER", -SHIFT, 0)
-	Look.Reuse(tab.SelectedTexture, "nightContainer", PILL_H / 2, spot)
-	-- The game draws the selected look above the icon; the pill belongs behind it.
-	tab.SelectedTexture:SetDrawLayer("BACKGROUND", 1)
-	Look.Relight(tab.HighlightTexture, PILL_H / 2, spot)
-	tab.Icon:RemoveMaskTexture(tab.Mask)
-	Look.Picture(tab.Icon, tab)
-	refreshTab(tab)
-	hooksecurefunc(tab, "SetChecked", refreshTab)
-end
-
 local function dressRail(window)
 	local first, tabs = window.ProfessionsOverviewTab, window.rightProfessionTabs
-	dressTab(first)
+	T.Social.PictureTab(first, -SHIFT)
 	for _, tab in ipairs(tabs) do
-		dressTab(tab)
+		T.Social.PictureTab(tab, -SHIFT)
 	end
 	-- The others hang below the first.
 	first:ClearAllPoints()
 	first:SetPoint("TOPLEFT", window, "TOPRIGHT", GAP, -60)
-	local rail = CreateFrame("Frame", nil, window)
-	rail:SetFrameLevel(window:GetFrameLevel())
-	rail:SetWidth(RAIL)
+	local rail = T.Social.Rail(window)
 	rail:SetPoint("TOP", first, "TOP", -SHIFT, 4)
-	Look.Shape(rail, "night", 16)
+	rail:Show()
 	-- One tab for each profession the player has.
 	local function fit()
 		local last = first

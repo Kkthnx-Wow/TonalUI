@@ -162,11 +162,12 @@ test("currencies that load later get our look too", function()
 	equal(client.errors[1], nil)
 end)
 
-test("turned off, or with a controller, the bags stay the game's", function()
+-- With a controller they have our look too: tests/test_padbags.lua.
+test("turned off, the bags stay the game's, with a controller too", function()
 	local client, T = start()
 	T.Settings.Set("bags.on", false)
 	local saved = client.env.TonalUIDB
-	for _, case in ipairs({ { saved }, { nil, { gamepad = true } } }) do
+	for _, case in ipairs({ { saved }, { saved, { gamepad = true } } }) do
 		local other, _, env = start(case[1], case[2])
 		other:openBags(true)
 		equal(env.ContainerFrameCombinedBags.NineSlice.alpha, 1)

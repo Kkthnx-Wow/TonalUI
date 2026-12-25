@@ -223,6 +223,7 @@ return function(Fake, client, env, options)
 		picture(filter, "Background"); words(filter, "Text", "Filter")
 		picture(button(filter, "ResetButton", 20, 20), "Icon")
 		client.windowSearch(list, 20)
+		if client.fieldSign then client.fieldSign(list.SearchBox, "GamepadFocusIcon", "PADBACK", 28); client.fieldSign(filter, "GamepadFocusIcon", "PADFORWARD", 28) end
 		scroll(list)
 
 		-- ------------------------------------------------------------- the recipe
@@ -344,10 +345,7 @@ return function(Fake, client, env, options)
 		data = data or {}
 		if not env.ProfessionsFrame then
 			-- The game may build its own windows in combat.
-			local combat = client.combat
-			client.combat = false
-			load()
-			client.combat = combat
+			client:asGame(load)
 			for _, fn in ipairs(waiting) do fn() end
 		end
 		local window = env.ProfessionsFrame
@@ -363,10 +361,7 @@ return function(Fake, client, env, options)
 			for _, b in ipairs(page.InventorySlots) do env.PaperDollItemSlotButton_Update(b) end
 		else
 			-- The game may move its own buttons in combat.
-			local combat = client.combat
-			client.combat = false
-			window.BookPage:Update(data.two)
-			client.combat = combat
+			client:asGame(function() window.BookPage:Update(data.two) end)
 		end
 		return window
 	end

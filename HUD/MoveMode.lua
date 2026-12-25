@@ -5,6 +5,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local L, HUD, Settings, Controls, Size, dp = T.L, T.HUD, T.Settings, T.Controls, T.Size, T.dp
 local ipairs, pairs, abs, ceil, floor, max, min = ipairs, pairs, math.abs, math.ceil, math.floor, math.max, math.min
 local InCombatLockdown, IsShiftKeyDown = InCombatLockdown, IsShiftKeyDown
@@ -189,7 +190,7 @@ end
 
 local function newBox(mover)
 	local box = CreateFrame("Button", nil, overlay)
-	box.mover = mover
+	box.mover, box.ringRadius = mover, mover.radius
 	box.fill = Controls.Shape(box, "surfaceContainer", mover.radius)
 	box.line = Controls.Outline(box, "outline", mover.radius, 1)
 	box.thick = Controls.Outline(box, "primary", mover.radius, 2)
@@ -205,6 +206,8 @@ local function newBox(mover)
 			drag(self)
 		end
 	end)
+	-- With a controller A chooses a part, and the arrows on its panel move it.
+	box.OnSmartNavClick = choose
 	paintBox(box)
 	return box
 end
@@ -233,7 +236,13 @@ local function resetAll(button)
 end
 
 local function arrangeToolbar()
-	local x, high = dp(24), 2 * dp(32)
+	local switched = T.Pad.Switched()
+	toolbar.words:SetShown(T.Pad.On() and not switched)
+	toolbar.reload:SetShown(switched)
+	toolbar.line:SetShown(T.Pad.On() or switched)
+	toolbar.line:SetSize(dp(1), dp(32))
+	-- A button with a round end stands closer to the end of the bar, as Done does.
+	local x, high = switched and dp(12) or dp(24), 2 * dp(32)
 	for _, part in ipairs(toolbar.parts) do
 		part:ClearAllPoints()
 		part:SetPoint("LEFT", x, 0)
@@ -245,9 +254,12 @@ local function arrangeToolbar()
 			width = max(width, part:GetWidth())
 			askReset(part, asking)
 		end
-		x = x + ceil(width) + dp(part.after)
+		if part:IsShown() then
+			x = x + ceil(width) + dp(part.after)
+		end
 	end
-	toolbar:SetSize(x, high)
+	-- In the middle of the screen an odd width would put the line between two pixels.
+	toolbar:SetSize(toolbar.line:IsShown() and x + x % 2 or x, high)
 	toolbar:SetPoint("TOP", 0, -dp(40))
 end
 
@@ -270,7 +282,15 @@ local function buildToolbar()
 	-- Half of its height.
 	Controls.Shape(toolbar, "surfaceContainer", 32)
 	Controls.Elevate(toolbar, 3, 28)
-	toolbar.parts = {}
+	-- Mouse and controller have places of their own, so it says when those for the controller change.
+	-- After a switch it offers the reload in place of that: the other places only come with it.
+	toolbar.words = Controls.Label(toolbar, "titleSmall", "onSurface", L["Places for the controller"])
+	toolbar.reload = Controls.Button(toolbar, "tonal", T.Pad.ReloadWords(), function()
+		ReloadUI()
+	end)
+	toolbar.line = Controls.Line(toolbar, "outlineVariant")
+	toolbar.words.after, toolbar.reload.after, toolbar.line.after = 24, 24, 24
+	toolbar.parts = { toolbar.words, toolbar.reload, toolbar.line }
 	toolbar.switches = { addSwitch(L["Grid"], "move.grid"), addSwitch(L["Snap"], "move.snap") }
 	toolbar.reset = Controls.Button(toolbar, "text", L["Reset all"], resetAll)
 	toolbar.reset.after = 8
@@ -281,7 +301,8 @@ local function buildToolbar()
 	end)
 	toolbar.done = Controls.Button(toolbar, "filled", L["Done"], finish)
 	toolbar.done.after = 12
-	toolbar.parts[5], toolbar.parts[6] = toolbar.reset, toolbar.done
+	toolbar.parts[#toolbar.parts + 1] = toolbar.reset
+	toolbar.parts[#toolbar.parts + 1] = toolbar.done
 end
 
 local function nudge(x, y)
@@ -403,7 +424,8 @@ local function build()
 	buildPanel()
 	UISpecialFrames[#UISpecialFrames + 1] = "TonalUIMoveMode"
 	overlay:SetScript("OnShow", onShow)
-	overlay:SetScript("OnHide", onHide)
+	T.Steer.Add(overlay)
+	T.Steer.OnHide(overlay, onHide)
 	overlay:SetScript("OnEvent", function(self)
 		reopen = false
 		self:Hide()
@@ -416,6 +438,7 @@ local function build()
 		end
 	end)
 	T.Listen("ProfileChanged", arrangeAll)
+	T.Listen("InterfaceSwitched", arrangeAll)
 end
 
 local function open()

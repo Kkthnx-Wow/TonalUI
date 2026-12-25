@@ -41,6 +41,12 @@ local clean = {
 			return value
 		end
 	end,
+	-- Words that the player types, in any language. Without a bar, so nothing in them is one of the game's codes.
+	words = function(_, value)
+		if type(value) == "string" and #value <= 400 and value:match("^[%w\128-\255 ,'%-]*$") then
+			return value
+		end
+	end,
 	color = function(_, value)
 		if type(value) == "string" and value:match("^#%x%x%x%x%x%x$") then
 			return value:upper()

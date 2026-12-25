@@ -32,6 +32,9 @@ local function layout(self)
 	if self.over then
 		Media.Round(self.over, radius)
 	end
+	if self.overTrack then
+		Media.Round(self.overTrack, radius)
+	end
 	if self.coming then
 		Media.Round(self.comingShape, radius)
 		self.OverDamageAbsorbIndicator:SetWidth(dp(3))
@@ -42,6 +45,10 @@ local function shape(frame, level)
 	local texture = frame:CreateTexture(nil, "ARTWORK", nil, level)
 	texture:SetAllPoints(frame)
 	return texture
+end
+
+local function paintOver(self)
+	self:SetVertexColor(Theme.Color(self.role))
 end
 
 local methods = {}
@@ -94,12 +101,27 @@ function methods:ShowLow(unit)
 	end
 end
 
+-- For a bar that can change its color as a whole, by an answer that may be hidden: a second track in the role of over.
+function methods:AddOverTrack()
+	self.overTrack = shape(self.track, 1)
+	self.overTrack.role = self.over.role
+	self.overTrack:SetAlpha(0)
+	Theme.Bind(self.overTrack, paintOver)
+	Media.Round(self.overTrack, dp(self.thick / 2))
+end
+
+function methods:ShowOver(on)
+	self.over:SetAlphaFromBoolean(on, 1, 0)
+	self.overTrack:SetAlphaFromBoolean(on, TRACK, 0)
+	self.trackShape:SetAlphaFromBoolean(on, 0, TRACK)
+end
+
 -- One curve for the whole track, one for the track behind a gap.
 local noneCurve
 
 -- For power whose amount the game hides: an empty bar has no gap before its track. unit nil
--- goes back to the plain track.
-function methods:ShowNone(unit)
+-- goes back to the plain track. kind: which power, or nil for the one the unit uses now.
+function methods:ShowNone(unit, kind)
 	if not self.whole then
 		self.whole = shape(self.clip)
 		self.whole:SetVertexColor(self.trackShape:GetVertexColor())
@@ -117,8 +139,8 @@ function methods:ShowNone(unit)
 	end
 	-- The answer is hidden, so it must not pass through "and" or "or".
 	if unit then
-		self.whole:SetAlpha(UnitPowerPercent(unit, nil, true, noneCurve[1]))
-		self.trackShape:SetAlpha(UnitPowerPercent(unit, nil, true, noneCurve[2]))
+		self.whole:SetAlpha(UnitPowerPercent(unit, kind, true, noneCurve[1]))
+		self.trackShape:SetAlpha(UnitPowerPercent(unit, kind, true, noneCurve[2]))
 	else
 		self.whole:SetAlpha(0)
 		self.trackShape:SetAlpha(TRACK)
@@ -151,10 +173,6 @@ function methods:AddHeal()
 	mark:SetAlpha(0)
 	self.OverDamageAbsorbIndicator = mark
 	Size.Bind(self, layout)
-end
-
-local function paintOver(self)
-	self:SetVertexColor(Theme.Color(self.role))
 end
 
 -- thick is in dp. over is a color role for a layer on top of the active part, which starts

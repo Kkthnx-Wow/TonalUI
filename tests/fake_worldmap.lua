@@ -204,6 +204,7 @@ return function(Fake, client, env, options)
 		box.fontSize, box.font = 12, "Fonts\\FRIZQT__.TTF"
 		box.Left, box.searchIcon, box.Instructions = picture(box, "left", "BACKGROUND"), picture(box, "search", "OVERLAY", 10, 10), words(box, "Search")
 		box.clearButton = button(box, 17, 17)
+		if client.fieldSign then client.fieldSign(list, "GamepadSearchFocusIcon", "PADBACK", 22, box) end
 		box.clearButton.Icon = picture(box.clearButton, "clear")
 		list.SettingsDropdown = at(button(list, 15, 16), "TOPRIGHT", 19, 25)
 		list.SettingsDropdown.Icon = picture(list.SettingsDropdown, "questlog-icon-setting")
@@ -363,7 +364,10 @@ return function(Fake, client, env, options)
 		at(map.ScrollContainer, "RIGHT", map.TitleCanvasSpacerFrame)
 		map.ScrollContainer.tile = picture(map.ScrollContainer, "tile")
 		local border = window(nil, map)
-		map.BorderFrame = border
+		map.BorderFrame, map.FocusFrameParent = border, "BorderFrame"
+		client.focusGlow(border)
+		-- Blizzard_WorldMap.xml:85.
+		border:SetFrameStrata("HIGH")
 		border:SetAllPoints(map)
 		border.Bg:SetParent(map)
 		border.InsetBorderTop, border.Underlay = picture(border, "inset", "BACKGROUND", 9, 3), picture(border, "Underlay")
@@ -377,8 +381,41 @@ return function(Fake, client, env, options)
 		end
 		border.Tutorial = at(button(border, 64, 64), "TOPLEFT", 43, 19)
 		for _, key in ipairs({ "I", "Ring", "BigIPulse", "RingPulse" }) do border.Tutorial[key] = picture(border.Tutorial, key) end
-		function map:Maximize() border.PortraitContainer.portrait:Hide(); border.Tutorial:Hide(); self:SetSize(1600, 1000) end
-		function map:Minimize() border.PortraitContainer.portrait:Show(); border.Tutorial:Show(); self:SetSize(1035, 534) end
+		map.BlackoutFrame = child(map)
+		map.BlackoutFrame.EnableMouse = function(self, on) self.mouse = on end
+		-- Blizzard_WorldMap.lua:21-73 and 470-490, UIParentPanelManager.lua:139-143.
+		-- The large map has a place of its own, which the game does not lay out again. Only when it opens again
+		-- it goes through the left one (UIParentPanelManager.lua:633-753).
+		local apart = false
+		env.UpdateUIPanelPositions = function() if not apart then map:ClearAllPoints(); map:SetPoint("TOPLEFT", 16, -116) end end
+		function client:reopenMap() map:Hide(); apart = false; env.UpdateUIPanelPositions(); map:Show() end
+		-- In the game offsets and answers are in the units of the frame, so its scale counts for both.
+		local where = { TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, CENTER = { 0.5, 0.5 } }
+		function map:GetCenter()
+			local point, p = next(self.points)
+			local s, at, on = self:GetScale(), where[point], where[p.relPoint]
+			local l, b, r, t = p.rel:rect()
+			local x, y = l + (r - l) * on[1] + p.x * s, b + (t - b) * on[2] + p.y * s
+			return x / s + (0.5 - at[1]) * self:GetWidth(), y / s + (0.5 - at[2]) * self:GetHeight()
+		end
+		function map:IsMaximized() return self.isMaximized == true end
+		function map:SynchronizeDisplayState()
+			self.BlackoutFrame:SetShown(self:IsMaximized())
+			apart = self:IsMaximized()
+			if self:IsMaximized() then self:ClearAllPoints(); self:SetPoint("TOP") else env.UpdateUIPanelPositions(self) end
+		end
+		function map:Maximize()
+			self.isMaximized = true
+			border.PortraitContainer.portrait:Hide(); border.Tutorial:Hide()
+			local w, h = env.UIParent:GetSize()
+			self:SetSize(math.min(w - 30, (h - 67) * 702 / (534 - 67)), h)
+			env.UpdateUIPanelPositions(self); self:SynchronizeDisplayState()
+		end
+		function map:Minimize()
+			self.isMaximized, apart = false, false
+			border.PortraitContainer.portrait:Show(); border.Tutorial:Show(); self:SetSize(1035, 534)
+			env.UpdateUIPanelPositions(self); self:SynchronizeDisplayState()
+		end
 		navigation(map)
 		overlays(map)
 

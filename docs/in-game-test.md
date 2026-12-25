@@ -18,6 +18,29 @@ Restart the whole game first. `/reload` does not find the new pictures.
 8. Use a quest item from the tracker, also in a fight. No "blocked" message may appear.
 9. The bag bar at the bottom right is gone. Point at that corner: it shows. Pick up an item: it shows too. Open a bag: a ring stands around it. Try "Always" and "Never" on the Action bars page.
 
+## New in the chat
+
+1. **Links:** point at an item, a spell and a quest someone linked: its tooltip shows beside the window and goes when you leave. A click still opens the game's own. Point at one again and change the tab with a key: the tooltip goes too.
+2. **Your name:** let someone say your first name in say, guild and party. Only the name is yellow, not the rest: also try it in party chat as a mage, shaman or warlock. What you say yourself stays plain.
+3. **Your words:** under Chat type two words, press Enter, and let someone say one. Turn the sound on and stay on another tab: one sound, and a dot on the closed tab until you open it. The same with a window pulled out and made small: the dot is on its bar, also after Alt+Z twice.
+4. **Short names:** turn them on. New lines say [2], [G] and [P]. Click such a sign: you write to that channel. Old lines stay long. **Then the check for blocked commands, twice:** first with short names off, right after `/reload`, then with them on. Each time in a fight, by hand: type `/cast` and a spell, get a whisper, press the reply key, send, type `/cast` again. A "blocked" message only the second time is the fault of the short names. One both times is an older one.
+5. **New lines:** scroll up and wait for others to talk. The arrow counts them, the text stays where it is. Click the arrow: the number is gone.
+6. **Wheel:** with Shift to the first and last line, with Ctrl a page, alone three lines.
+7. **Arrow keys:** turn them on, send two lines, press Enter and the arrow up. They come back. Type `/w` and the start of a name: the arrows choose from the list. Then turn it off: they turn your character again.
+8. **Dungeon:** in a boss fight nothing of this may give an error. Lines the game hides are not marked and not shortened, but counted.
+9. With a controller: scroll up with the stick. The arrow counts too, and the stick sign does not lie on the number.
+10. **Keep messages:** turn it on under Chat, talk, then `/reload`. The lines are back in the same window, below them stands "Earlier messages end here" between two dashes, then what is new, also what the game itself says at login. Point at an item in an old line, click a name in one, then use `/cast` in a fight: no "blocked" message. Do it with three windows, one of them pulled out, one made small, and also with a full logout and login, not only `/reload`: every window has its own lines. Then `/reload` in the middle of a fight and talk: after the fight the old lines are above, and after one more `/reload` nothing is missing or there twice.
+11. Have a Battle.net friend whisper you before a `/reload`. That line must not come back.
+12. After a `/reload` with kept messages play a battleground. The summary of who joined and left still works, and no error comes.
+13. "Delete kept messages", then `/reload`: only the lines since then are back. After one more `/reload` look into `TonalUI.lua` and `TonalUI.lua.bak` of the character: the deleted lines are in neither. After the first they may still be in the `.bak`, which is what the question says. Turn it off and log out: `TonalUIChatDB` in the saved settings of the character is gone.
+
+## Details of players in the tooltip
+
+1. Point at someone in a guild: the rank stands behind the guild, and the card is wide enough for it. The tooltip has no more lines than before.
+2. Point at someone who is `/afk`, then `/dnd`: "(Away)" or "(Busy)" behind the name, once only. With a long name, a state and a role the card is wide enough, and the icon stands in the middle of the line. In a group with roles, the icon of the role too.
+3. Turn on "Hide units in combat". In a fight nothing shows for a unit. Hold Shift and point at it again: it shows.
+4. In a dungeon point at players during a boss fight: no error, what the game hides is left out.
+
 ## World refresh warning
 
 1. When the game warns of a world refresh, the warning is a dark card above the typing field, with an hourglass button at its left.
@@ -58,6 +81,10 @@ Restart the game, because there are new files and new icons.
 16. **Ping:** click the middle of the square map, then a corner. Each click gives one ping.
 17. **Frame rate:** Ctrl+R shows it below the left end of the status bar.
 18. Play one dungeon with Lua errors switched on (`/console scriptErrors 1`).
+19. **Day and night:** on the square map stands a small sun or moon in the upper right corner. Point at it for its name, click on it: the click pings the map. "Day and night" under Minimap turns it off.
+20. **Pace:** below level 60, defeat a few enemies for two minutes, then point at the experience bar: experience per hour and the time to the next level. With a finished quest in the log, also what it will give. Fold its zone in the quest log: the number must stay.
+21. **Clock:** point at the time. A character that is saved to a raid sees it with bosses and time left, a moment after the first look. The chat stays quiet.
+22. **Invitation:** get one in the calendar: a red dot at the time, and a line in its tooltip. Open the calendar without answering: the dot goes, the line stays. A second invitation brings the dot back.
 
 ## Step 3, part 1: action bars 1 to 3
 
@@ -290,9 +317,16 @@ Type `/tonal gallery`. The page shows each control in each state. Type it again 
 7. In a raid, or a party without portraits, do a ready check: the sign does not cover the names.
 8. Hold a button of the Escape menu down: it gets lighter.
 9. With nameplates showing, change the game's own UI scale without a reload and click the outer edges of a nameplate. The bag numbers keep their size.
-10. Messages off: click a whisper card, press Escape, then type `/cast` and `/target` commands. Is one refused?
+10. Messages off, after `/reload`: hit a creature and in the fight type `/s test`. That is how it is without the click. After the fight whisper yourself (`/w` and your own name), click the card, press Escape. Hit a creature and in the fight type `/s test`, `/cast` with a spell and `/target` with a name. Which of them is refused, and does it end with the fight or only with `/reload`? With a controller, does the game complain already when the card is clicked in a fight?
 11. Log in with old, unread mail. Does a "New mail" card appear?
 12. Open a conversation of a few hundred messages. Does the game stall for a moment?
+13. Only if step 10 was refused something after the click, or the game complained: whether a real link of the game can take the place of that click. Make a macro of the line below, `/reload`, hit a creature and type `/s test` in the fight. After the fight run the macro (the game may ask first whether you want to run scripts): a white box appears and stays until `/reload`. Click it close to its upper edge, then close to its lower edge: does the typing field open each time? Press Escape, hit a creature and type `/s test`. Is that refused too? With a controller, click the box in the fight as well: does the game complain?
+
+   ```
+   /run local f=CreateFrame("Frame",nil,UIParent,"InlineHyperlinkFrameTemplate")f:SetAllPoints()local t=f:CreateFontString(nil,nil,"GameFontNormal")t:SetAllPoints()t:SetText("\124Hplayer:Test Test\124h\124TInterface/Buttons/WHITE8x8:60:300\124t\124h")
+   ```
+14. A shaman with a controller: the totem bar stands among the controller buttons. Move it above them in Edit Mode: your castbar and cards keep clear of it.
+15. Messages off and quick settings open: whisper yourself. It appears in the list, and no card falls on the screen. Then close quick settings and start a ready check yourself in a group: nothing tells you of it.
 
 ## After the Material 3 pass
 

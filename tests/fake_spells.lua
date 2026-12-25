@@ -218,6 +218,7 @@ return function(Fake, client, env, options)
 		at(button(page, "SettingsDropdown", 15, 16), "TOPRIGHT", -20, -27)
 		picture(page.SettingsDropdown, "Icon")
 		client.windowSearch(page, 30)
+		if client.fieldSign then client.fieldSign(page, "SearchBoxIcon", "PADBACK", 22, page.SearchBox) end
 		searchList(page)
 		local assistant = child(page, nil, 150, 40)
 		page.AssistedCombatRotationSpellFrame = assistant
@@ -290,6 +291,7 @@ return function(Fake, client, env, options)
 		command(tree.ActiveSpec, "ActivateButton"); command(tree, "ApplyButton"); at(tree.ApplyButton, "BOTTOM", 0, 8); command(tree, "InspectCopyButton")
 		for _, key in ipairs({ "ResetButton", "UndoButton", "SearchOptionsDropdown" }) do picture(button(tree, key, 25, 25), "Icon") end
 		client.windowSearch(tree, 30)
+		if client.fieldSign then client.fieldSign(tree, "SearchBoxIcon", "PADBACK", 22, tree.SearchBox) end
 		searchList(tree)
 		local headers = {}
 		function tree:RefreshTreeHeaders()
@@ -319,16 +321,15 @@ return function(Fake, client, env, options)
 		data = data or {}
 		if not env.PlayerSpellsFrame then
 			-- The game may build its own windows in combat.
-			local combat = client.combat
-			client.combat = false
-			load()
-			-- early: the game showed the spells before it told anyone that it was loaded.
-			if data.early then
-				local pages = env.PlayerSpellsFrame.SpellBookFrame.PagedSpellsFrame
-				pages.data = data.early
-				pages:DisplayViewsForCurrentPage()
-			end
-			client.combat = combat
+			client:asGame(function()
+				load()
+				-- early: the game showed the spells before it told anyone that it was loaded.
+				if data.early then
+					local pages = env.PlayerSpellsFrame.SpellBookFrame.PagedSpellsFrame
+					pages.data = data.early
+					pages:DisplayViewsForCurrentPage()
+				end
+			end)
 			for _, fn in ipairs(waiting) do fn() end
 		end
 		local window = env.PlayerSpellsFrame

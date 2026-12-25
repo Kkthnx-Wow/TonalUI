@@ -200,3 +200,12 @@ test("the cards can be tried out on the player", function()
 	end
 	noErrors(client)
 end)
+
+test("a raid marker leaves the skull of a boss alone", function()
+	local T, client = start()
+	client:bosses({ boss("Majordomo", { marker = 8 }) })
+	local one = T.HUD.BossCards.cards[1]
+	equal(one.rank:IsShown() and one.RaidTargetIndicator:IsShown(), true)
+	assert((select(3, one.RaidTargetIndicator:rect())) <= (one.rank:rect()), "on the skull")
+	noErrors(client)
+end)

@@ -224,6 +224,28 @@ function Social.Tab(tab, icon, selected, light, shift)
 	return spot
 end
 
+-- The game sets size and crop of a picture each time its tab is selected, and always the same place.
+local function refreshPicture(tab)
+	tab.Icon:SetSize(PAGE, PAGE)
+	tab.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+end
+
+-- A tab that keeps the game's picture, clipped like an item. shift: as above.
+function Social.PictureTab(tab, shift)
+	Look.Hide(tab, tab.Icon)
+	local spot = CreateFrame("Frame", nil, tab)
+	spot:SetSize(PILL_W, PILL_H)
+	spot:SetPoint("CENTER", shift, 0)
+	Look.Reuse(tab.SelectedTexture, "nightContainer", PILL_H / 2, spot)
+	-- The game draws the selected look above the icon; the pill belongs behind it.
+	tab.SelectedTexture:SetDrawLayer("BACKGROUND", 1)
+	Look.Relight(tab.HighlightTexture, PILL_H / 2, spot)
+	tab.Icon:RemoveMaskTexture(tab.Mask)
+	Look.Picture(tab.Icon, tab)
+	refreshPicture(tab)
+	hooksecurefunc(tab, "SetChecked", refreshPicture)
+end
+
 function Social.TabIcon(tab, icon, usable)
 	Look.SetIcon(glyphs[tab], icon)
 	glyphs[tab]:SetAlpha(usable and 1 or Controls.DisabledContent)
@@ -280,8 +302,7 @@ local function dressAction(button)
 	signs[button] = Look.Glyph(button, "add", 20, "onNight")
 	signs[button]:SetPoint("CENTER")
 	hooksecurefunc(button, "RefreshIcon", refreshAction)
-	button:HookScript("OnEnable", refreshAction)
-	button:HookScript("OnDisable", refreshAction)
+	Look.OnUse(button, refreshAction)
 	refreshAction(button)
 end
 

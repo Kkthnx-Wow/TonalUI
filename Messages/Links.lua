@@ -18,6 +18,7 @@ end
 
 local MAX_ADDRESS = 2048
 local OURS = "addon:tonalui:msg:"
+-- Bytes, because string.byte finds these: . , ! ? ; : ' " and below ) ] } with what opens them.
 local DROP = { [46] = true, [44] = true, [33] = true, [63] = true, [59] = true, [58] = true, [39] = true, [34] = true }
 local CLOSING = { [41] = "(", [93] = "[", [125] = "{" }
 

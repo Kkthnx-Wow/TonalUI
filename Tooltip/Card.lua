@@ -18,7 +18,9 @@ T.Tips = Tips
 local RADIUS, LINE, BAR, INSET, WIDTH, HEIGHT = 12, 2, 6, 12, 240, 120
 
 local NAMES = { "GameTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefTooltip", "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2",
-	"EmbeddedItemTooltip", "GameNoHeaderTooltip", "GameSmallHeaderTooltip", "BuffFrameTooltip", "SettingsTooltip" }
+	"EmbeddedItemTooltip", "GameNoHeaderTooltip", "GameSmallHeaderTooltip", "BuffFrameTooltip", "SettingsTooltip", "QuickKeybindTooltip",
+	-- Where a controller changes its bars (Blizzard_GamepadActionBars/ActionBarEditFrame.xml:145).
+	"GamepadActionBarEditFrameActionTooltip" }
 
 -- Tooltip -> its card, and the tooltips that stand in our place now.
 local cards, placed = {}, {}

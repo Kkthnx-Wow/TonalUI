@@ -4,12 +4,18 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Size, Theme, Color, dp = T.Controls, T.Size, T.Theme, T.Color, T.dp
 local ipairs, floor, max, min = ipairs, math.floor, math.max, math.min
+local GetTime = GetTime
 
-local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+Controls.CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 -- The hue bar shows and gives colors of this strength and brightness, in this many strips.
 local CHROMA, TONE, STRIPS = 48, 60, 24
+-- The least seconds between two colors while dragging, because each one paints the whole interface anew.
+local PACE = 0.05
+-- How far one press of the d-pad turns the hue, in degrees.
+local TURN = 10
 
 -- ---------------------------------------------------------------------------
 -- Swatches
@@ -46,10 +52,11 @@ end
 function Controls.Swatches(parent, onPick)
 	local row = CreateFrame("Frame", nil, parent)
 	row.swatches = {}
-	for _, class in ipairs(CLASSES) do
+	for _, class in ipairs(Controls.CLASSES) do
 		local color = RAID_CLASS_COLORS[class]
 		if color then
 			local swatch = CreateFrame("Button", nil, row)
+			swatch.ringOut = true
 			swatch.hex = Color.ToHex(color.r, color.g, color.b)
 			local disc = swatch:CreateTexture(nil, "BACKGROUND")
 			disc:SetAllPoints(swatch)
@@ -179,16 +186,33 @@ function Controls.ColorPicker(parent, surface, onPick)
 	bar:EnableMouse(true)
 	bar:SetScript("OnMouseDown", function(self)
 		picker.field.box:ClearFocus()
+		local given, waiting = 0, nil
+		local function give()
+			if waiting then
+				local hex = waiting
+				given, waiting = GetTime(), nil
+				picker.hex = hex
+				onPick(hex)
+			end
+		end
+		-- Runs on every frame, also while the pointer rests, so what waits always gets its turn.
 		T.Drag(function(x)
 			local share = min(1, max(0, (x - self:GetLeft()) / max(1, self:GetWidth())))
 			picker.hue = min(359.9, share * 360)
 			placeHandle(picker)
 			local hex = Color.ToHex(Color.FromHCT(picker.hue, CHROMA, TONE))
-			if hex ~= picker.hex then
-				picker.hex = hex
-				onPick(hex)
+			waiting = hex ~= picker.hex and hex or nil
+			if GetTime() - given >= PACE then
+				give()
 			end
-		end, nil, self)
+		end, give, self)
+	end)
+	bar.ringRadius, bar.ringOut = 8, true
+	T.Steer.Slide(bar, function(direction)
+		picker.hue = (picker.hue + direction * TURN) % 360
+		placeHandle(picker)
+		picker.hex = Color.ToHex(Color.FromHCT(picker.hue, CHROMA, TONE))
+		onPick(picker.hex)
 	end)
 	picker.Arrange, picker.Set = arrangePicker, setPicker
 	return picker

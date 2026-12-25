@@ -9,6 +9,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Tween, dp = T.Controls, T.Tween, T.dp
 local ipairs, ceil, max, min = ipairs, math.ceil, math.max, math.min
 
@@ -39,7 +40,8 @@ local function cover(name)
 	frame:SetScript("OnShow", function(self)
 		swapEscape(self.window, self)
 	end)
-	frame:SetScript("OnHide", function(self)
+	T.Steer.Add(frame, { popup = true })
+	T.Steer.OnHide(frame, function(self)
 		swapEscape(self, self.window)
 		self:Hide()
 	end)
@@ -154,7 +156,7 @@ end
 local function buildDialog()
 	dialog = cover("TonalUIDialog")
 	dialog.scrim = Controls.Shape(dialog, "scrim", 28)
-	dialog.scrim:SetAlpha(0.32)
+	dialog.scrim:SetAlpha(Controls.ScrimOpacity)
 	local panel = CreateFrame("Frame", nil, dialog)
 	panel:EnableMouse(true)
 	Controls.Shape(panel, "surfaceContainerHigh", 28)
@@ -168,7 +170,7 @@ local function buildDialog()
 	dialog.rise = Tween.New("appear", 0, function(value)
 		dialog:SetAlpha(value)
 	end)
-	dialog:HookScript("OnHide", function(self)
+	T.Steer.OnHide(dialog, function(self)
 		self.field.box:ClearFocus()
 		self.rise:Snap(0)
 	end)
@@ -231,7 +233,8 @@ function Controls.OpenDialog(options)
 	dialog:Show()
 	dialog.rise:Snap(0)
 	dialog.rise:To(1)
-	if options.field then
+	-- With a controller A begins to write.
+	if options.field and not T.Steer.On() then
 		field.box:SetFocus()
 	end
 end
@@ -290,8 +293,8 @@ function Controls.Snack(words)
 	local width = min(room, ceil(label:GetStringWidth()) + 1)
 	label:SetWidth(width)
 	-- 48 for one line, 68 for two. A line is less than 24 high.
-	local words = ceil(label:GetStringHeight())
-	snack:SetSize(width + 2 * dp(16), max(dp(words > dp(24) and 68 or 48), words + 2 * dp(14)))
+	local high = ceil(label:GetStringHeight())
+	snack:SetSize(width + 2 * dp(16), max(dp(high > dp(24) and 68 or 48), high + 2 * dp(14)))
 	snack:Show()
 	-- Left over when it went while its window was not visible, as OnHide does not run then.
 	snack.leaving = false

@@ -54,13 +54,14 @@ test("group cards fill their block exactly at every size", function()
 	client:join("raid", raid(40))
 	for _, scale in ipairs({ 0.8, 0.95, 1, 1.15, 1.4 }) do
 		T.Settings.Set("size.scale", scale)
+		-- The block has room for the largest cards, and forty begin in its corner.
 		local l, b, r, t = T.HUD.RaidCards:rect()
 		local cl, _, _, ct = card(T.HUD.RaidCards, 1, 1):rect()
 		local _, cb, cr = card(T.HUD.RaidCards, 8, 5):rect()
 		near(cl, l, 0.01)
 		near(ct, t, 0.01)
 		near(cr, r, 0.01)
-		near(cb, b, 0.01)
+		assert(cb >= b, "below the block")
 		local x, y, w, h = T.HUD.Rect(T.HUD.RaidCards.mover)
 		near(x, l, 0.6)
 		near(y, b, 0.6)
@@ -111,7 +112,7 @@ end)
 test("too far away and offline fade, and do not add up", function()
 	local T, client = start()
 	client:join("party", { member("Near"), member("Far", { far = true }), member("Gone", { far = true, offline = true }), member("Self", { far = true, unchecked = true }) })
-	local expect = { 1, 0.6, 0.6, 1 }
+	local expect = { 1, 0.45, 0.6, 1 }
 	for i, alpha in ipairs(expect) do near(card(T.HUD.PartyCards, 1, i).alpha, alpha, 0.001, "card " .. i) end
 	equal(card(T.HUD.PartyCards, 1, 3).healthText.text, "Offline")
 	client.units.party2.far = false
@@ -183,14 +184,17 @@ test("forty idle cards run nothing per frame", function()
 end)
 
 test("party and raid stay clear of the other cards at the largest size", function()
-	local T = start()
+	local T, client = start()
 	T.Settings.Set("size.scale", 1.4)
+	client:join("raid", raid(40))
 	for i, holder in ipairs({ T.HUD.PartyCards, T.HUD.RaidCards, T.HUD.PartyCards }) do
 		if i == 3 then
 			T.Settings.Set("group.self", true)
 			T.Settings.Set("group.stack", "side")
 		end
 		local l, b, r, t = holder:rect()
+		-- The block of a raid has room to spare, its cards do not use it here.
+		if i == 2 then b = select(2, card(holder, 1, 5):rect()) end
 		for name, other in pairs(T.HUD.Frames) do
 			local ol, ob, rr, ot = other:rect()
 			assert(r <= ol or rr <= l or t <= ob or ot <= b, name .. " is covered by " .. holder.mover.id)
@@ -333,8 +337,12 @@ test("your heals over time and a big defensive have their place on the card", fu
 			local line = edge(one)
 			for _, icon in ipairs(icons) do assert(line.parent:GetFrameLevel() < icon:GetFrameLevel(), kind .. ": the line covers an icon") end
 			if kind == "raid" then assert(r <= one.auras.slot:rect(), "on the debuff") end
-			local tl = one.threat.parent:rect()
-			assert(tl >= cl + T.dp(1) - 0.01, kind .. ": the line of the debuff hides the one for threat")
+			-- Threat is stronger, so its line lies on that of the debuff and covers it.
+			local tl, tb, tr, tt = one.threat.parent:rect()
+			local el, eb, er, et = line:rect()
+			near(tl, el, 0.01); near(tb, eb, 0.01); near(tr, er, 0.01); near(tt, et, 0.01)
+			assert(one.threat.parent:GetFrameLevel() > line.parent:GetFrameLevel(), kind .. ": the line of the debuff hides the one for threat")
+			for _, icon in ipairs(icons) do assert(one.threat.parent:GetFrameLevel() <= icon:GetFrameLevel(), kind .. ": the line covers an icon") end
 			equal(#shown(two.help), 0)
 			equal(two.help.slots.defensive:IsShown(), false)
 		end
@@ -388,5 +396,108 @@ test("each healing sign can be turned off, and a change waits while auras are hi
 		client:update(0.1)
 		equal(on(), true, key .. " after the fight")
 	end
+	noErrors(client)
+end)
+
+test("the answers of a ready check stay while cards are drawn again, but only for who gave them", function()
+	local T, client = start()
+	local a, b, c = member("A", { ready = "ready" }), member("B", { ready = "waiting" }), member("C", { ready = "ready" })
+	client:join("party", { a, b, c })
+	client:event("READY_CHECK", "A", 30)
+	-- The game no longer knows the answers once the check is over.
+	a.ready, b.ready, c.ready = nil, nil, nil
+	client:event("READY_CHECK_FINISHED", false)
+	T.Settings.Set("group.health", "percent")
+	local one, two, three = card(T.HUD.PartyCards, 1, 1), card(T.HUD.PartyCards, 1, 2), card(T.HUD.PartyCards, 1, 3)
+	equal(one.notice:IsShown() and one.notice.glyph.icon, "check", "after an option")
+	equal(two.notice:IsShown() and two.notice.glyph.icon, "close", "after an option")
+	-- A leaves and somebody new comes: everyone moves up by one, and the answers with them.
+	client.combat = true
+	client:join("party", { b, c, member("D") })
+	equal(one.notice.glyph.icon, "close")
+	equal(two.notice:IsShown() and two.notice.glyph.icon, "check")
+	equal(three.notice:IsShown(), false, "somebody new has not answered")
+	client:update(9)
+	equal(one.notice:IsShown() or two.notice:IsShown(), false)
+	one:UpdateAllElements("Test")
+	equal(one.notice:IsShown(), false, "not kept for the next time")
+	-- Someone whose identity is hidden has no answer to keep.
+	b.ready, b.hidden = "ready", true
+	client:event("READY_CHECK", "A", 30)
+	b.ready = nil
+	client:event("READY_CHECK_FINISHED", false)
+	one:UpdateAllElements("Test")
+	equal(one.notice:IsShown(), false)
+	noErrors(client)
+end)
+
+test("a raid marker covers neither health nor name nor what the healers see", function()
+	local T, client = start({ class = "PRIEST" })
+	local function renew() return { hot = true, icon = { 0, 1, 0 } } end
+	for _, scale in ipairs({ 0.8, 1, 1.4 }) do
+		T.Settings.Set("size.scale", scale)
+		client:join("raid", { member("Kess", { group = 1, auras = { renew(), renew(), renew() } }), member("Bramblefoot", { group = 1, marker = 1 }) })
+		local above, one = card(T.HUD.RaidCards, 1, 1), card(T.HUD.RaidCards, 1, 2)
+		local ml, mb, mr = one.RaidTargetIndicator:rect()
+		equal(one.RaidTargetIndicator:IsShown(), true)
+		assert(mb >= select(4, one.Health:rect()), "on the health bar at " .. scale)
+		assert(mb >= select(4, one.nameText:rect()) - T.dp(2), "on the name at " .. scale)
+		-- It reaches over to the card above, left of the heals there.
+		for _, b in ipairs(above.help.groups[1].buttons) do
+			if b:IsShown() then assert(mr <= (b:rect()) + 0.01, "on a heal of the card above at " .. scale) end
+		end
+	end
+	noErrors(client)
+end)
+
+test("a raid marker leaves the leader's sign alone on a party card", function()
+	local T, client = start()
+	for _, faced in ipairs({ true, false }) do
+		T.Settings.Set("group.portrait", faced)
+		client:join("party", { member("Kess", { marker = 1, leader = true }) })
+		local one = card(T.HUD.PartyCards, 1, 1)
+		equal(one.rank:IsShown() and one.RaidTargetIndicator:IsShown(), true)
+		local _, _, right = one.RaidTargetIndicator:rect()
+		assert(right <= (one.rank:rect()), "on the leader's sign")
+	end
+	noErrors(client)
+end)
+
+test("the raid leaves the castbar of the focus free at the largest size", function()
+	for _, height in ipairs({ 1080, 1440 }) do
+		local T, client = start({ height = height })
+		client:join("raid", raid(40))
+		client.units.focus = member("Watched")
+		client:watch()
+		client:event("PLAYER_FOCUS_CHANGED")
+		for _, scale in ipairs({ 1, 1.2, 1.4 }) do
+			T.Settings.Set("size.scale", scale)
+			client:settle()
+			local rl = T.HUD.RaidCards:rect()
+			local _, rb, rr = card(T.HUD.RaidCards, 8, 5):rect()
+			local focus = T.HUD.Frames.focus
+			local cl, _, cr, ct = focus.Castbar.holder:rect()
+			assert(ct <= rb or cr <= rl or cl >= rr, ("covered at %s: %s over %s, lift %s"):format(scale, ct, rb, T.HUD.CardLift()))
+			-- A row of its auras still stands above the player's card.
+			local _, fb = focus:rect()
+			local rows = T.HUD.FirstRow()
+			assert(fb - rows >= (select(4, T.HUD.Frames.player:rect())), "its auras lie on the player's card at " .. scale)
+		end
+		noErrors(client)
+	end
+end)
+
+test("a class that arrives after the card colors it", function()
+	local T, client = start()
+	local late = member("Late", { class = "MAGE" })
+	client:join("raid", { late })
+	local one = card(T.HUD.RaidCards, 1, 1)
+	local function color() return ("%.2f %.2f %.2f"):format(unpack(one.Health.activeShape.painted)) end
+	local mage = color()
+	late.class = "ROGUE"
+	client:event("UNIT_HEALTH", "raid1")
+	equal(color(), mage, "a hit does not look at the class")
+	client:event("UNIT_NAME_UPDATE", "raid1")
+	equal(color() ~= mage, true)
 	noErrors(client)
 end)

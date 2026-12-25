@@ -4,6 +4,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Size, Tween, dp = T.Controls, T.Size, T.Tween, T.dp
 local ipairs, max, min = ipairs, math.max, math.min
 
@@ -86,6 +87,7 @@ end
 function Controls.Switch(parent, onChange)
 	local switch = CreateFrame("Button", nil, parent)
 	switch.usable, switch.on, switch.onChange = true, false, onChange
+	switch.ringRadius, switch.ringOut = 16, true
 	switch.base = Controls.Shape(switch, "surfaceContainerHighest", 16, "BACKGROUND", 0)
 	switch.track = Controls.Shape(switch, "primary", 16, "BACKGROUND", 1)
 	switch.outline = Controls.Outline(switch, "outline", 16, 2)

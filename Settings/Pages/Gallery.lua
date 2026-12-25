@@ -5,6 +5,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Layout, dp = T.Controls, T.Layout, T.dp
 local ipairs, floor = ipairs, math.floor
 
@@ -55,6 +56,125 @@ local function swatch(flow, role, on)
 	Controls.Shape(box, role, 8)
 	local label = Controls.Label(box, "labelSmall", on, role)
 	label:SetPoint("CENTER")
+end
+
+-- ---------------------------------------------------------------------------
+-- Parts of T.Look, on stand-ins built like the game's templates
+-- ---------------------------------------------------------------------------
+
+local SPACE, HIGH, EMPTY = 24, 40, "Interface\\Buttons\\WHITE8X8"
+
+local function picture(frame, width, height)
+	local texture = frame:CreateTexture(nil, "ARTWORK")
+	texture:SetSize(width or 1, height or 1)
+	texture:SetPoint("CENTER")
+	return texture
+end
+
+local function words(frame, text)
+	local label = frame:CreateFontString(nil, "ARTWORK")
+	T.Media.Font(label, T.Media.Regular, 14, "")
+	label:SetPoint("CENTER")
+	label:SetText(text or "")
+	return label
+end
+
+local function press(parent, width, height, kind)
+	local button = CreateFrame(kind or "Button", nil, parent)
+	button:SetSize(width, height)
+	return button
+end
+
+local function sampleSteps(parent, usable)
+	local steps = CreateFrame("Frame", nil, parent)
+	steps:SetSize(200, 20)
+	steps.Slider = CreateFrame("Slider", nil, steps)
+	steps.Slider:SetPoint("TOPLEFT", 19, 0)
+	steps.Slider:SetPoint("BOTTOMRIGHT", -19, 0)
+	steps.Slider.Thumb = picture(steps.Slider, 20, 19)
+	steps.Back, steps.Forward = press(steps, 11, 19), press(steps, 9, 18)
+	steps.Back:SetPoint("RIGHT", steps.Slider, "LEFT", -4, 0)
+	steps.Forward:SetPoint("LEFT", steps.Slider, "RIGHT", 4, 0)
+	steps.Slider:SetEnabled(usable)
+	-- The game's own method, which the part listens to.
+	steps.SetEnabled = T.Nothing
+	T.Look.Steps(steps)
+	return steps
+end
+
+local function sampleMenu(parent, usable)
+	local control = CreateFrame("Frame", nil, parent)
+	control:SetSize(200, 26)
+	local menu = press(control, 140, 26)
+	menu:SetPoint("CENTER")
+	menu.Text, menu.OnButtonStateChanged = words(menu, "Menu"), T.Nothing
+	control.Dropdown, control.DecrementButton, control.IncrementButton = menu, press(control, 26, 26), press(control, 26, 26)
+	control.DecrementButton:SetPoint("LEFT")
+	control.IncrementButton:SetPoint("RIGHT")
+	for _, button in ipairs({ menu, control.DecrementButton, control.IncrementButton }) do
+		button:SetEnabled(usable)
+	end
+	T.Look.StepMenu(control)
+	return control
+end
+
+local function sampleTab(parent, open)
+	local tab = press(parent, 90, 26)
+	tab.Left, tab.Text, tab.OnSelected = picture(tab), words(tab, open and "Open" or "Tab"), T.Nothing
+	tab.Left:SetAtlas(open and "Options_Tab_Active_Left" or "Options_Tab_Left")
+	T.Look.Tab(tab)
+	return tab
+end
+
+local function sampleTick(parent, on, usable)
+	local box = press(parent, 26, 26, "CheckButton")
+	box:SetNormalTexture(EMPTY)
+	box:SetPushedTexture(EMPTY)
+	box:SetHighlightTexture(EMPTY)
+	box:SetCheckedTexture(EMPTY)
+	box:SetDisabledCheckedTexture(EMPTY)
+	box:SetChecked(on)
+	box:SetEnabled(usable)
+	T.Look.Tick(box)
+	return box
+end
+
+local function sampleSwatch(parent, r, g, b)
+	local swatch = press(parent, 18, 18)
+	swatch.Color = picture(swatch, 10, 10)
+	swatch.Color:SetVertexColor(r, g, b)
+	T.Look.Swatch(swatch)
+	return swatch
+end
+
+local function sampleFold(parent, open)
+	local fold = press(parent, 200, 30)
+	fold.Text = words(fold, open and "Open heading" or "Folded heading")
+	T.Look.Fold(fold, open)
+	return fold
+end
+
+-- These parts use the dark colors of the game's windows, so they stand on one of those cards.
+local function windowParts(card)
+	local holder = card:Add(CreateFrame("Frame", nil, card))
+	Controls.Shape(holder, "night", 12)
+	local rows = {}
+	for i, usable in ipairs({ true, false }) do
+		rows[i] = { sampleSteps(holder, usable), sampleMenu(holder, usable) }
+	end
+	rows[3] = { sampleTab(holder, true), sampleTab(holder, false), sampleSwatch(holder, 0.9, 0.3, 0.2), sampleSwatch(holder, 0, 0, 0) }
+	rows[4] = { sampleFold(holder, true), sampleFold(holder, false) }
+	rows[5] = { sampleTick(holder, false, true), sampleTick(holder, true, true), sampleTick(holder, false, false), sampleTick(holder, true, false) }
+	for i, row in ipairs(rows) do
+		local x = SPACE
+		for _, sample in ipairs(row) do
+			sample:SetPoint("LEFT", holder, "TOPLEFT", x, -HIGH * i)
+			x = x + sample:GetWidth() + SPACE
+		end
+	end
+	holder.Arrange = function()
+		return HIGH * (#rows + 1)
+	end
 end
 
 local LEVELS = { "Level 1", "Level 2", "Level 3" }
@@ -123,6 +243,12 @@ local function build(_, column)
 		control:SetUsable(false)
 	end)
 
+	card = section(column, "Badges: one digit, two, more than 99")
+	flow = card:Add(Layout.Flow(card))
+	for _, count in ipairs({ 3, 24, 120 }) do
+		flow:Add(Controls.Badge(flow)):SetCount(count)
+	end
+
 	card = section(column, "List items: normal, selected, disabled", 4)
 	for i = 1, 3 do
 		local item = card:Add(Controls.ListItem(card, { icon = "palette", title = "Title", desc = "Description", onClick = T.Nothing }))
@@ -144,6 +270,9 @@ local function build(_, column)
 	flow:Add(Controls.Button(flow, "tonal", "Show snackbar", function()
 		Controls.Snack("A short message about something that happened")
 	end))
+
+	card = section(column, "Parts for the game's windows: normal, disabled, on and off (on a dark card)")
+	windowParts(card)
 
 	-- Samples take no mouse, so hover and pressed show only in the inventory itself.
 	card = section(column, "Inventory slots (no hover here)")
@@ -194,6 +323,12 @@ local function build(_, column)
 		{ "nightRaised", "onNightVariant" },
 		{ "nightContainer", "onNight" },
 		{ "nightPrimary", "night" },
+		{ "nightRaised", "nightGreen" },
+		{ "nightRaised", "nightRed" },
+		{ "nightRaised", "nightBlue" },
+		{ "nightRaised", "nightYellow" },
+		{ "nightRaised", "nightTeal" },
+		{ "nightRaised", "nightPink" },
 	}) do
 		swatch(flow, pair[1], pair[2])
 	end

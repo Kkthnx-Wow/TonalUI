@@ -1,3 +1,48 @@
+# TonalUI 1.1.0
+
+With a controller:
+
+- The game's controller buttons, their hints, wheels and pointer have the look of TonalUI. The signs can have the colors of your controller.
+- Chat, minimap, status bar, quest tracker, buffs and experience stay on, and make room for the buttons. Only our action bars give way to the game's.
+- The bags have their sections with a controller too, and you walk through them with the d-pad.
+- Our own windows work with a controller: settings, menus, questions, Messages, the item list of your characters, text to copy and move mode. The d-pad chooses, A presses, B closes, left and right move a slider, and the right stick scrolls. Open the settings from the game menu.
+- The signs for friend and foe beside LB and RB are ours too.
+- Parts you move with a controller keep places of their own. The ones for mouse and keyboard stay as they were.
+- When you change between mouse and controller, a card offers the reload that this needs.
+- Your castbar and cards keep clear of a shaman's totem bar, wherever you put it.
+
+For everyone:
+
+- The large world map is a window now: smaller than the screen, without the dark shade, and you drag it by its title. Its size is under Windows. Opening another window of the game still closes it.
+- Behind your character and those you inspect stands a faded picture of the home of their race, in the color of your theme. Turn off "Home of the race" under Windows to have it plain.
+- A quest list of our own: what you can hand in stands on top, then the zone you are in, with bars, levels and our own icons for state and kind. Every zone folds. Click a quest to follow it, right-click it for the map and more, and use its item from the list, in a fight too. You set how high it may get, and the mouse wheel shows the rest. Turn off "Our own list" under Quest tracker to have the game's back.
+- The cards for friends and guild on the status bar show class icons, the faction, whose character it is, ranks and notes. Favorites stand first, and who is in your zone stands out.
+- The bold class icons are drawn anew after the game's own: the mace of the priest, the skeletal hand of the warlock, the paw of the druid and the rest, with their glows, sparks and mist.
+- Only one set of coordinates shows on the map. The game's own come back when you turn ours off.
+- The note about a support ticket no longer lies on the status bar, and friends coming online no longer cover the card of your pet at a large scale.
+- Combo points are round, larger, each in its own color, and glow at five. They can stand apart from your card, with their own size and place.
+- Raid cards fit themselves to the raid: larger with up to 10 and up to 20 members, and empty groups leave no gap. Turn off "Fit cards to the raid" under Party and raid to have them as before, or to set their size yourself.
+- Healers in a raid have a thin line for their mana. Party and raid has the choice of all with mana, or none.
+- The windows for a battleground that is ready, war games, guild invitations, quick keybind and click casting have our look, and so has the time left for a quest.
+- Notifications stand beside a large raid instead of on it.
+- While quick settings is open, news goes into its list and no card falls on the screen.
+- Party and raid cards show who is tank or healer, who is being summoned, and who only feigns death. Healers also see shields, Fear Ward and Innervate from anyone. Priests, druids and mages see who lacks their buff between fights.
+- With mana: a mark runs along your mana bar for five seconds after a spell, until mana comes back at its full rate.
+- In a group, your target's card shows your threat in percent.
+- The castbars of target and focus get a red line when a cast is meant for you, in a group or with a pet, and another line when the spell is important. After an interrupt they name who did it.
+- A cast you cannot interrupt has a gray bar from its start, on nameplates and bosses too.
+- The lines around the castbar of a nameplate no longer show for casts of friends.
+- The map shows a small sun or moon for day and night. You can turn it off under Minimap.
+- Point at your experience to see experience per hour, the time to the next level and what your finished quests will give.
+- Point at the time to see the raids and dungeons you are saved to. A red dot tells of an invitation in the calendar.
+- Point at an item, spell or quest in chat to see its tooltip.
+- Your name is marked when someone says it in chat. Add your own words under Chat, and a sound if you like.
+- The arrow in the chat counts new lines while you read further up. Shift and the wheel go to the first or last line, Ctrl and the wheel a page.
+- New under Chat, off at first: short channel names, and arrow keys that bring back what you sent.
+- Also under Chat, off at first: see up to 100 earlier lines of each window after a reload or login. They are saved on your computer, whispers too, and anyone who uses it can read them. Lines older than 3 days are deleted when you play the character again, and you can delete them at any time.
+- The tooltip of a player shows guild rank, away or busy, and the role in your group.
+- With "Hide units in combat" on, hold Shift while you point at a unit to see it anyway.
+
 # TonalUI 1.0.0
 
 The first release, for WoW Forever.

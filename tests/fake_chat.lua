@@ -1,11 +1,12 @@
 -- The game's chat windows: client:say(text, frame), client:openChat(name, docked), client:typing(channelColor).
-return function(Fake, client, env)
+return function(Fake, client, env, options)
 	local function nothing() end
 	env.CHAT_FRAMES = {}
 	env.CHAT_FRAME_TEXTURES = { "Background", "TopTexture", "ResizeButton" }
 	env.TIMESTAMP_FORMAT_HHMM_24HR, env.TIMESTAMP_FORMAT_HHMM_AMPM = "%H:%M ", "%I:%M %p "
 	env.ACCEPT = env.ACCEPT or "Accept"
 	client.cvars.showTimestamps, client.cvars.chatClassColorOverride = "none", "0"
+	client.cvars.chatMouseScroll = not options.noWheel
 	local docked, selected = {}, nil
 
 	local dock = env.CreateFrame("Frame", "GENERAL_CHAT_DOCK_FRAME", env.UIParent)
@@ -55,7 +56,7 @@ return function(Fake, client, env)
 				fixed = tab
 			else
 				tab:SetParent(strip.child)
-				if moving then tab:SetPoint("LEFT", moving, "RIGHT", 1, 0) else tab:SetPoint("LEFT", strip.child, "LEFT", 0, -4) end -- -1 in the game, which keeps the strip 31 high
+				if moving then tab:SetPoint("LEFT", moving, "RIGHT", 1, 0) else tab:SetPoint("LEFT", strip.child, "LEFT", 0, -1) end
 				tab:SetWidth(60); tab.Text:SetWidth(40)
 				moving = tab
 			end
@@ -89,18 +90,40 @@ return function(Fake, client, env)
 		frame.font, frame.fontSize = "Fonts\\ARIALN.TTF", 14
 		function frame:SetFont(path, size, flags) assert(path and size and flags); self.font, self.fontSize, self.flags = path, size, flags end
 		function frame:GetFont() return self.font, self.fontSize, self.flags or "" end
-		function frame:AddMessage(text, r, g, b) self.lines[#self.lines + 1] = { text, r, g, b }; self:refreshed() end
+		-- Whoever reads further up stays there. It is drawn a frame later, so after every hook on this.
+		function frame:AddMessage(...)
+			self.lines[#self.lines + 1] = { n = select("#", ...), ... }
+			if #self.lines > 128 then table.remove(self.lines, 1) end
+			if self.offset ~= 0 then self.offset = self.offset + 1 end
+		end
+		-- Behind the oldest line, and only while there is room (CircularBuffer.lua, PushBack).
+		function frame:BackFillMessage(...) if #self.lines < 128 then table.insert(self.lines, 1, { n = select("#", ...), ... }) end end
+		function frame:Clear() self.lines, self.offset = {}, 0 end
+		function frame:SetMaxLines() error("breaks the game's battleground summary") end
+		function frame:GetID() return i end
 		function frame:GetNumMessages() return #self.lines end
-		function frame:GetMessageInfo(at) return unpack(self.lines[at]) end
+		function frame:GetMessageInfo(at) return unpack(self.lines[at], 1, self.lines[at].n) end
 		function frame:TransformMessages(predicate, transform)
 			for at, line in ipairs(self.lines) do
-				if predicate(unpack(line)) then self.lines[at] = { transform(unpack(line)) } end
+				if predicate(unpack(line, 1, line.n)) then self.lines[at] = (function(...) return { n = select("#", ...), ... } end)(transform(unpack(line, 1, line.n))) end
 			end
+		end
+		-- As when a whisper gets a window of its own (FloatingChatFrame.lua:947).
+		function frame:RemoveMessagesByPredicate(predicate)
+			local left = {}
+			for _, line in ipairs(self.lines) do if not predicate(unpack(line, 1, line.n)) then left[#left + 1] = line end end
+			self.lines = left
 		end
 		function frame:AddOnDisplayRefreshedCallback(fn) self.calls[#self.calls + 1] = fn end
 		function frame:refreshed() for _, fn in ipairs(self.calls) do fn(self) end end
 		function frame:AtBottom() return self.offset == 0 end
 		function frame:scrollBy(by) self.offset = by; self:refreshed() end
+		-- As ScrollingMessageFrame.lua: 9 lines fit, and the wheel goes three (ScrollUtil.lua:197-204).
+		function frame:GetPagingScrollAmount() return 8 end
+		function frame:ScrollByAmount(by) self:scrollBy(math.max(0, math.min(self.offset + by, #self.lines - 1))) end
+		function frame:ScrollToTop() self:scrollBy(math.max(#self.lines - 1, 0)) end
+		-- Without that option of the game the window has no script for it (ChatFrameOverrides.lua:39).
+		if not options.noWheel then frame:SetScript("OnMouseWheel", function(_, way) frame:ScrollByAmount(way * 3) end) end
 		for _, part in ipairs(env.CHAT_FRAME_TEXTURES) do
 			env[name .. part] = part == "ResizeButton" and env.CreateFrame("Button", nil, frame) or frame:CreateTexture()
 			if part ~= "ResizeButton" then env[name .. part]:SetTexture("stone") end
@@ -129,6 +152,9 @@ return function(Fake, client, env)
 		box.header:SetText("Say: ")
 		box.header:SetPoint("LEFT", 15, 0)
 		box:Hide()
+		box.altArrows = true
+		function box:SetAltArrowKeyMode(on) assert(type(on) == "boolean"); self.altArrows = on end
+		function box:GetAltArrowKeyMode() return self.altArrows end
 		function box:UpdateHeader() self.focusLeft:SetVertexColor(unpack(client.channel or { 1, 1, 1 })); self:SetTextInsets(60, 13, 0, 0); self:SetTextColor(1, 1, 1); self.header:SetTextColor(1, 1, 1) end
 		function box:GetDisplayText() return client.secretTyping and Fake.hide(self.text) or self.text end
 		function box:GetVisibleTextByteLimit() return 255 end
@@ -147,6 +173,11 @@ return function(Fake, client, env)
 		if not title or title == "" then title = env.COMBAT_LOG end
 		frame.name = title
 		env[frame:GetName() .. "Tab"].Text:SetText(title)
+	end
+
+	env.FCF_GetChatWindowInfo = function(id)
+		local frame = env["ChatFrame" .. id]
+		return env[frame:GetName() .. "Tab"].Text:GetText(), 14, 0, 0, 0, 0.25, frame:IsShown(), nil, frame.isDocked
 	end
 
 	-- Windows beyond the second are closed and kept for later, as FCF_ResetChatWindows does.
@@ -179,6 +210,18 @@ return function(Fake, client, env)
 			frame:RemoveAllChannels()
 		end
 	end
+	-- A window that stands alone, made small (FloatingChatFrame.lua:1946-1987).
+	env.FCF_MinimizeFrame = function(frame)
+		if not frame.minFrame then
+			frame.minFrame = env.CreateFrame("Button", frame:GetName() .. "Minimized", env.UIParent)
+			frame.minFrame:SetSize(180, 32)
+			frame.minFrame:SetPoint("CENTER")
+		end
+		frame.minimized = true
+		frame.minFrame:Show()
+		frame:Hide()
+	end
+	env.FCF_MaximizeFrame = function(frame) frame.minimized = false; frame.minFrame:Hide(); frame:Show() end
 	env.FCF_SetLocked = function(frame, on) frame.locked = on end
 	env.FCF_SelectDockFrame = function(frame) selected = frame end
 	env.C_ChatInfo = env.C_ChatInfo or {}
@@ -192,7 +235,24 @@ return function(Fake, client, env)
 	end
 	local friends = env.QuickJoinToastButton
 	friends.Toast, friends.Toast2 = env.CreateFrame("Frame", nil, friends), env.CreateFrame("Frame", nil, friends)
-	function client:say(text, frame) (frame or first):AddMessage(text, 1, 1, 1) end
+	function client:say(text, frame) (frame or first):AddMessage(text, 1, 1, 1); (frame or first):refreshed() end
+	-- A line as the game writes it (ChatFrameOverrides.lua:560-688). kind: "GUILD", "CHANNEL" and so on. of: guid, frame, channel.
+	local GET = ({ deDE = { GUILD = "[Gilde]", OFFICER = "[Offizier]", PARTY = "[Gruppe]", PARTY_LEADER = "[Gruppenanführer]", RAID = "[Schlachtzug]", RAID_LEADER = "[Schlachtzugsleiter]", INSTANCE_CHAT = "[Instanz]", INSTANCE_CHAT_LEADER = "[Instanzanführer]" } })[options.locale]
+		or { GUILD = "[Guild]", OFFICER = "[Officer]", PARTY = "[Party]", PARTY_LEADER = "[Party Leader]", RAID = "[Raid]", RAID_LEADER = "[Raid Leader]", INSTANCE_CHAT = "[Instance]", INSTANCE_CHAT_LEADER = "[Instance Leader]" }
+	for kind, words in pairs(GET) do env["CHAT_" .. kind .. "_GET"] = "|Hchannel:" .. kind:gsub("_LEADER", "") .. "|h" .. words .. "|h %s: " end
+	env.CHAT_CHANNEL_GET, env.CHAT_SAY_GET, env.CHAT_WHISPER_GET = "%s: ", "%s says: ", "%s whispers: "
+	function client:chat(kind, text, sender, of)
+		of = of or {}
+		local line = env["CHAT_" .. kind .. "_GET"]:format("|Hplayer:" .. sender .. ":1:" .. kind .. "|h[|cffc79c6e" .. sender .. "|r]|h") .. text
+		if kind == "CHANNEL" then line = "|Hchannel:channel:2|h[" .. (of.channel or "2. Trade - City") .. "]|h " .. line end
+		local args = { n = 17, text, sender }
+		args[12] = of.guid or "guid-" .. sender
+		local frame = of.frame or first
+		if of.hidden then line, args[1], args[2], args[12] = Fake.hide(line), Fake.hide(text), Fake.hide(sender), Fake.hide(args[12]) end
+		frame:AddMessage(line, 1, 1, 1, 3, 7, 8, "CHAT_MSG_" .. kind, args, function() end)
+		frame:refreshed()
+		return frame.lines[#frame.lines][1]
+	end
 	function client:typing(frame, text, color)
 		self.channel = color or { 1, 1, 1 }
 		frame.editBox:Show()

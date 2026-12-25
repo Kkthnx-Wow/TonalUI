@@ -1,13 +1,13 @@
 --[[-----------------------------------------------------------------------------
 	The small signs on a card: combat, resting, PvP, leader, elite and rare, raid
-	marker, the outline for threat, ready checks, resurrections and the
-	mood of a hunter's pet.
+	marker, the outline for threat, ready checks, resurrections, summons, the
+	role of a member and the mood of a hunter's pet.
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
 
-local HUD, Values, Controls, Size, dp = T.HUD, T.Values, T.Controls, T.Size, T.dp
-local ipairs = ipairs
+local HUD, Values, Controls, Theme, Media, Size, dp = T.HUD, T.Values, T.Controls, T.Theme, T.Media, T.Size, T.dp
+local ipairs, issecretvalue, UnitGUID, IsInGroup, InCombatLockdown = ipairs, issecretvalue, UnitGUID, IsInGroup, InCombatLockdown
 
 -- ---------------------------------------------------------------------------
 -- Signs at the portrait
@@ -53,10 +53,10 @@ end
 
 local function arrangeMarker(marker)
 	marker:SetSize(dp(marker.size), dp(marker.size))
-	marker:SetPoint("CENTER", marker.ring, marker.edge, marker.left and -dp(marker.left) or 0, 0)
+	marker:SetPoint("CENTER", marker.ring, marker.edge, marker.left and -dp(marker.left()) or 0, 0)
 end
 
--- It sits on an edge of another part, or in the middle of it. left: how far beside that.
+-- It sits on an edge of another part, or in the middle of it. left(): how far beside that, in dp.
 local function addMarker(self, on, edge, size, left)
 	local above = CreateFrame("Frame", nil, self)
 	above:SetAllPoints(self)
@@ -68,23 +68,120 @@ local function addMarker(self, on, edge, size, left)
 	self.RaidTargetIndicator = marker
 end
 
-local function arrangeThreat(place)
-	place:SetPoint("TOPLEFT", place.card, "TOPLEFT", dp(place.inset), -dp(place.inset))
-	place:SetPoint("BOTTOMRIGHT", place.card, "BOTTOMRIGHT", -dp(place.inset), dp(place.inset))
+-- out: how far past the edge of its card, or inside it with less than 0. In dp.
+local function arrangeLine(place)
+	local out = place.out < 0 and -dp(-place.out) or dp(place.out)
+	place:SetPoint("TOPLEFT", place.card, "TOPLEFT", -out, out)
+	place:SetPoint("BOTTOMRIGHT", place.card, "BOTTOMRIGHT", out, -out)
 end
 
--- inset: how far inside the card, which leaves room for the line of a debuff (see EDGE in Auras.lua).
-local function addThreat(self, radius, inset)
-	local place = self
-	if inset then
-		place = CreateFrame("Frame", nil, self)
-		place.card, place.inset = self, inset
-		Size.Bind(place, arrangeThreat)
+-- A frame for a line around a card. up: how far above the card it lies.
+local function newLine(self, out, up)
+	local place = CreateFrame("Frame", nil, self)
+	place.card, place.out = self, out
+	place:SetFrameLevel(self:GetFrameLevel() + up)
+	Size.Bind(place, arrangeLine)
+	return place
+end
+
+-- covers: as large as the line of a debuff and above it, because the game does not tell whether that one
+-- shows. So the stronger sign is the one that is seen.
+local function addThreat(self, radius, covers)
+	if covers then
+		self.threat = Controls.Outline(newLine(self, HUD.PAST, 2), "danger", radius + HUD.PAST, HUD.EDGE, 2)
+	else
+		self.threat = Controls.Outline(self, "danger", radius, 2, 2)
 	end
-	self.threat = Controls.Outline(place, "danger", radius - (inset or 0), 2, 2)
 	self.threat:Hide()
 	self:RegisterEvent("UNIT_THREAT_SITUATION_UPDATE", updateThreat)
 	self:RegisterEvent("PLAYER_REGEN_ENABLED", updateThreat, true)
+end
+
+-- The number on the upper edge of the target's card, over the beginning of its name. In dp. It has a fixed
+-- width, because that of a hidden number is hidden too.
+-- down: how far below the middle of the edge, for a gap to the castbar above.
+local PERCENT = { width = 40, radius = 8, down = 1 }
+
+-- Quiet like the other signs while all is well or the step is hidden. Else filled with the color of the step: as a
+-- color of the text it would be too weak in the light theme.
+local function paintPercent(chip)
+	local loud = chip.step ~= nil and chip.step > 0
+	chip.full:SetShown(loud)
+	if loud then
+		chip.full:SetVertexColor(Values.ThreatColor(chip.step))
+	end
+	chip.label:SetTextColor(Theme.Color(loud and "surface" or "onSurface"))
+end
+
+local function updatePercent(self, event, who)
+	-- That event comes for everyone.
+	if event == "UNIT_THREAT_SITUATION_UPDATE" and not issecretvalue(who) and who ~= "player" then
+		return
+	end
+	local chip, unit = self.percent, self.unit
+	local percent, step
+	if T.Settings.Get("frame.threat") and IsInGroup() and not Values.State(unit) then
+		percent, step = Values.ThreatPercent(unit)
+	end
+	local shown = issecretvalue(percent) or percent ~= nil
+	chip:SetShown(shown)
+	if shown then
+		chip.label:SetFormattedText("%.0f%%", percent)
+		chip.step = step
+		paintPercent(chip)
+	end
+end
+
+local function arrangePercent(chip)
+	local half = dp(PERCENT.radius)
+	Media.Text(chip.label, "labelMedium")
+	chip:SetSize(dp(PERCENT.width), 2 * half)
+	-- The card is laid out later, and calls this again.
+	chip:SetPoint("TOPLEFT", chip.card, "TOPLEFT", chip.card.nameX or 0, half - dp(PERCENT.down))
+	Media.Round(chip.full, half)
+end
+
+local function addPercent(self)
+	local chip = CreateFrame("Frame", nil, self)
+	chip.card = self
+	-- As high as the other signs.
+	chip:SetFrameLevel(self:GetFrameLevel() + 5)
+	Controls.Shape(chip, "surfaceContainerHighest", PERCENT.radius)
+	chip.full = chip:CreateTexture(nil, "BORDER")
+	chip.full:SetAllPoints(chip)
+	chip.label = chip:CreateFontString(nil, "OVERLAY")
+	chip.label:SetPoint("CENTER")
+	Theme.Bind(chip, paintPercent)
+	chip:Hide()
+	Size.Bind(chip, arrangePercent)
+	self.percent = chip
+	self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", updatePercent)
+	for _, event in ipairs({ "UNIT_THREAT_SITUATION_UPDATE", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE" }) do
+		self:RegisterEvent(event, updatePercent, true)
+	end
+end
+
+-- Your target, inside the card as on that of a boss, where it stays in sight beside threat and debuffs.
+-- Whether it is the target can be hidden, so the answer goes to the line as it is.
+local INSIDE, LINE = 3, 2
+
+-- What the line takes from the edge of a card, in pixels.
+function HUD.ChosenRoom()
+	return dp(INSIDE) + dp(LINE)
+end
+
+local function updateChosen(self)
+	if T.Settings.Get("group.target") then
+		self.chosen:SetAlphaFromBoolean(Values.IsTarget(self.unit), 1, 0)
+	else
+		self.chosen:SetAlpha(0)
+	end
+end
+
+local function addChosen(self, radius)
+	self.chosen = Controls.Outline(newLine(self, -INSIDE, 1), "onSurface", radius - INSIDE, LINE, 2)
+	self.chosen:SetAlpha(0)
+	self:RegisterEvent("PLAYER_TARGET_CHANGED", updateChosen, true)
 end
 
 local function addRank(self)
@@ -95,7 +192,55 @@ local function addRank(self)
 end
 
 -- ---------------------------------------------------------------------------
--- Ready checks and resurrections, on the cards of a group
+-- The role of a member
+-- ---------------------------------------------------------------------------
+
+-- The sign stands before the name, as high as its first line, and the name gives way. In dp.
+local ROLE, ROLE_GAP = 12, 3
+
+-- Nothing in here is protected, so roles may change in a fight.
+local function placeRole(self)
+	local sign = self.role
+	local taken = 0
+	if sign and sign:IsShown() then
+		local size = T.dpEven(ROLE)
+		sign:SetSize(size, size)
+		sign:SetPoint("TOPLEFT", self, "TOPLEFT", self.nameX, self.nameY)
+		taken = size + dp(ROLE_GAP)
+	end
+	self.nameText:SetPoint("TOPLEFT", self, "TOPLEFT", self.nameX + taken, self.nameY)
+end
+
+-- Where the name of a card begins, without the sign. In pixels.
+function HUD.PlaceName(self, x, y)
+	self.nameX, self.nameY = x, y
+	placeRole(self)
+	if self.percent then
+		arrangePercent(self.percent)
+	end
+end
+
+local function updateRole(self)
+	local role = Values.Role(self.unit)
+	local shown = T.Settings.Get("group.role") and (role == "TANK" or role == "HEALER")
+	if shown then
+		Media.Role(self.role, role, T.dpEven(ROLE))
+	end
+	self.role:SetShown(shown)
+	-- The first full update can come before the card is laid out.
+	if self.nameX then
+		placeRole(self)
+	end
+end
+
+local function addRole(self)
+	self.role = self:CreateTexture(nil, "OVERLAY")
+	self.role:Hide()
+	self:RegisterEvent("PLAYER_ROLES_ASSIGNED", updateRole, true)
+end
+
+-- ---------------------------------------------------------------------------
+-- Ready checks, resurrections and summons, on the cards of a group
 -- ---------------------------------------------------------------------------
 
 local KEEP = 8
@@ -109,10 +254,17 @@ local ANSWERS = {
 local NOTICE_EDGE = 6
 -- A raid card keeps its upper right corner free, for the debuff the player can remove (see raid
 -- in Auras.lua) and for the sign, which covers it while it is there. In dp: what the name leaves
--- free, half the sign, and how far it stands from the edges.
+-- free, half the sign, and how far it stands from the right and the upper edge.
 HUD.CORNER = 24
-local TINY, TINY_EDGE = 9, 4
+local TINY, TINY_EDGE, TINY_TOP = 9, 4, 3
+-- How far the sign lies above its card. In a fight a debuff that can be removed counts for more. The game does not
+-- tell whether there is one, so the sign of a raid card goes below its icon then, but stays above the card.
+local OVER, UNDER = 6, 2
 local noticed, notices, clearing = {}, CreateFrame("Frame"), nil
+-- After a ready check the signs stay for a while, but the game says nil for everyone (as in
+-- CompactUnitFrame_UpdateReadyCheck). So the answers are kept by GUID: a card that is drawn again, or
+-- stands for someone else now, shows what that person said.
+local kept = {}
 
 -- Without a portrait the sign stands at the right edge, and the words make room for it.
 local function makeRoom(self)
@@ -124,18 +276,32 @@ local function makeRoom(self)
 	self.healthText:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(shown and taken or dp(self.form.far)), -dp(self.form.text))
 end
 
+-- One sign at a time: the answer to a ready check, then a resurrection, then a summon.
 local function updateNotice(self)
 	local answer = ANSWERS[self.answer]
+	local icon, role
 	if answer then
-		show(self.notice, answer[1], answer[2])
+		icon, role = answer[1], answer[2]
 	else
-		show(self.notice, Values.Rising(self.unit))
+		icon, role = Values.Rising(self.unit)
+		if not icon then
+			icon, role = Values.Summoned(self.unit)
+		end
 	end
+	show(self.notice, icon, role)
 	makeRoom(self)
+	if self.missing and self.compact then
+		-- It has the same place.
+		self.missing:SetAlpha(icon and 0 or 1)
+	end
+end
+
+local function lift(self, fighting)
+	self.notice:SetFrameLevel(self:GetFrameLevel() + (fighting and self.compact and UNDER or OVER))
 end
 
 local function askAll()
-	clearing = nil
+	clearing, kept = nil, {}
 	for _, card in ipairs(noticed) do
 		if card:IsVisible() then
 			local answer = Values.Ready(card.unit)
@@ -150,16 +316,26 @@ end
 notices:SetScript("OnEvent", function(_, event)
 	if event == "READY_CHECK_FINISHED" then
 		for _, card in ipairs(noticed) do
-			if card:IsVisible() and card.answer == "waiting" then
-				card.answer = "notready"
-				updateNotice(card)
+			if card:IsVisible() and card.answer then
+				if card.answer == "waiting" then
+					card.answer = "notready"
+					updateNotice(card)
+				end
+				local who = UnitGUID(card.unit)
+				if not issecretvalue(who) and who then
+					kept[who] = card.answer
+				end
 			end
 		end
 		if clearing then
 			clearing:Cancel()
 		end
 		clearing = C_Timer.NewTimer(KEEP, askAll)
-	elseif event == "INCOMING_RESURRECT_CHANGED" then
+	elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+		for _, card in ipairs(noticed) do
+			lift(card, event == "PLAYER_REGEN_DISABLED")
+		end
+	elseif event == "INCOMING_RESURRECT_CHANGED" or event == "INCOMING_SUMMON_CHANGED" then
 		for _, card in ipairs(noticed) do
 			if card:IsVisible() then
 				updateNotice(card)
@@ -178,7 +354,7 @@ local function arrangeNotice(notice)
 	notice:SetSize(2 * half, 2 * half)
 	notice:ClearAllPoints()
 	if notice.card.compact then
-		notice:SetPoint("TOPRIGHT", notice.card, "TOPRIGHT", -dp(TINY_EDGE), -dp(TINY_EDGE))
+		notice:SetPoint("TOPRIGHT", notice.card, "TOPRIGHT", -dp(TINY_EDGE), -dp(TINY_TOP))
 	elseif notice.card.ring and T.Settings.Get("group.portrait") then
 		notice:SetPoint("CENTER", notice.card.ring, "CENTER", 0, 0)
 	else
@@ -188,12 +364,11 @@ end
 
 local function addNotice(self)
 	if not noticed[1] then
-		for _, event in ipairs({ "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "INCOMING_RESURRECT_CHANGED" }) do
+		for _, event in ipairs({ "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "INCOMING_RESURRECT_CHANGED", "INCOMING_SUMMON_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
 			notices:RegisterEvent(event)
 		end
 	end
 	local notice = CreateFrame("Frame", nil, self)
-	notice:SetFrameLevel(self:GetFrameLevel() + 6)
 	notice.card = self
 	-- On a raid card it covers the icon of a debuff, corners included.
 	Controls.Shape(notice, "surfaceContainerHighest", self.compact and 4 or 12)
@@ -202,6 +377,7 @@ local function addNotice(self)
 	notice:Hide()
 	Size.Bind(notice, arrangeNotice)
 	self.notice = notice
+	lift(self, InCombatLockdown())
 	noticed[#noticed + 1] = self
 end
 
@@ -210,6 +386,7 @@ HUD.MakeRoom = makeRoom
 T.Listen("HudChanged", function()
 	for _, card in ipairs(noticed) do
 		arrangeNotice(card.notice)
+		arrangeMarker(card.RaidTargetIndicator)
 		makeRoom(card)
 	end
 end)
@@ -218,32 +395,57 @@ end)
 -- For the cards
 -- ---------------------------------------------------------------------------
 
--- radius: that of the card, for the line around it.
-function HUD.States(self, unit, radius)
+-- The answer of a member now, or the one from the ready check that just ended.
+local function answerOf(unit)
+	if clearing then
+		local who = UnitGUID(unit)
+		return not issecretvalue(who) and who and kept[who] or nil
+	end
+	return Values.Ready(unit)
+end
+
+-- On a portrait of 36 a marker in the middle would lie on the sign for leader or rank.
+local function besideRank()
+	return 6
+end
+
+-- Closer to the middle when it has to fit between two watched buffs and three heals over time of the card above.
+local function besideBuffs()
+	return HUD.Watches() and 9 or 12
+end
+
+-- radius: that of the card, for the line around it. small: whether its portrait is.
+function HUD.States(self, unit, radius, small)
 	self.status = newSign(self, "TOPLEFT")
 	self:RegisterEvent("UNIT_FLAGS", updateStatus)
 	self:RegisterEvent("UNIT_FACTION", updateStatus)
 	addRank(self)
-	addMarker(self, self.ring, "TOP", 20)
+	addMarker(self, self.ring, "TOP", 20, small and besideRank or nil)
 	if unit == "player" then
 		addThreat(self, radius)
 		self:RegisterEvent("PLAYER_UPDATE_RESTING", updateStatus, true)
 		self:RegisterEvent("PLAYER_REGEN_DISABLED", updateStatus, true)
 		self:RegisterEvent("PLAYER_REGEN_ENABLED", updateStatus, true)
 		HUD.Resources(self)
+	elseif unit == "target" then
+		addPercent(self)
 	end
 end
 
 -- For party and raid cards. A card without a portrait has no room for the leader's crown.
 function HUD.GroupStates(self, radius)
-	addThreat(self, radius, 1)
+	addThreat(self, radius, true)
+	addChosen(self, radius)
 	addNotice(self)
+	addRole(self)
+	HUD.Missing(self)
 	if self.ring then
 		addRank(self)
-		addMarker(self, self.ring, "TOP", 18)
+		addMarker(self, self.ring, "TOP", 18, besideRank)
 	else
-		-- Three heals over time begin right of the middle.
-		addMarker(self, self.Health, "CENTER", 14, 10)
+		-- Half over the edge, where it covers no health and hardly any of the name. Beside the middle,
+		-- because it reaches over to the card above.
+		addMarker(self, self, "TOP", 14, besideBuffs)
 	end
 end
 
@@ -254,12 +456,24 @@ function HUD.UpdateStates(self)
 	if self.rank then
 		updateRank(self)
 	end
+	if self.role then
+		updateRole(self)
+	end
+	if self.missing then
+		HUD.AskMissing(self.unit)
+	end
 	if self.notice then
-		self.answer = Values.Ready(self.unit)
+		self.answer = answerOf(self.unit)
 		updateNotice(self)
 	end
 	if self.threat then
 		updateThreat(self)
+	end
+	if self.percent then
+		updatePercent(self)
+	end
+	if self.chosen then
+		updateChosen(self)
 	end
 	HUD.UpdateResources(self)
 end

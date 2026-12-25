@@ -1,6 +1,8 @@
 -- The part of the stand-in client that knows units, casts and other addons.
 -- client.units[token] = { name, surname, class, level, health, most, power, mostPower, kind, reaction,
 -- player, offline, dead, ghost, tapped, hidden }. hidden = in a dungeon: names and classes cannot be read.
+-- feigning, away and unseen (too far to be drawn) too, and summon = 1 to 3 as in Enum.SummonStatus. client.hideAway: whether someone
+-- is away cannot be read. client.known[id]: the spells of the player. An aura with spell = id has a name.
 local COLORS = { MAGE = "3FC7EB", PALADIN = "F48CBA", WARRIOR = "C69B6D" }
 
 return function(Fake, client, env, options)
@@ -21,6 +23,8 @@ return function(Fake, client, env, options)
 	env.C_Secrets = {
 		ShouldUnitIdentityBeSecret = function(t) return unit(t) and unit(t).hidden or false end,
 		ShouldAurasBeSecret = function() return client.secretAuras or false end,
+		-- client.secretSpells[id]: one the game never tells about.
+		ShouldSpellAuraBeSecret = function(id) return client.secretAuras or client.secretSpells[id] or false end,
 		CanCompareUnitTokens = function() return true end,
 	}
 	env.GetBuildInfo = function() return "1.60.1", "71037", "", 16001 end
@@ -53,6 +57,7 @@ return function(Fake, client, env, options)
 	env.Enum = setmetatable({
 		NamePlateStackType = { None = 0, Enemy = 1, Friendly = 2 },
 		PowerType = { Mana = 0 },
+		SummonStatus = { None = 0, Pending = 1, Accepted = 2, Declined = 3 },
 		ItemClass = { Consumable = 0, Container = 1, Weapon = 2, Gem = 3, Armor = 4, Reagent = 5, Projectile = 6, Tradegoods = 7, ItemEnhancement = 8, Recipe = 9, Quiver = 11, Questitem = 12, Key = 13, Miscellaneous = 15 },
 		LuaCurveType = { Linear = 0, Step = 1 },
 		StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 },
@@ -97,7 +102,7 @@ return function(Fake, client, env, options)
 
 	-- Units
 	env.UnitExists = function(t) return unit(t) ~= nil end
-	env.UnitIsVisible = env.UnitExists
+	env.UnitIsVisible = function(t) return unit(t) ~= nil and not unit(t).unseen end
 	env.UnitIsUnit = function(a, b) return a == b end
 	env.UnitGUID = function(t)
 		local u = unit(t)
@@ -119,6 +124,12 @@ return function(Fake, client, env, options)
 	env.UnitIsConnected = function(t) return not unit(t).offline end
 	env.UnitIsDead = function(t) return unit(t).dead or false end
 	env.UnitIsGhost = function(t) return unit(t).ghost or false end
+	env.UnitIsFeignDeath = function(t) return unit(t).feigning or false end
+	env.UnitIsAFK = function(t) local u = unit(t); local away = u.away or false; return (client.hideAway or u.hideState) and hide(away) or away end
+	env.C_IncomingSummon = {
+		HasIncomingSummon = function(t) return (unit(t).summon or 0) > 0 end,
+		IncomingSummonStatus = function(t) return unit(t).summon or 0 end,
+	}
 	env.UnitIsTapDenied = function(t) return unit(t).tapped or false end
 	env.UnitSelectionType, env.GetUnitPowerBarInfo = nothing, nothing
 	env.UnitThreatSituation = function(t) return unit(t).threat end
@@ -129,7 +140,7 @@ return function(Fake, client, env, options)
 	env.UnitClassification = function(t) return unit(t).rank or "normal" end
 	env.GetRaidTargetIndex = function(t) return unit(t) and unit(t).marker end
 	env.SetRaidTargetIconTexture = function(texture, index) texture.index = index; texture.painted = { 0.95, 0.8, 0.2 } end
-	env.GetComboPoints = function(a, b) assert(a == "player" and b == "target"); return hide(unit(b) and client.combo or 0) end
+	env.GetComboPoints = function(a, b) assert(a == "player" and b == "target"); local n = unit(b) and client.combo or 0; return client.comboSeen and n or hide(n) end
 	env.HasPetUI = function() return unit("pet") ~= nil, client.mood ~= nil end
 	env.C_PetInfo = { GetPetHappiness = function() if client.mood then return client.mood, 100, 0 end end }
 	env.UnitHealthPercent = function(t, predicted, curve)
@@ -148,6 +159,7 @@ return function(Fake, client, env, options)
 		assert(plain ~= nil)
 		local u = unit(t)
 		local share = u.mostPower == 0 and 0 or u.power / u.mostPower
+		if kind == 0 and u.kind ~= "MANA" then share = (u.mana or 0) / (u.mostMana or 1) end
 		return hide(curve and curve:at(share) or share)
 	end
 	env.UnitPowerMax = function(t, kind)
@@ -155,7 +167,11 @@ return function(Fake, client, env, options)
 		if kind == 0 and u.kind ~= "MANA" then return hide(u.mostMana or 0) end
 		return u.player and u.mostPower or hide(u.mostPower)
 	end
-	env.UnitPowerType = function(t) return ({ MANA = 0, RAGE = 1, FOCUS = 2, ENERGY = 3 })[unit(t).kind], unit(t).kind end
+	env.UnitPowerType = function(t)
+		local kind = ({ MANA = 0, RAGE = 1, FOCUS = 2, ENERGY = 3 })[unit(t).kind]
+		if client.hidePowerType then return hide(kind), hide(unit(t).kind) end
+		return kind, unit(t).kind
+	end
 	-- client.totem[slot] = { icon, stop }, and client.hideTotems for hidden answers.
 	client.totem = {}
 	env.SHAMAN_TOTEM_PRIORITIES = { 2, 1, 3, 4 }
@@ -190,6 +206,19 @@ return function(Fake, client, env, options)
 	end }
 	-- The game's group headers. u.group is the raid group, u.far out of range, u.unchecked when the game cannot tell.
 	env.UnitInRange = function(t) return hide(not unit(t).far), hide(not unit(t).unchecked) end
+	-- u.role in a raid, and the raid as a list.
+	env.IsInRaid = function() return client.group == "raid" end
+	env.GetNumGroupMembers = function()
+		if type(client.group) == "number" then return client.group + 1 end
+		local n = 0
+		for i = 1, 40 do if client.group and unit(client.group .. i) then n = n + 1 end end
+		return client.group == "party" and n + 1 or n
+	end
+	env.GetRaidRosterInfo = function(i)
+		local u = unit("raid" .. i)
+		if u then return u.name, 0, client.hideRoster and hide(u.group or 1) or u.group or 1 end
+	end
+	env.MAX_RAID_MEMBERS = 40
 	env.GetReadyCheckStatus = function(t) return unit(t) and unit(t).ready end
 	env.UnitHasIncomingResurrection = function(t) return unit(t).rising or false end
 	local headers, drivers = {}, {}
@@ -248,7 +277,11 @@ return function(Fake, client, env, options)
 					if above == h then
 						b:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 0)
 					elseif (i - 1) % per == 0 then
-						b:SetPoint("TOPLEFT", h:GetAttribute("child" .. i - per), "TOPRIGHT", h:GetAttribute("columnSpacing"), 0)
+						if h:GetAttribute("columnAnchorPoint") == "TOP" then
+							b:SetPoint("TOPLEFT", h:GetAttribute("child" .. i - per), "BOTTOMLEFT", 0, -h:GetAttribute("columnSpacing"))
+						else
+							b:SetPoint("TOPLEFT", h:GetAttribute("child" .. i - per), "TOPRIGHT", h:GetAttribute("columnSpacing"), 0)
+						end
 					elseif h:GetAttribute("point") == "LEFT" then
 						b:SetPoint("LEFT", above, "RIGHT", h:GetAttribute("xOffset"), 0)
 					else
@@ -323,7 +356,7 @@ return function(Fake, client, env, options)
 	end
 	local isUnit = env.UnitIsUnit
 	env.UnitIsUnit = function(a, b)
-		if not a:find("^boss") then return isUnit(a, b) end
+		if not a:find("^boss") and not a:find("^raid") and not a:find("^party") then return isUnit(a, b) end
 		local same = unit(a) ~= nil and unit(a) == unit(b)
 		return client.hideTarget and hide(same) or same
 	end
@@ -340,7 +373,7 @@ return function(Fake, client, env, options)
 	env.UnitChannelInfo = function(t)
 		local c = casts[t]
 		if c and c.channel then
-			return shown(t, c.name), shown(t, c.name), shown(t, 136243), shown(t, c.start * 1000), shown(t, c.stop * 1000), false, shown(t, c.locked or false), shown(t, 1), false, 0, c.id
+			return shown(t, c.name), shown(t, c.name), shown(t, 136243), shown(t, c.start * 1000), shown(t, c.stop * 1000), false, shown(t, c.locked or false), shown(t, c.spell or 1), false, 0, c.id
 		end
 	end
 	-- What the game says about a cast, always hidden: client:cast sets t's aim = { name, class, me, grave }.
@@ -349,11 +382,28 @@ return function(Fake, client, env, options)
 	env.UnitSpellTargetClass = function(t) return hide(casts[t].aim.class) end
 	env.PlayerIsSpellTarget = function(t) return hide(casts[t] and casts[t].aim and casts[t].aim.me or false) end
 	env.C_Spell = env.C_Spell or {}
+	-- The names of the spells our cards ask for, as thott.bot has them for build 71619.
+	client.spells, client.known, client.secretSpells = {
+		[17] = "Power Word: Shield", [6346] = "Fear Ward", [29166] = "Innervate", [1243] = "Power Word: Fortitude", [21562] = "Prayer of Fortitude", [14752] = "Divine Spirit",
+		[27681] = "Prayer of Spirit", [1126] = "Mark of the Wild", [21849] = "Gift of the Wild", [1459] = "Arcane Intellect", [23028] = "Arcane Brilliance",
+	}, {}, {}
+	env.C_Spell.GetSpellName = function(id) return client.spells[id] end
+	env.C_SpellBook = env.C_SpellBook or {}
+	env.C_SpellBook.IsSpellKnown = function(id) return client.known[id] or false end
+	-- Finds every rank by its name.
+	env.C_SpellBook.FindSpellBookSlotForSpell = function(name)
+		for id in pairs(client.known) do if client.spells[id] == name then return 1, 0 end end
+	end
 	env.C_Spell.IsSpellImportant = function(id) assert(id); return hide(client.grave or false) end
 	env.UnitCastingDuration = function(t) return casts[t] end
 	env.UnitChannelDuration = env.UnitCastingDuration
 	local bindings = {}
-	env.C_DurationUtil = { CreateDurationTextBinding = function()
+	env.C_DurationUtil = { CreateDuration = function()
+		local duration = {}
+		-- An end before the start counts as no time.
+		function duration:SetTimeSpan(start, stop) self.start, self.stop = start, math.max(start, stop) end
+		return duration
+	end, CreateDurationTextBinding = function()
 		local binding = { SetFormatter = nothing }
 		function binding:SetFontString(label) self.label = label end
 		function binding:SetDuration(duration) self.duration = duration end
@@ -362,21 +412,52 @@ return function(Fake, client, env, options)
 		return binding
 	end }
 	local id = 0
-	function client:cast(name, seconds, channel, t, locked, aim)
+	function client:cast(name, seconds, channel, t, locked, aim, spell)
 		t = t or "player"
 		id = id + 1
-		casts[t] = { name = name, start = self.time, stop = self.time + seconds, channel = channel, id = id, locked = locked, aim = aim }
-		self:event(channel and "UNIT_SPELLCAST_CHANNEL_START" or "UNIT_SPELLCAST_START", t, "x", 1, id)
+		casts[t] = { name = name, start = self.time, stop = self.time + seconds, channel = channel, id = id, locked = locked, aim = aim, spell = spell }
+		self:event(channel and "UNIT_SPELLCAST_CHANNEL_START" or "UNIT_SPELLCAST_START", t, "x", spell or 1, id)
 	end
-	-- how: STOP, CHANNEL_STOP, FAILED or INTERRUPTED
-	function client:endCast(how, t)
+	-- What spells cost: client.costs[spell] = { { type, cost, costPerSec } }
+	client.costs = {}
+	env.C_Spell.GetSpellPowerCost = function(id) assert(id); return client.costs[Fake.reveal(id)] end
+	-- The player casts it at once. between runs after it is sent, when the server may use up what makes it free.
+	local sent = 0
+	function client:spell(id, between)
+		sent = sent + 1
+		self:event("UNIT_SPELLCAST_SENT", "player", "", "cast" .. sent, id)
+		if between then between() end
+		self:event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast" .. sent, id, 1)
+	end
+	-- client.names[guid], which can be hidden. The game takes hidden ids, unless client.refuseIds.
+	client.names = { guid = "Seriane Vale" }
+	env.UNKNOWNOBJECT = "Unknown"
+	env.UnitNameFromGUID = function(guid)
+		local secret = env.issecretvalue(guid)
+		assert(not (client.refuseIds and secret), "a hidden id")
+		local name = client.names[Fake.reveal(guid)] or "Unknown"
+		return secret and hide(name) or name, ""
+	end
+	-- threatBy of a unit, for the player: { lead, step, raw, ahead }. client.hideThreat hides all of it.
+	env.UnitDetailedThreatSituation = function(_, on)
+		local threat = unit(on).threatBy
+		if not threat then return end
+		local function out(value) return client.hideThreat and hide(value) or value end
+		return out(threat.lead or false), out(threat.step), out(threat.raw), out(threat.raw), out(threat.raw * 100)
+	end
+	env.UnitThreatPercentageOfLead = function(_, on)
+		local ahead = unit(on).threatBy.ahead
+		return ahead and client.hideThreat and hide(ahead) or ahead
+	end
+	-- how: STOP, CHANNEL_STOP, FAILED or INTERRUPTED. by: the id of who did it.
+	function client:endCast(how, t, by)
 		t = t or "player"
 		local ended = casts[t]
 		casts[t] = nil
 		if how == "INTERRUPTED" then
-			self:event("UNIT_SPELLCAST_INTERRUPTED", t, "x", 1, "guid", ended.id)
+			self:event("UNIT_SPELLCAST_INTERRUPTED", t, "x", 1, by or "guid", ended.id)
 		elseif how == "CHANNEL_STOP" then
-			self:event("UNIT_SPELLCAST_CHANNEL_STOP", t, "x", 1, nil, ended.id)
+			self:event("UNIT_SPELLCAST_CHANNEL_STOP", t, "x", ended.spell or 1, by, ended.id)
 		else
 			self:event("UNIT_SPELLCAST_" .. how, t, "x", 1, ended.id)
 		end
@@ -395,12 +476,22 @@ return function(Fake, client, env, options)
 			client.private[anchors] = args
 			return anchors
 		end,
+		-- Says nothing about what is hidden, just as if it were not there.
+		GetAuraDataBySpellName = function(t, name, filter)
+			assert(type(t) == "string" and type(name) == "string" and filter)
+			client.asked = (client.asked or 0) + 1
+			for _, aura in ipairs(unit(t) and not unit(t).unseen and unit(t).auras or {}) do
+				if aura.spell and client.spells[aura.spell] == name and not env.C_Secrets.ShouldSpellAuraBeSecret(aura.spell) then return { name = name } end
+			end
+		end,
 		RemovePrivateAuraAnchor = function(id) assert(client.private[id]); client.private[id] = nil end,
 	}
 	env.AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }
 	-- What the filters of the game leave, by the marks on an aura.
 	local MARKS = { RAID = "removable", BIG_DEFENSIVE = "defensive", RAID_IN_COMBAT = "hot", CROWD_CONTROL = "control", RAID_PLAYER_DISPELLABLE = "purge" }
-	local function passes(aura, filter)
+	local function passes(aura, filter, only)
+		if only and only.includeSpellIDs and not only.includeSpellIDs[aura.spell or 0] then return false end
+		if only and only.excludeSpellIDs and only.excludeSpellIDs[aura.spell or 0] then return false end
 		if (aura.harmful or false) ~= (filter:find("HARMFUL") ~= nil) then return false end
 		for part in filter:gmatch("[^|]+") do
 			local without = part:match("^!(.+)")
@@ -462,6 +553,10 @@ return function(Fake, client, env, options)
 				for _, group in ipairs(self.groups) do if group.key == key then group.filter = filter end end
 				self:draw()
 			end
+			function c:SetAuraGroupCandidateFilters(key, only)
+				for _, group in ipairs(self.groups) do if group.key == key then group.o.candidateFilters = only end end
+				self:draw()
+			end
 			function c:SetAuraGroupMaxFrameCount(key, n)
 				assert(n % 1 == 0)
 				for _, group in ipairs(self.groups) do if group.key == key then group.o.maxFrameCount = n end end
@@ -472,7 +567,7 @@ return function(Fake, client, env, options)
 				local b = env.CreateFrame("AuraButton", nil, self)
 				b:Hide()
 				o.initializeFrame(b)
-				b.protected, b.locked, b.filter, b.enabled = true, true, filter, true
+				b.protected, b.locked, b.filter, b.only, b.enabled = true, true, filter, o.candidateFilters, true
 				self.slots = self.slots or {}
 				assert(not self.slots[key])
 				self.slots[key], self.slot = b, self.slot or b
@@ -496,7 +591,7 @@ return function(Fake, client, env, options)
 					slot.protected = false
 					slot:Hide()
 					for _, aura in ipairs(slot.enabled and u and u.auras or {}) do
-						if passes(aura, slot.filter) then
+						if passes(aura, slot.filter, slot.only) then
 							if slot.timeLabel then slot.timeLabel:SetText(aura.time or "") end
 							if slot.icon then slot.icon.painted, slot.icon.texture = aura.icon, "Aura" end
 							for _, pair in ipairs(slot.schools or {}) do
@@ -517,7 +612,7 @@ return function(Fake, client, env, options)
 					if group == self.enchants then list = self.on and client.enchants or {} end
 					for _, b in ipairs(group.buttons) do b.protected = false; b:Hide() end
 					for _, aura in ipairs(list) do
-						if not group.off and (group == self.enchants or passes(aura, group.filter)) and n < group.o.maxFrameCount then
+						if not group.off and (group == self.enchants or passes(aura, group.filter, group.o.candidateFilters)) and n < group.o.maxFrameCount then
 							n = n + 1
 							local b = group.buttons[n]
 							if x + l.elementWidth > self.line then x, y = 0, y - l.elementHeight - l.lineSpacing end
@@ -541,7 +636,7 @@ return function(Fake, client, env, options)
 	}
 	function client:tickCasts()
 		for _, w in ipairs(self.widgets) do
-			if w.timer then w:tick() end
+			if w.timer and w.tick then w:tick() end
 		end
 		for _, binding in ipairs(bindings) do
 			if binding.on and binding.duration then

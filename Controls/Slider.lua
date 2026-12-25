@@ -4,11 +4,14 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Size, dp = T.Controls, T.Size, T.dp
 local ipairs, pairs, ceil, floor, max, min = ipairs, pairs, math.ceil, math.floor, math.max, math.min
 
 -- The end of a side at the handle is a piece of its own, because its corners are smaller.
 local INNER = 4
+-- So many presses of the d-pad go from one end to the other, unless the values lie further apart.
+local STEPS = 20
 
 local function cut(part, width)
 	local inner = min(width, dp(INNER))
@@ -91,6 +94,23 @@ local function setUsable(self, usable)
 	Controls.Paint(self.stop, usable and "primary" or "onSurface", content)
 end
 
+-- One press of the d-pad. Some values have steps of their own, so it goes on until one is reached.
+local function push(self, direction)
+	if not self.usable then
+		return
+	end
+	for i = 1, STEPS do
+		local value = self.value + direction * i * (self.high - self.low) / STEPS
+		value = self.clean(min(self.high, max(self.low, value)))
+		if value ~= self.value then
+			set(self, value)
+			self.onMove(value)
+			self.onDone(value)
+			return
+		end
+	end
+end
+
 local function onMouseDown(self, mouse)
 	if mouse ~= "LeftButton" or not self.usable then
 		return
@@ -166,6 +186,10 @@ function Controls.Slider(parent, options)
 	slider:SetScript("OnMouseDown", onMouseDown)
 	slider:SetScript("OnSizeChanged", place)
 	slider:SetScript("OnHide", finish)
+	slider.ringOut = true
+	T.Steer.Slide(slider, function(direction)
+		push(slider, direction)
+	end)
 	Size.Bind(slider, resize)
 	return slider
 end

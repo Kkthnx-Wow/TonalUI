@@ -11,7 +11,7 @@ local HUD, Values, Controls, Theme, Media, dp = T.HUD, T.Values, T.Controls, T.T
 local pairs, ipairs, select, issecretvalue, After = pairs, ipairs, select, issecretvalue, C_Timer.After
 local UnitExists, UnitCanAttack, UnitIsPlayer, UnitReaction = UnitExists, UnitCanAttack, UnitIsPlayer, UnitReaction
 local UnitInParty, UnitInRaid = UnitInParty, UnitInRaid
-local UnitThreatSituation, UnitAffectingCombat, UnitGroupRolesAssigned, IsInGroup = UnitThreatSituation, UnitAffectingCombat, UnitGroupRolesAssigned, IsInGroup
+local UnitThreatSituation, UnitAffectingCombat, IsInGroup = UnitThreatSituation, UnitAffectingCombat, IsInGroup
 local UnitIsRelatedToActiveQuest = C_QuestLog.UnitIsRelatedToActiveQuest
 local plateOf = C_NamePlate.GetNamePlateForUnit
 local Get = T.Settings.Get
@@ -78,13 +78,6 @@ local function isFriend(unit)
 	return not yes(UnitIsPlayer(unit)) and not issecretvalue(attackable) and not attackable
 end
 
--- Someone the game gave the role, and also one in the stance or form of a tank, because most
--- groups here never hand out roles.
-local function amTank()
-	local role = UnitGroupRolesAssigned("player")
-	return not issecretvalue(role) and yes(PlayerUtil.IsPlayerEffectivelyTank())
-end
-
 -- How the threat stands: 0 when all is as it should be, 1 to 3 in the steps of the game as it goes
 -- wrong, or nil when there is nothing to tell, as alone. For a tank it is wrong when a creature
 -- hits someone else, for the rest of a group when it hits them. The second value says whether the
@@ -97,7 +90,7 @@ local function threatOf(unit)
 	if issecretvalue(threat) then
 		return nil
 	end
-	if not amTank() then
+	if not Values.IsTank() then
 		return threat, threat ~= nil and threat >= 2
 	elseif threat ~= nil and threat >= 2 then
 		return threat == 3 and 0 or 2, false
@@ -192,10 +185,16 @@ local function paintHealth(self, threat)
 	end
 end
 
-local function colorHealth(self, _, unit)
-	if unit == self.unit then
+local function colorHealth(self, event, unit)
+	if unit == self.unit and not HUD.ONLY_HEALTH[event] then
 		paintHealth(self, (threatOf(unit)))
 	end
+end
+
+-- The class of a player can arrive as late as the name.
+local function onName(self)
+	updateName(self)
+	colorHealth(self, nil, self.unit)
 end
 
 local function onThreat(self)
@@ -473,7 +472,7 @@ local function build(self)
 	card.fit = fit
 	fit(card)
 	self.PreUpdate, self.PostUpdate = beforeAll, afterAll
-	self:RegisterEvent("UNIT_NAME_UPDATE", updateName)
+	self:RegisterEvent("UNIT_NAME_UPDATE", onName)
 	self:RegisterEvent("UNIT_LEVEL", updateLevel)
 	self:RegisterEvent("UNIT_CLASSIFICATION_CHANGED", updateRank)
 	self:RegisterEvent("UNIT_TARGET", onThreat)
@@ -659,7 +658,7 @@ local function refit()
 		self:UpdateAllElements("HudChanged")
 	end)
 	if lookAtCombo then
-		lookAtCombo()
+		lookAtCombo(true)
 	end
 end
 
@@ -689,6 +688,16 @@ HUD.Part(function()
 		watcher:RegisterEvent(event)
 	end
 	watcher:SetScript("OnEvent", onEvent)
+	-- An aura makes a tank too (PlayerUtil.IsPlayerEffectivelyTank), and that has no event of its own.
+	local tank, auras = Values.IsTank(), CreateFrame("Frame")
+	auras:RegisterUnitEvent("UNIT_AURA", "player")
+	auras:SetScript("OnEvent", function()
+		local now = Values.IsTank()
+		if now ~= tank then
+			tank = now
+			eachLive(onThreat)
+		end
+	end)
 	T.Listen("HudChanged", refit)
 	T.Listen("SizeChanged", refit)
 	T.Listen("ThemeChanged", function()

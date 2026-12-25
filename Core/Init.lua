@@ -18,7 +18,11 @@ function T.SafeCall(fn, ...)
 	return xpcall(fn, onError, ...)
 end
 
--- Messages: "Ready", "SettingChanged" (key, value), "ProfileChanged", "ThemeChanged", "SizeChanged".
+-- Messages: "Ready", "SettingChanged" (key, value), "ProfileChanged", "ThemeChanged", "SizeChanged",
+-- "HudChanged" (an option drew the HUD again), "PlacesChanged" (a part of it was moved),
+-- "InterfaceSwitched" (from mouse to controller or back, while playing), "NotificationsChanged", "NotificationsMoved", "ConflictAnswered", "GameLacks" (name: a function of the
+-- game that we use and that is gone). Inventory and Messages have their own, which begin with their
+-- names, and "RecordsChanged" (Inventory/Records.lua).
 local listeners = {}
 
 function T.Listen(message, fn)

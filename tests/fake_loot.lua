@@ -7,9 +7,9 @@ return function(_, client, env)
 	local at, child, pic, words = B.at, B.child, B.pic, B.words
 	local before = #client.widgets
 
-	-- What the shared stand-in lacks. As in the game, three colors also make a picture opaque.
+	-- What the shared stand-in lacks.
 	local function lines(text) function text:SetMaxLines(n) assert(n > 0); self.most = n end return text end
-	local function tint(picture, c) picture:SetVertexColor(c[1], c[2], c[3], 1) end
+	local function tint(picture, c) picture:SetVertexColor(c[1], c[2], c[3]) end
 	local function atlas(frame, name, layer, w, h, level) local t = pic(frame, nil, layer, w, h, level); t:SetAtlas(name); return t end
 	local function shut(parent)
 		local b = at(client.windowButton(parent, nil, 28, 28), "TOPRIGHT", 0, 3)

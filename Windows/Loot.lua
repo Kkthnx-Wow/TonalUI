@@ -11,10 +11,15 @@ local HUD, Bars, Look, Media, Theme = T.HUD, T.Bars, T.Look, T.Media, T.Theme
 local ipairs, hooksecurefunc, CreateFrame = ipairs, hooksecurefunc, CreateFrame
 local GetLootSlotInfo = GetLootSlotInfo
 
--- In the units of the windows. MIDDLE: from the upper edge to the middle of the title.
+-- RADIUS: for Look.Card, and where the title of the loot window begins. The rest in the units of the
+-- windows. MIDDLE: from the upper edge to the middle of the title.
 local RADIUS, CARD, MIDDLE = 16, 8, 18
 local TITLE, WORDS, SMALL = 14, 12, 10
 local CLOSE, BAR = 24, 4
+
+-- What other bars of time share (Windows/Notices.lua, Windows/Toasts.lua).
+local Loot = {}
+T.Loot = Loot
 
 -- ---------------------------------------------------------------------------
 -- Parts for all of them
@@ -44,7 +49,7 @@ local function paintBar(bar)
 end
 
 -- A progress bar as wide as a frame and in the middle of its height.
-local function newBar(around)
+function Loot.Bar(around)
 	local layer = HUD.Layer(around)
 	layer:SetAllPoints(around)
 	local bar = T.Bar.New(layer, BAR)
@@ -162,10 +167,24 @@ local function setTimes(timer, least, most)
 	times[timer]:SetMinMaxValues(least, most)
 end
 
+local function readTimer(timer)
+	setTimes(timer, timer:GetMinMaxValues())
+	setTime(timer, timer:GetValue())
+end
+
+-- Our progress bar for the time that the game's own bar counts. spot: the frame it lies on.
+function Loot.Timer(timer, spot)
+	timer:SetAlpha(0)
+	spot:SetHeight(BAR)
+	times[timer] = Loot.Bar(spot)
+	timer:HookScript("OnMinMaxChanged", setTimes)
+	timer:HookScript("OnValueChanged", setTime)
+	readTimer(timer)
+end
+
 local function refreshRoll(card)
 	colorRing(card.IconFrame, card.Border)
-	setTimes(card.Timer, card.Timer:GetMinMaxValues())
-	setTime(card.Timer, card.Timer:GetValue())
+	readTimer(card.Timer)
 end
 
 -- place: 0 is the last one in the row. The game fades a button that cannot be used by itself.
@@ -205,14 +224,10 @@ local function dressRoll(card)
 	name:SetMaxLines(2)
 	Look.Face(name, false, WORDS)
 
-	timer:SetAlpha(0)
 	local spot = CreateFrame("Frame", nil, card)
 	spot:SetPoint("BOTTOMLEFT", PAD, PAD - 1)
 	spot:SetPoint("BOTTOMRIGHT", -PAD, PAD - 1)
-	spot:SetHeight(BAR)
-	times[timer] = newBar(spot)
-	timer:HookScript("OnMinMaxChanged", setTimes)
-	timer:HookScript("OnValueChanged", setTime)
+	Loot.Timer(timer, spot)
 
 	-- What was rolled takes the place of the buttons. In its frame it stands 13 off the middle.
 	roll:ClearAllPoints()
@@ -346,7 +361,7 @@ local function dressTime(timer, dropdown)
 	timer:ClearAllPoints()
 	timer:SetPoint("TOPLEFT", dropdown, "BOTTOMLEFT", 0, -2)
 	timer:SetPoint("TOPRIGHT", dropdown, "BOTTOMRIGHT", 0, -2)
-	local bar, fill = newBar(timer), timer.Fill
+	local bar, fill = Loot.Bar(timer), timer.Fill
 	setBar(bar, fill:IsShown() and fill:GetWidth() / FULL or 0)
 	hooksecurefunc(fill, "SetWidth", function(_, width)
 		setBar(bar, width / FULL)

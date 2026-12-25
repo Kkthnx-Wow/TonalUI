@@ -4,6 +4,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Tween, dp = T.Controls, T.Tween, T.dp
 local floor, max, min = math.floor, math.max, math.min
 
@@ -26,7 +27,9 @@ end
 
 local function apply(self, value)
 	local offset = min(range(self), max(0, value))
+	self.placing = true
 	self:SetVerticalScroll(floor(offset + 0.5))
+	self.placing = false
 	placeBar(self, offset)
 	if self.moved then
 		self:moved(offset)
@@ -39,6 +42,13 @@ local function scrollTo(self, offset, instant)
 		self.glide:Snap(offset)
 	else
 		self.glide:To(offset)
+	end
+end
+
+-- With a controller the game scrolls by itself.
+local function onScrolled(self, offset)
+	if not self.placing then
+		scrollTo(self, offset, true)
 	end
 end
 
@@ -108,6 +118,8 @@ function Controls.Scroll(parent)
 
 	area:EnableMouseWheel(true)
 	area:SetScript("OnMouseWheel", onWheel)
+	area:SetScript("OnVerticalScroll", onScrolled)
+	T.Steer.Skip(bar)
 	area.SetContent, area.ScrollTo, area.Reveal = setContent, scrollTo, reveal
 	return area
 end

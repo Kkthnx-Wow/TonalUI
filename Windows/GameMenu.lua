@@ -9,7 +9,8 @@ local _, T = ...
 local HUD, Look, Controls = T.HUD, T.Look, T.Controls
 local ipairs, pairs, type, hooksecurefunc, InCombatLockdown, CreateFrame = ipairs, pairs, type, hooksecurefunc, InCombatLockdown, CreateFrame
 
--- RADIUS in dp, the rest in the game's units. GAP: between two buttons, which touch each other.
+-- RADIUS: for Look.Card, the corners of a dialog. The rest in the game's units. GAP: between two
+-- buttons, which touch each other.
 local RADIUS, CORNER, GAP, EDGE, ICON, WORDS, SIZE = 28, 16, 4, 14, 18, 44, 14
 
 -- Words of the game -> icon. Some only exist in some regions.

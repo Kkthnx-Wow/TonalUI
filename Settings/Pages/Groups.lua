@@ -15,10 +15,21 @@ local function build(page, column)
 		"group.health",
 		"group.portrait",
 		"group.class",
+		"group.role",
 		"group.fade",
-		"group.sort",
+		"group.target",
 	})
-	Layout.Options(page, column, L["Healing"], { "group.dispel", "group.hots", "group.defensive" })
+	Layout.Options(page, column, L["Raid"], { "group.sort", "raid.flow", "raid.numbers", "raid.power", "raid.fit" })
+	Layout.Options(page, column, nil, { "raid.width", "raid.height" })
+	page.size = column.items[#column.items]
+	page.rows["raid.width"].instead, page.rows["raid.height"].instead = "raid.fit", "raid.fit"
+	Layout.Options(page, column, L["Healing"], { "group.dispel", "group.hots", "group.defensive", "group.watch", "group.missing" })
+end
+
+-- Cards that fit themselves to the raid need no size.
+local function refresh(page)
+	page.size.off = T.Settings.Get("raid.fit")
+	Layout.RefreshReload(page)
 end
 
 T.Pages.Register({
@@ -31,5 +42,5 @@ T.Pages.Register({
 		return T.HUD.IsOn()
 	end,
 	build = build,
-	refresh = Layout.RefreshReload,
+	refresh = refresh,
 })

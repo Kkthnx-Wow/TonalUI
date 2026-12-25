@@ -13,6 +13,8 @@ local COUNT = 5
 -- In dp, x and y from the middle of the screen to that of the column. It begins where the target
 -- card does, above its castbar, right of the raid and left of the quest tracker.
 local WIDTH, HEIGHT, GAP, X, Y = 216, 56, 8, 244, 120
+-- How far the column reaches to the right, from the middle of the screen in dp.
+HUD.BOSS = X + WIDTH / 2
 -- The castbar covers the row of the power bar: from the upper edge of the card to it, how far it
 -- reaches towards the portrait, and how far it stays from the other edge.
 local CAST, OUT, EDGE = 29, 4, 8

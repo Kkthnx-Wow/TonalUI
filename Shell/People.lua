@@ -2,7 +2,8 @@
 	Friends, guild and group members, for the status bar and for Messages. A person has:
 	name (to draw), target (a character that can be whispered), tag and account (a Battle.net
 	friend), gameAccount (to invite one), guid (of the character), class, level, zone, online, away, busy, here (in this game),
-	grouped (in the group already)
+	grouped (in the group already), faction ("Alliance" or "Horde"), rankName, note, favorite, playing (another
+	game)
 	The game hides some of these while chat is locked. Hidden values are left out.
 -----------------------------------------------------------------------------]]
 
@@ -17,19 +18,19 @@ T.People = People
 
 -- A number the addon may read, or 0.
 local function open(value)
-	return value and not issecretvalue(value) and value or 0
+	return not issecretvalue(value) and value or 0
 end
 
 -- A text the addon may show, or nil.
 local function word(value)
-	if value == nil or issecretvalue(value) or value == "" then
+	if issecretvalue(value) or value == nil or value == "" then
 		return nil
 	end
 	return value
 end
 
 local function yes(value)
-	return value ~= nil and not issecretvalue(value) and value and true or false
+	return not issecretvalue(value) and value and true or false
 end
 
 -- ---------------------------------------------------------------------------
@@ -59,7 +60,35 @@ local function elsewhere(game)
 	return word(game.richPresence) or program or ""
 end
 
+-- The old friend list and the guild say nothing about a faction, but the game knows the race of a character.
+-- A race that is not listed gets no icon.
+local FACTIONS = { Human = "Alliance", Dwarf = "Alliance", NightElf = "Alliance", Gnome = "Alliance", Orc = "Horde", Troll = "Horde", Tauren = "Horde", Scourge = "Horde" }
+
+local function factionOf(guid)
+	local race = guid and select(4, GetPlayerInfoByGUID(guid))
+	return word(race) and FACTIONS[race]
+end
+
+-- By guid, because names are not formed the same way everywhere. By name only when a guid is missing.
+function People.MarkGrouped(list)
+	local guids, names = {}, {}
+	for _, person in ipairs(People.Group()) do
+		if person.guid then
+			guids[person.guid] = true
+		end
+		names[person.name] = person.guid or true
+	end
+	for _, person in ipairs(list) do
+		local same = names[person.name]
+		person.grouped = person.here and (person.guid and guids[person.guid] or same and (same == true or not person.guid)) and true or false
+	end
+end
+
+-- Favorites first.
 local function byName(a, b)
+	if a.favorite ~= b.favorite then
+		return a.favorite == true
+	end
 	return a.name < b.name
 end
 
@@ -72,15 +101,17 @@ function People.Friends(all)
 		local online = game ~= nil and yes(game.isOnline)
 		if friend and (online or all) then
 			local account = word(friend.accountName) or "?"
-			local person = { name = account, account = account, tag = word(friend.battleTag), online = online }
+			local person = { name = account, account = account, tag = word(friend.battleTag), online = online, favorite = yes(friend.isFavorite) or nil, note = word(friend.note) }
 			local character = online and word(game.characterName)
 			if character and word(game.clientProgram) == BNET_CLIENT_WOW and WOW_PROJECT_ID and game.wowProjectID == WOW_PROJECT_ID then
 				person.name, person.here = character, true
 				person.class, person.level = word(game.classFilename), open(game.characterLevel)
 				person.zone = word(game.areaName)
 				person.gameAccount, person.guid = word(game.gameAccountID), word(game.playerGuid)
+				person.faction = word(game.factionName)
 			elseif online then
 				person.zone = elsewhere(game)
+				person.playing = person.zone ~= L["Battle.net app"]
 			end
 			person.away = online and (yes(friend.isAFK) or yes(game.isGameAFK))
 			person.busy = online and (yes(friend.isDND) or yes(game.isGameBusy))
@@ -94,11 +125,12 @@ function People.Friends(all)
 			if name then
 				local online = not all or yes(friend.connected)
 				list[#list + 1] = { name = name, target = name, guid = word(friend.guid), here = online, online = online, class = classFile(word(friend.className)), level = open(friend.level),
-					zone = online and word(friend.area) or nil, away = yes(friend.afk), busy = yes(friend.dnd) }
+					zone = online and word(friend.area) or nil, away = yes(friend.afk), busy = yes(friend.dnd), note = word(friend.notes), faction = factionOf(word(friend.guid)) }
 			end
 		end
 	end
 	sort(list, byName)
+	People.MarkGrouped(list)
 	return list
 end
 
@@ -117,7 +149,7 @@ end
 local CLASS_FILES = {}
 
 local function classOf(id)
-	if not id or issecretvalue(id) then
+	if issecretvalue(id) or not id then
 		return nil
 	end
 	if CLASS_FILES[id] == nil then
@@ -150,18 +182,18 @@ function People.Guild(all)
 	local list = {}
 	local PRESENT = Enum.ClubMemberPresence
 	local club = C_Club and C_Club.GetGuildClubId and C_Club.GetGuildClubId()
-	if not club or issecretvalue(club) or not PRESENT then
+	if issecretvalue(club) or not club or not PRESENT then
 		return list
 	end
 	ask(club)
 	local members = C_Club.GetClubMembers(club)
-	if not members or issecretvalue(members) then
+	if issecretvalue(members) or not members then
 		return list
 	end
 	for _, id in ipairs(members) do
 		-- In a dungeon the game may hide any of these.
 		local info = not issecretvalue(id) and C_Club.GetMemberInfo(club, id)
-		info = info and not issecretvalue(info) and not issecretvalue(info.isSelf) and not info.isSelf and info or nil
+		info = not issecretvalue(info) and info and not issecretvalue(info.isSelf) and not info.isSelf and info or nil
 		local presence = info and info.presence
 		local name = info and word(info.name)
 		if name and not issecretvalue(presence) then
@@ -169,11 +201,12 @@ function People.Guild(all)
 			if online or all then
 				local mobile = presence == PRESENT.OnlineMobile
 				list[#list + 1] = { name = name, target = name, guid = word(info.guid), here = online and not mobile, online = online, class = classOf(info.classID), level = open(info.level),
-					zone = mobile and L["Battle.net app"] or word(info.zone), away = presence == PRESENT.Away, busy = presence == PRESENT.Busy, rank = max(0, open(info.guildRankOrder)) }
+					zone = mobile and L["Battle.net app"] or word(info.zone), away = presence == PRESENT.Away, busy = presence == PRESENT.Busy, rank = max(0, open(info.guildRankOrder)), rankName = word(info.guildRank), note = word(info.memberNote) }
 			end
 		end
 	end
 	sort(list, byRank)
+	People.MarkGrouped(list)
 	return list
 end
 
@@ -195,7 +228,7 @@ function People.Group()
 	local kind = IsInRaid() and "raid" or "party"
 	for i = 1, open(kind == "raid" and GetNumGroupMembers() or GetNumSubgroupMembers()) do
 		local unit = kind .. i
-		local name = yes(UnitIsPlayer(unit)) and not yes(UnitIsUnit(unit, "player")) and word(GetUnitName(unit, true))
+		local name = yes(UnitIsPlayer(unit)) and not T.Values.IsPlayer(unit) and word(GetUnitName(unit, true))
 		if name then
 			local online = yes(UnitIsConnected(unit))
 			list[#list + 1] = { name = name, target = name, guid = word(UnitGUID(unit)), here = online, online = online, grouped = true, class = word((select(2, UnitClass(unit)))),

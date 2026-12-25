@@ -9,7 +9,7 @@ local _, T = ...
 local HUD, Look, Media, Theme = T.HUD, T.Look, T.Media, T.Theme
 local ipairs, pairs, hooksecurefunc, CreateFrame = ipairs, pairs, hooksecurefunc, CreateFrame
 
--- RADIUS in dp, the rest in the units of the window. PANEL: the corners of the two panels.
+-- RADIUS: for Look.Card. The rest in the units of the window. PANEL: the corners of the two panels.
 -- EDGE: between the side of the window and what lies in it.
 local RADIUS, PANEL, EDGE, PORTRAIT, TRIM = 16, 12, 8, 40, 4
 local TITLE, LEVEL, WORDS = 16, 12, EDGE + PORTRAIT + 10

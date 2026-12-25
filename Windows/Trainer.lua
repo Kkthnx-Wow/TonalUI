@@ -32,20 +32,9 @@ local MOOD = 28
 -- ---------------------------------------------------------------------------
 
 function Talk.Bare(window, y)
-	local C = T.Character
-	window.NineSlice:SetAlpha(0)
-	Look.Hide(window)
-	Look.Card(window, C.RADIUS)
-	C.Portrait(window)
-	local title = window.TitleContainer.TitleText
-	title:SetJustifyH("LEFT")
-	title:SetHeight(C.TITLE + 4)
-	title:SetWordWrap(false)
-	Look.Words(title, "onNight", true, C.TITLE)
+	Talk.Head(window):SetWordWrap(false)
 	Talk.Title(window, y)
-	Look.IconButton(window.CloseButton, "close", 16)
-	window.CloseButton:ClearAllPoints()
-	window.CloseButton:SetPoint("TOPRIGHT", -C.EDGE, -2)
+	Talk.Close(window)
 end
 
 local function paintFill(fill)
@@ -428,15 +417,10 @@ end
 -- Flights
 -- ---------------------------------------------------------------------------
 
--- The map has square corners and reaches the sides of its window. So the card reaches a
--- little further, or the corners would show outside its round ones. header: its height.
+-- header: its height.
 local function dressMap(window, header, title, close, anchor)
 	local C = T.Character
-	local spot = CreateFrame("Frame", nil, window)
-	spot:SetPoint("TOPLEFT", -C.EDGE, 0)
-	spot:SetPoint("BOTTOMRIGHT", C.EDGE, -C.EDGE)
-	spot:SetFrameLevel(window:GetFrameLevel())
-	Look.Card(spot, C.RADIUS, window)
+	Talk.MapCard(window)
 	close:SetSize(SMALL, SMALL)
 	close:ClearAllPoints()
 	close:SetPoint("RIGHT", anchor, "TOPRIGHT", -2, -header / 2)

@@ -140,8 +140,7 @@ return function(Fake, client, env, options)
 		button.IconBorder:SetShown(color ~= nil)
 		if color then button.IconBorder:SetVertexColor(color[1], color[2], color[3], 1) end
 	end
-	-- In the game three colors also set the opacity again.
-	env.SetItemButtonNameFrameVertexColor = function(button, r, g, b) (button.NameFrame or env[button:GetName() .. "NameFrame"]):SetVertexColor(r, g, b, 1) end
+	env.SetItemButtonNameFrameVertexColor = function(button, r, g, b) (button.NameFrame or env[button:GetName() .. "NameFrame"]):SetVertexColor(r, g, b) end
 	env.SetItemButtonTextureVertexColor = function(button, r, g, b) (button.icon or button.Icon):SetVertexColor(r, g, b) end
 	function B.item(parent, name)
 		local b = client.windowButton(parent, name, 37, 37)

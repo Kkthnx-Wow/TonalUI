@@ -7,7 +7,7 @@
 local _, T = ...
 
 local HUD, Shell, Bars, dp = T.HUD, T.Shell, T.Bars, T.dp
-local min, pairs, hooksecurefunc = math.min, pairs, hooksecurefunc
+local min, ipairs, pairs, hooksecurefunc = math.min, ipairs, pairs, hooksecurefunc
 
 -- ---------------------------------------------------------------------------
 -- The upper edge
@@ -15,6 +15,19 @@ local min, pairs, hooksecurefunc = math.min, pairs, hooksecurefunc
 
 -- Frame -> where the game last wanted it: point, frame, point of that frame, x, y.
 local wanted = {}
+
+-- What the game leaves above its buffs (EditModePresetLayouts.lua:448).
+local THEIRS = 10
+
+-- With a controller the game keeps the room of a button at the right end of its buffs that it never
+-- shows then (BuffFrame.lua:626-633, 709). In its units.
+local function unused(frame)
+	local button, box = frame.CollapseAndExpandButton, frame.AuraContainer
+	if not button or box.isHorizontal == false or box.addIconsToRight then
+		return 0
+	end
+	return button:GetWidth() * button:GetScale()
+end
 
 local placing
 local function lower(frame)
@@ -26,7 +39,16 @@ local function lower(frame)
 	local x, y = at[4], at[5] - Shell.Top() / scale
 	if at[1] == "TOPRIGHT" then
 		local across = Shell.MapReach()
-		x = min(x, -(across + dp(Shell.MARGIN)) / scale)
+		local beside = -(across + dp(Shell.MARGIN)) / scale
+		if T.Pad.On() and frame.AuraContainer then
+			-- Icons right beside the map, and level with its upper edge.
+			y = y + THEIRS - dp(Shell.MARGIN) / scale
+			if across > 0 then
+				x = beside + unused(frame)
+			end
+		else
+			x = min(x, beside)
+		end
 	end
 	placing = true
 	-- Frames of Edit Mode have other functions under these names, which do its bookkeeping.
@@ -60,6 +82,27 @@ local function follow(name)
 	end
 end
 
+-- Notes from support, game masters and surveys. The game puts them in a row at the top right
+-- (StatusTrayManager.lua:3), on our status bar and buffs. Here the row begins at the upper left corner.
+local NOTES = { "GMChatStatusFrame", "TicketStatusFrame", "BehavioralMessagingTray", "WowSurveyStatusFrame" }
+
+local function placeNotes()
+	local before
+	for _, name in ipairs(NOTES) do
+		local note = _G[name]
+		if note and note:IsShown() then
+			note:ClearAllPoints()
+			if before then
+				note:SetPoint("TOPLEFT", before, "TOPRIGHT")
+			else
+				local scale = Bars.Scaled(note)
+				note:SetPoint("TOPLEFT", UIParent, "TOPLEFT", dp(Shell.MARGIN) / scale, -(Shell.Top() + dp(Shell.MARGIN)) / scale)
+			end
+			before = note
+		end
+	end
+end
+
 -- ---------------------------------------------------------------------------
 -- The right edge
 -- ---------------------------------------------------------------------------
@@ -84,7 +127,7 @@ local function shift(frame)
 	frame:ClearAllPoints()
 	-- The game leaves 5, as here when there is no bar. The card of the quest tracker is wider
 	-- than what is on it.
-	local edge = Shell.IsOn("tracker") and dp(Shell.MARGIN + Shell.Tracker.PAD) / scale or 5
+	local edge = Shell.IsOn("tracker") and (dp(Shell.MARGIN) + dp(Shell.Tracker.PAD)) / scale or 5
 	frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -edge - Bars.Side() / scale, y)
 	shifting = false
 end
@@ -116,9 +159,19 @@ HUD.Part(function()
 		return
 	end
 	if top then
+		hooksecurefunc(StatusTrayManager, "UpdateLayout", placeNotes)
+		placeNotes()
+		T.Listen("SizeChanged", placeNotes)
+		T.Listen("HudChanged", placeNotes)
 		if not Shell.IsOn("buffs") then
 			follow("BuffFrame")
 			follow("DebuffFrame")
+			if T.Pad.On() then
+				-- Another layout sets the place first and the size and direction of the icons after it.
+				hooksecurefunc(_G.BuffFrame, "UpdateSystem", function()
+					HUD.WhenSafe(Shell.PlaceEdges)
+				end)
+			end
 		end
 		follow("ExternalDefensivesFrame")
 		follow("UIWidgetTopCenterContainerFrame")

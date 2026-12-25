@@ -103,6 +103,74 @@ test("the size slider applies only when let go", function()
 	noErrors(client)
 end)
 
+-- Every color paints the whole interface anew, so a drag must not give one on each frame.
+test("dragging the color bar gives colors at a pace, and the last one when let go", function()
+	local T, client = start()
+	T.Settings.Set("theme.seed", "custom")
+	T.Window.Open("appearance")
+	local picker
+	for _, w in ipairs(client.widgets) do if w.strips and w:IsVisible() then picker = w end end
+	local bar, given, frames = picker.bar, 0, 60
+	T.Listen("ThemeChanged", function() given = given + 1 end)
+	local function at(share)
+		client.cursorX = bar:GetLeft() + bar:GetWidth() * share
+		return T.Color.ToHex(T.Color.FromHCT(share * 360, 48, 60))
+	end
+	client.mouseDown = true
+	local wanted = at(0.1)
+	bar.scripts.OnMouseDown(bar, "LeftButton")
+	equal(T.Settings.Get("theme.color"), wanted, "the first one at once")
+	for i = 1, frames do
+		at(0.1 + 0.5 * i / frames)
+		client:update(1 / 60)
+		-- The handle is at the pointer on every frame.
+		near(picker.hue, 360 * (0.1 + 0.5 * i / frames), 0.01)
+	end
+	assert(given >= 12 and given <= 21, "colors in a second: " .. given)
+	-- A pointer that rests gets its color without being let go.
+	wanted = at(0.7)
+	for _ = 1, 5 do client:update(1 / 60) end
+	equal(T.Settings.Get("theme.color"), wanted, "at rest")
+	wanted = at(0.8); client:update(1 / 60); wanted = at(0.81); client:update(1 / 60)
+	client.mouseDown = false
+	client:update(1 / 60)
+	equal(T.Settings.Get("theme.color"), wanted, "let go")
+	near(picker.hue, 360 * 0.81, 0.01)
+	local before = given
+	for _ = 1, 10 do client:update(1 / 60) end
+	equal(given, before)
+	noErrors(client)
+end)
+
+test("a color that waits is given once, however the drag ends", function()
+	for name, stop in pairs({
+		["the window closes"] = function(client) client.env.TonalUIWindow:Hide() end,
+		["the picker hides"] = function(_, _, picker) picker:Hide() end,
+		["another page opens"] = function(_, T) T.Window.Open("about") end,
+		["the drag is stopped"] = function(_, T) T.StopDrag() end,
+	}) do
+		local T, client = start()
+		T.Settings.Set("theme.seed", "custom")
+		T.Window.Open("appearance")
+		local picker
+		for _, w in ipairs(client.widgets) do if w.strips and w:IsVisible() then picker = w end end
+		local bar, given = picker.bar, 0
+		client.mouseDown = true
+		client.cursorX = bar:GetLeft() + bar:GetWidth() * 0.1
+		bar.scripts.OnMouseDown(bar, "LeftButton")
+		client.cursorX = bar:GetLeft() + bar:GetWidth() * 0.4
+		client:update(1 / 60)
+		local wanted = T.Color.ToHex(T.Color.FromHCT(0.4 * 360, 48, 60))
+		equal(T.Settings.Get("theme.color") ~= wanted, true, name .. ": it waits")
+		T.Listen("ThemeChanged", function() given = given + 1 end)
+		stop(client, T, picker)
+		for _ = 1, 10 do client:update(1 / 60) end
+		equal(T.Settings.Get("theme.color"), wanted, name)
+		equal(given, 1, name)
+		noErrors(client)
+	end
+end)
+
 test("closing the window during a drag ends it", function()
 	local T, client = start()
 	T.Window.Open("appearance")

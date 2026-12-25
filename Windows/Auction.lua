@@ -23,8 +23,6 @@ local COIN, PILL, HIGH, STAR = 12, 24, 22, 14
 local GAP, FIELDS = 8, 10
 -- A category, and how far each step below it is moved in.
 local ENTRY, INDENT = 10, { category = 5, subCategory = 13, subSubCategory = 21 }
--- How dark the window gets behind a question.
-local SCRIM = 0.32
 
 -- ---------------------------------------------------------------------------
 -- Small parts
@@ -456,38 +454,9 @@ local function dressBuyItem(page)
 	dressBid(page.BidFrame, page.BuyoutFrame)
 end
 
--- The two tabs above your auctions.
-local pills = {}
-
-local function refreshTab(tab)
-	if pills[tab] then
-		local open = tab.LeftActive:IsShown()
-		pills[tab]:SetShown(open)
-		tab:SetNormalFontObject(Look.Font("onNightVariant", TEXT))
-		tab:SetHighlightFontObject(Look.Font("onNight", TEXT))
-		tab:SetDisabledFontObject(Look.Font(open and "onNight" or "nightFaint", TEXT))
-		tab.Text:SetPoint("CENTER", tab, "CENTER", 0, 0)
-	end
-end
-
-local function dressTab(tab)
-	Look.Hide(tab)
-	local spot = CreateFrame("Frame", nil, tab)
-	spot:SetPoint("LEFT")
-	spot:SetPoint("RIGHT")
-	spot:SetHeight(PILL)
-	pills[tab] = Look.Shape(tab, "nightContainer", PILL / 2)
-	pills[tab]:SetAllPoints(spot)
-	Look.Press(tab, Look.Light(tab, PILL / 2, spot))
-	refreshTab(tab)
-end
-
 local function dressAuctions(page)
-	for _, name in ipairs({ "PanelTemplates_SelectTab", "PanelTemplates_DeselectTab", "PanelTemplates_SetDisabledTabState" }) do
-		hooksecurefunc(name, refreshTab)
-	end
-	dressTab(page.AuctionsTab)
-	dressTab(page.BidsTab)
+	Talk.Pill(page.AuctionsTab, PILL, TEXT)
+	Talk.Pill(page.BidsTab, PILL, TEXT)
 	page.AuctionsTab:ClearAllPoints()
 	page.AuctionsTab:SetPoint("TOPLEFT", T.Character.WORDS - 5, 3)
 	page.BidsTab:ClearAllPoints()
@@ -505,6 +474,11 @@ local function dressAuctions(page)
 	dressList(page.CommoditiesList, 6)
 end
 
+-- The card was bound first, so it already has its corners for the new scale. The window has the same.
+local function fitScrim(scrim)
+	scrim.shape.radius = scrim.card.shape.radius
+end
+
 -- The question before something is bought.
 local function dressQuestion(dialog, window)
 	Look.Hide(dialog.Border)
@@ -512,8 +486,11 @@ local function dressQuestion(dialog, window)
 	-- The rest of the window dims behind a question.
 	local scrim = HUD.Layer(dialog.Border)
 	scrim:SetAllPoints(window)
-	scrim:SetFrameLevel(max(0, card:GetFrameLevel() - 1))
-	T.Controls.Shape(scrim, "scrim", T.Character.RADIUS):SetAlpha(SCRIM)
+	-- Also below the shadow of the card, which is one level below the card.
+	scrim:SetFrameLevel(max(0, card:GetFrameLevel() - 2))
+	scrim.card, scrim.shape = card, T.Controls.Shape(scrim, "scrim", card.shape.radius)
+	scrim.shape:SetAlpha(T.Controls.ScrimOpacity)
+	scrim.fit = fitScrim
 	Look.Words(dialog.ItemDisplay.ItemText, "onNight")
 	dressCoins(dialog.PriceFrame)
 	Talk.Main(dialog.BuyNowButton)

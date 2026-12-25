@@ -205,8 +205,7 @@ return function(Fake, client, env, options)
 			inset:SetPoint("BOTTOMRIGHT", -6, n == 3 and 26 or 4)
 			if n == 1 then
 				for _, b in ipairs(made) do env.InspectPaperDollItemSlotButton_Update(b) end
-				model.BackgroundTopLeft:SetTexture("room1")
-				model.BackgroundOverlay:SetAlpha(0.85)
+				env.SetPaperDollBackground(model, window.unit)
 			elseif n == 3 then
 				page.guildName:SetText(guild or "")
 				page.guildLevel:SetText("Alliance guild")
@@ -221,6 +220,7 @@ return function(Fake, client, env, options)
 		data = data or {}
 		gear, guild = data.gear or {}, data.guild
 		if not env.InspectFrame then load() end
+		env.InspectFrame.unit = data.unit or "target"
 		env.InspectFrame:Show()
 		env.InspectFrame:UpdateTabs()
 		self:inspectPage(page or 1)

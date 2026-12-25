@@ -8,14 +8,20 @@ local _, T = ...
 local Tips, Values, Theme, L = T.Tips, T.Values, T.Theme, T.L
 local Get = T.Settings.Get
 local Hidden = T.Values.Hidden
-local InCombatLockdown, UnitTokenFromGUID, UnitName, UnitExists, UnitIsUnit = InCombatLockdown, UnitTokenFromGUID, UnitName, UnitExists, UnitIsUnit
-local GetGuildInfo = GetGuildInfo
+local InCombatLockdown, UnitTokenFromGUID, UnitName, UnitExists = InCombatLockdown, UnitTokenFromGUID, UnitName, UnitExists
+local GetGuildInfo, UnitIsAFK, UnitIsDND, IsShiftKeyDown = GetGuildInfo, UnitIsAFK, UnitIsDND, IsShiftKeyDown
 
 -- The guild stands in one of the first lines below the name.
 local GUILD_LINES = 3
+-- The icon of a role behind the name, in dp: half of its smallest file, below that it gets jagged.
+local ROLE = 16
+
+local function colored(words, r, g, b)
+	return "|cff" .. T.Color.ToHex(r, g, b):sub(2) .. words .. "|r"
+end
 
 local function paintGuild(tip, unit)
-	local guild = GetGuildInfo(unit)
+	local guild, rank = GetGuildInfo(unit)
 	if Hidden(guild) or not guild then
 		return
 	end
@@ -26,13 +32,37 @@ local function paintGuild(tip, unit)
 			return
 		elseif words:find(guild, 1, true) then
 			line:SetTextColor(Theme.Color("nightPrimary"))
+			if Get("tip.details") and not Hidden(rank) and rank and rank ~= "" then
+				line:SetText(words .. " " .. colored(rank, Theme.Color("onNightVariant")))
+			end
 			return
 		end
 	end
 end
 
-local function colored(words, r, g, b)
-	return "|cff" .. T.Color.ToHex(r, g, b):sub(2) .. words .. "|r"
+-- Behind the name: away or busy, in brackets because names have two parts here, and the role in the group. Only what the game does not hide.
+local function addDetails(tip, unit, line)
+	local words = line:GetText()
+	if Hidden(words) or not words then
+		return
+	end
+	local away, busy, more = UnitIsAFK(unit), UnitIsDND(unit), ""
+	-- Should the game write its own sign there, one is enough.
+	if words:find(_G.CHAT_FLAG_AFK or "<AFK>", 1, true) or words:find(_G.CHAT_FLAG_DND or "<DND>", 1, true) then
+		away, busy = false, false
+	end
+	if not Hidden(away) and away then
+		more = " " .. colored("(" .. L["Away"] .. ")", Theme.Color("onNightVariant"))
+	elseif not Hidden(busy) and busy then
+		more = " " .. colored("(" .. L["Busy"] .. ")", Theme.Color("onNightVariant"))
+	end
+	local role = Values.Role(unit)
+	if role ~= "NONE" then
+		more = more .. " " .. T.Media.RoleMark(role, T.dp(ROLE) / T.Bars.Scaled(tip))
+	end
+	if more ~= "" then
+		line:SetText(words .. more)
+	end
 end
 
 local function addTarget(tip, unit)
@@ -42,11 +72,10 @@ local function addTarget(tip, unit)
 		return
 	end
 	local name, surname = UnitName(target)
-	local you = UnitIsUnit(target, "player")
-	if Hidden(name) or Hidden(surname) or Hidden(you) or not name then
+	if Hidden(name) or Hidden(surname) or not name then
 		return
 	end
-	if you then
+	if Values.IsPlayer(target) then
 		name = colored(L["You"], Theme.Color("nightDanger"))
 	else
 		if surname and surname ~= "" then
@@ -75,6 +104,9 @@ local function onUnit(tip, data)
 	local first = tip:GetLeftLine(1)
 	if first then
 		first:SetTextColor(r, g, b)
+		if Get("tip.details") then
+			T.SafeCall(addDetails, tip, unit, first)
+		end
 	end
 	paintGuild(tip, unit)
 	if Get("tip.target") then
@@ -84,7 +116,7 @@ end
 
 -- True keeps the game from showing it.
 local function refuse(tip)
-	if Tips.Card(tip) and Get("tip.calm") and InCombatLockdown() then
+	if Tips.Card(tip) and Get("tip.calm") and InCombatLockdown() and not IsShiftKeyDown() then
 		tip:Hide()
 		return true
 	end

@@ -90,11 +90,21 @@ function Settings.Place(name)
 	return place
 end
 
+-- Mouse and controller have places of their own in the same profile: "place.player" is the one for the
+-- mouse, "place.pad.player" the one for the controller. So no part may have an id that begins with "pad.".
+local placeKey = "place."
+
+-- prefix: "" or "pad.". HUD/Movers.lua says once which set counts, before the first part is built.
+function Settings.PlaceSet(prefix)
+	placeKey = "place." .. prefix
+end
+
 -- Where the player put a part of the HUD: a point of the screen and the distance from it in dp.
 -- Fractions matter: a whole dp is not always a whole pixel.
--- Kept as one text, so copying a profile never shares it. nil when it was not moved.
+-- Kept as one text, so copying a profile never shares it. nil when it was not moved: a place of the
+-- other set never counts, because one for the mouse can lie on the controller buttons.
 function Settings.Position(id)
-	local text = profile["place." .. id]
+	local text = profile[placeKey .. id]
 	if type(text) == "string" then
 		local point, x, y = text:match("^(%u+) (%-?%d+%.?%d*) (%-?%d+%.?%d*)$")
 		if POINTS[point] then
@@ -104,7 +114,7 @@ function Settings.Position(id)
 end
 
 function Settings.SetPosition(id, point, x, y)
-	profile["place." .. id] = point and ("%s %.2f %.2f"):format(point, x, y) or nil
+	profile[placeKey .. id] = point and ("%s %.2f %.2f"):format(point, x, y) or nil
 end
 
 -- First name and surname of this character.
@@ -157,8 +167,8 @@ local function sortKey(name)
 end
 
 local function before(a, b)
-	if (a == "Default") ~= (b == "Default") then
-		return a == "Default"
+	if (a == DEFAULT) ~= (b == DEFAULT) then
+		return a == DEFAULT
 	end
 	local x, y = sortKey(a), sortKey(b)
 	if x ~= y then
@@ -247,7 +257,8 @@ local function decode(text)
 end
 
 -- A new profile from such a text. It comes from a stranger, so only options that exist and places
--- of the known form are taken. What acts by itself (sells, pays, joins groups) the player turns on.
+-- of the known form are taken. What acts by itself (sells, pays, joins groups) or saves what others
+-- said the player turns on.
 -- Returns false when the text is none of ours or the name is taken.
 function Settings.Import(name, text)
 	name = cleanName(name)
@@ -261,7 +272,7 @@ function Settings.Import(name, text)
 	end
 	local taken = {}
 	for key, value in pairs(values) do
-		if type(key) ~= "string" or key:match("^auto%.") then
+		if type(key) ~= "string" or key:match("^auto%.") or key == "chat.keep" then
 			-- Skipped.
 		elseif T.Options.Known(key) then
 			taken[key] = T.Options.Clean(T.Options.Get(key), value)

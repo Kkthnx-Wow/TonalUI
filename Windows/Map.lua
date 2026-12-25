@@ -20,9 +20,8 @@ local LINE, BARE, BESIDE, SMALL = -14, 10, 66, 24
 local PATH, TOOLS, TOP = 16, -16.5, -44
 -- The discs over the map, the corners of a row, and the sizes of the words.
 local DISC, ROW, HEAD, WORDS = 28, 8, 13, 12
--- The box that tracks a quest, and its corners, as in Look.Check but smaller: the game's rows
--- leave no more room.
-local BOX, CHECK = 14, 2
+-- The corners of the box that tracks a quest, as in Look.Check.
+local CHECK = 2
 
 local function weak()
 	return setmetatable({}, { __mode = "k" })
@@ -56,13 +55,7 @@ local function dressFrame(window)
 	Look.Hide(border, border.Underlay)
 	-- The game hangs the background on the window itself, below the map.
 	border.Bg:SetAlpha(0)
-	-- The map has square corners and reaches the sides of the window. So the card reaches a
-	-- little further, or the corners would show outside its round ones.
-	local spot = CreateFrame("Frame", nil, window)
-	spot:SetPoint("TOPLEFT", -C.EDGE, 0)
-	spot:SetPoint("BOTTOMRIGHT", C.EDGE, -C.EDGE)
-	spot:SetFrameLevel(window:GetFrameLevel())
-	Look.Card(spot, C.RADIUS, window)
+	T.Talk.MapCard(window)
 
 	C.Portrait(border)
 	local close, sizes, help = border.CloseButton, border.MaximizeMinimizeFrame, border.Tutorial
@@ -194,6 +187,15 @@ local function addCoordinates(window)
 	local label = spot:CreateFontString(nil, "OVERLAY")
 	label:SetPoint("CENTER")
 	Look.Words(label, "onNight", false, 12)
+	-- The game shows the same at the lower left (WorldMapCoordsPanelTemplate). It has no name, and its state is
+	-- the game's, so it only becomes invisible.
+	local theirs
+	for _, frame in ipairs(window.overlayFrames or {}) do
+		if frame.PlayerCoords and frame.CursorCoords then
+			theirs = frame
+			break
+		end
+	end
 	local ticker
 	local function tick()
 		local map, words = window:GetMapID(), ""
@@ -204,8 +206,14 @@ local function addCoordinates(window)
 				words = L["You: %s"]:format(("%.1f, %.1f"):format(x * 100, y * 100))
 			end
 		end
-		if canvas:IsMouseOver() then
-			local x, y = canvas:GetNormalizedCursorPosition()
+		local pad = window.IsCanvasGamepadFocus and window:IsCanvasGamepadFocus()
+		if pad or canvas:IsMouseOver() then
+			local x, y
+			if pad then
+				x, y = window:GetNormalizedGamepadCursorPosition()
+			else
+				x, y = canvas:GetNormalizedCursorPosition()
+			end
 			words = words .. (words ~= "" and "    " or "") .. L["Pointer: %s"]:format(("%.1f, %.1f"):format(x * 100, y * 100))
 		end
 		label:SetText(words)
@@ -215,6 +223,9 @@ local function addCoordinates(window)
 	local function update()
 		local wanted = T.Settings.Get("worldmap.coords") and window:IsVisible()
 		spot:SetShown(T.Settings.Get("worldmap.coords"))
+		if theirs then
+			theirs:SetAlpha(T.Settings.Get("worldmap.coords") and 0 or 1)
+		end
 		if wanted and not ticker then
 			tick()
 			ticker = C_Timer.NewTicker(0.1, tick)
@@ -441,9 +452,7 @@ local function dressPopup()
 	spot:SetSize(C.PORTRAIT, C.PORTRAIT)
 	Look.Shape(spot, "nightContainer", C.PORTRAIT / 2)
 	Look.Glyph(spot, "menu_book", 24, "onNight"):SetPoint("CENTER")
-	Look.IconButton(window.CloseButton, "close", 16)
-	window.CloseButton:ClearAllPoints()
-	window.CloseButton:SetPoint("TOPRIGHT", -C.EDGE, -2)
+	T.Talk.Close(window)
 	Look.ScrollBar(window.ScrollFrame.ScrollBar)
 
 	local map = window.ShowMapButton

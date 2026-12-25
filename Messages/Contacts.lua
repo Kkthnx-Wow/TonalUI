@@ -43,6 +43,8 @@ local function read()
 	local members = guild or T.People.Guild(true)
 	-- Empty can also mean that the game has not loaded it yet.
 	guild = members[1] and members or nil
+	-- The guild is kept for a while, the group may have changed since.
+	T.People.MarkGrouped(members)
 	for _, list in ipairs({ T.People.Friends(true), members, T.People.Group() }) do
 		for _, person in ipairs(list) do
 			person.twin = nil

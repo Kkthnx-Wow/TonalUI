@@ -22,9 +22,13 @@ local WIDTH, RADIUS, SIDE, EDGE, DISC, ICON, NEAR, GAP, SLIDE, LINE = 360, 12, 1
 local SHEET, ROW_EDGE, ROW_INSET, ROW_RADIUS, DOT = 28, 10, 8, 12, 6
 -- Cards at once, and entries the list keeps.
 local MOST, KEEP = 3, 20
+-- How high a card with two lines of text gets, for the room they need.
+local HIGH = 2 * EDGE + LINE + 2 + 2 * LINE
 
 local holder
 local cards, spare, queue = {}, {}, {}
+-- How many cards have room where they stand now, how many are fading, and whether they wait for another place.
+local most, fading, late = MOST, 0, false
 -- Newest first. Each: { kind, icon, title, text, urgent, danger, time, seen }.
 local entries = {}
 
@@ -54,7 +58,7 @@ end
 -- Cards
 -- ---------------------------------------------------------------------------
 
-local release, showNext, dismiss
+local release, showNext, dismiss, placeAgain, placeLate
 
 -- How far down our cards reach, with the gap after them. The game's toasts stand below.
 local reach = 0
@@ -175,6 +179,7 @@ local function newCard()
 end
 
 local function show(entry)
+	placeAgain()
 	local card = tremove(spare) or newCard()
 	card.entry, card.leaving = entry, false
 	card.glyph:Show()
@@ -198,17 +203,18 @@ local function show(entry)
 end
 
 function release(card)
-	card.leaving, card.entry = false, nil
+	card.leaving, card.entry, fading = false, nil, fading - 1
 	card:Hide()
 	spare[#spare + 1] = card
 	showNext()
+	placeLate()
 end
 
 function dismiss(card)
 	if card.leaving or not card.entry then
 		return
 	end
-	card.leaving, card.turn = true, card.turn + 1
+	card.leaving, card.turn, fading = true, card.turn + 1, fading + 1
 	for i, other in ipairs(cards) do
 		if other == card then
 			tremove(cards, i)
@@ -238,7 +244,7 @@ end
 
 -- What was seen or cleared in the list meanwhile needs no card any more.
 function showNext()
-	while #cards < MOST and queue[1] do
+	while #cards < most and queue[1] do
 		local entry = tremove(queue, 1)
 		if not entry.seen and isListed(entry) and not isHeld(entry) then
 			show(entry)
@@ -246,14 +252,149 @@ function showNext()
 	end
 end
 
+-- What the visible cards of the raid take: left, bottom, right and top in pixels, or nil.
+local function raidSpace()
+	if not HUD.RaidCards then
+		return nil
+	end
+	local left, bottom, right, top
+	for _, header in ipairs(HUD.RaidCards.headers) do
+		local i = 1
+		local card = header:GetAttribute("child1")
+		while card do
+			local x, y = card:GetLeft(), card:GetBottom()
+			-- The game may hide where a frame stands.
+			if card:IsVisible() and not issecretvalue(x) and not issecretvalue(y) and x and y then
+				left, bottom = min(left or x, x), min(bottom or y, y)
+				right, top = max(right or 0, x + card:GetWidth()), max(top or 0, y + card:GetHeight())
+			end
+			i = i + 1
+			card = header:GetAttribute("child" .. i)
+		end
+	end
+	return left, bottom, right, top
+end
+
+-- Whether a column of so many cards from this corner down is on the screen and on none of the spaces.
+local function isFree(left, top, spaces, count)
+	local right, bottom = left + dp(WIDTH), top - count * dp(HIGH + GAP) + dp(GAP)
+	for _, space in ipairs(spaces) do
+		if left < space[3] and right > space[1] and bottom < space[4] and top > space[2] then
+			return false
+		end
+	end
+	return left >= 0 and right <= HUD.Root:GetWidth() and bottom >= 0
+end
+
+local function addPart(spaces, mover, above)
+	local left, bottom, width, height = HUD.Rect(mover)
+	spaces[#spaces + 1] = { left, bottom, left + width, bottom + height + (above or 0) }
+end
+
+-- Left and top of the cards, and how many have room there. A large raid reaches below them: then they stand
+-- beside it, or under it where the screen has no room there. Without a raid they never move.
+local function placeFor()
+	local wide, high = HUD.Root:GetSize()
+	local gap, width = dp(Shell.MARGIN), dp(WIDTH)
+	local left, top = floor((wide - width) / 2), high - Shell.Top() - gap
+	if Get("notify.place") == "right" then
+		left = wide - gap - width
+	end
+	local rl, rb, rr, rt = raidSpace()
+	if not rl or isFree(left, top, { { rl, rb, rr, rt } }, MOST) then
+		return left, top, MOST
+	end
+	local spaces = { { rl, rb, rr, rt } }
+	local boss = HUD.BossCards
+	for i in ipairs(boss and boss.cards or {}) do
+		if UnitExists("boss" .. i) then
+			addPart(spaces, boss.mover)
+			break
+		end
+	end
+	if UnitExists("focus") then
+		local fl, fb, fr, ft = HUD.FocusSpace()
+		if fl then
+			spaces[#spaces + 1] = { fl, fb, fr, ft }
+		end
+	end
+	-- The cards of the player and the target, also while there is no target yet, and their castbars.
+	for _, mover in ipairs(HUD.Movers) do
+		if mover.id == "player" or mover.id == "castbar" then
+			addPart(spaces, mover)
+		elseif mover.id == "target" then
+			addPart(spaces, mover, HUD.CastRoom())
+		end
+	end
+	local under = rb - gap
+	local besides = { left }
+	for i = 2, #spaces do
+		besides[#besides + 1] = spaces[i][3] + gap
+		besides[#besides + 1] = spaces[i][1] - gap - width
+	end
+	-- Beside the raid there are also the buffs and the map.
+	local above = { unpack(spaces) }
+	for _, mover in ipairs(HUD.Movers) do
+		if mover.id == "buffs" or mover.id == "minimap" then
+			addPart(above, mover)
+		end
+	end
+	-- Rather fewer at once than one on a card of a unit.
+	for count = MOST, 1, -1 do
+		if isFree(rr + gap, top, above, count) then
+			return rr + gap, top, count
+		end
+		for _, x in ipairs(besides) do
+			if isFree(x, under, above, count) then
+				return x, under, count
+			end
+		end
+	end
+	-- Rather on the focus or a boss than on the whole raid.
+	return left, isFree(left, under, { spaces[1] }, 1) and under or top, 1
+end
+
 local function placeHolder(self)
+	local left, top
+	left, top, most = placeFor()
+	late = false
 	self:SetSize(dp(WIDTH), 1)
 	self:ClearAllPoints()
-	local top = -Shell.Top() - dp(Shell.MARGIN)
-	if Get("notify.place") == "right" then
-		self:SetPoint("TOPRIGHT", HUD.Root, "TOPRIGHT", -dp(Shell.MARGIN), top)
+	self:SetPoint("TOPLEFT", HUD.Root, "BOTTOMLEFT", left, top)
+end
+
+-- Only while no card and no toast of the game shows, so none jumps under the pointer.
+function placeAgain()
+	if not holder then
+		return
+	end
+	if cards[1] or fading > 0 or T.Toasts.AnyShown() then
+		late = true
 	else
-		self:SetPoint("TOP", HUD.Root, "TOP", 0, top)
+		placeHolder(holder)
+	end
+end
+
+-- What had to wait for the last card or toast.
+function placeLate()
+	if late then
+		placeAgain()
+	end
+end
+Notify.PlaceLate = placeLate
+
+-- Several events of one moment choose the place once. The cards of the raid follow the same events.
+local waiting = false
+
+local function placeNow()
+	waiting = false
+	placeAgain()
+end
+
+local function placeSoon()
+	if not waiting then
+		waiting = true
+		After(0, placeNow)
 	end
 end
 
@@ -270,10 +411,11 @@ function Notify.Post(entry)
 	tinsert(entries, 1, entry)
 	entries[KEEP + 1] = nil
 	T.Fire("NotificationsChanged")
-	if isHeld(entry) then
+	-- The open list has shown it already.
+	if entry.seen or isHeld(entry) then
 		return
 	end
-	if #cards < MOST then
+	if #cards < most then
 		show(entry)
 	else
 		queue[#queue + 1] = entry
@@ -300,10 +442,17 @@ function Notify.SeeAll()
 	T.Fire("NotificationsChanged")
 end
 
+-- Its card goes too, if it is on the screen.
 function Notify.Remove(entry)
 	for i, other in ipairs(entries) do
 		if other == entry then
 			tremove(entries, i)
+			break
+		end
+	end
+	for _, card in ipairs(cards) do
+		if card.entry == entry then
+			dismiss(card)
 			break
 		end
 	end
@@ -324,6 +473,25 @@ end
 local function from(name)
 	name = open(name)
 	return name and L["From %s"]:format(name) or ""
+end
+
+-- Whether a name is the player's own. The game may not compare a name with a unit for an addon, and then
+-- the first name has to do.
+local function isOwn(name)
+	name = open(name)
+	if not name then
+		return false
+	end
+	local first, surname = UnitName("player")
+	first, surname = open(first), open(surname)
+	if first and surname and (name == first .. " " .. surname or name == first .. "-" .. surname) then
+		return true
+	end
+	local is = T.Values.IsPlayer(name)
+	if is == nil then
+		return name == first
+	end
+	return is
 end
 
 -- A click on a whisper starts the answer, as the game's own reply key does.
@@ -389,6 +557,10 @@ end
 local told = false
 
 local EVENTS = {
+	-- The game's toasts stand below our cards, also when there are none.
+	GROUP_ROSTER_UPDATE = placeSoon,
+	PLAYER_FOCUS_CHANGED = placeSoon,
+	INSTANCE_ENCOUNTER_ENGAGE_UNIT = placeSoon,
 	CHAT_MSG_WHISPER = whisper,
 	CHAT_MSG_BN_WHISPER = friendWhisper,
 	UPDATE_PENDING_MAIL = function()
@@ -405,8 +577,7 @@ local EVENTS = {
 	end,
 	READY_CHECK = function(name)
 		-- As the game's own ready check window: one the player starts is not told.
-		local mine = open(name) and UnitIsUnit("player", name)
-		if not issecretvalue(mine) and mine then
+		if isOwn(name) then
 			return
 		end
 		Notify.Post({ kind = "ready", icon = "check", urgent = true, title = L["Ready check"], text = from(name) })

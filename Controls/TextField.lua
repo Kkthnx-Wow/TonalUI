@@ -5,6 +5,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Size, Tween, Theme, dp = T.Controls, T.Size, T.Tween, T.Theme, T.dp
 
 local pairs = pairs
@@ -109,6 +110,7 @@ function Controls.TextField(parent, options)
 	field.thick = Controls.Outline(frame, "primary", 4, 2)
 	field.box = newInput(frame)
 	field.box:SetMaxLetters(options.letters or 64)
+	T.Steer.Box(field.box, frame, 4)
 	if options.onEscape then
 		field.box:SetScript("OnEscapePressed", options.onEscape)
 	end
@@ -184,6 +186,8 @@ function Controls.Search(parent, words, onType)
 	bar.words:SetWordWrap(false)
 	bar.box = newInput(bar)
 	bar.box:SetMaxLetters(40)
+	T.Steer.Box(bar.box, bar, 28)
+	T.Steer.Through(bar)
 	bar.clear = Controls.IconButton(bar, "close", function()
 		bar.box:SetText("")
 		bar.box:ClearFocus()

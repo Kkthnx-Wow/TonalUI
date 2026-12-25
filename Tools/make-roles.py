@@ -15,7 +15,7 @@ def main(folder):
     OUT.mkdir(parents=True, exist_ok=True)
     for file, name in NAMES.items():
         image = Image.open(folder / f"{file}.png").convert("RGBa")
-        for size in (32, 64, 128):
+        for size in (16, 32, 64, 128):
             image.resize((size, size), Image.LANCZOS).convert("RGBA").save(OUT / f"{name}-{size}.tga", format="TGA", compression=None)
 
 

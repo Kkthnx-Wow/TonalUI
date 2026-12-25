@@ -1,8 +1,8 @@
 -- The game's group panel at the left edge in our look.
 local Fake = require("fake")
 
-local function start(set)
-	local client = Fake.new({ saved = set and { version = 1, profiles = { Default = set } } })
+local function start(set, gamepad)
+	local client = Fake.new({ gamepad = gamepad, saved = set and { version = 1, profiles = { Default = set } } })
 	local T = client:loadAll()
 	client:event("PLAYER_LOGIN")
 	client:event("PLAYER_ENTERING_WORLD")
@@ -87,9 +87,30 @@ test("the way out of a dungeon's group only shows where there is one", function(
 	clean(client)
 end)
 
+test("the panel has one ring along our card while the controller is in it", function()
+	local client, T = start(nil, true)
+	local panel = client:manager({ leader = true })
+	local glow, card = panel.FrameGlow, nil
+	for _, spot in ipairs({ panel.displayFrame:GetChildren() }) do
+		if spot.shape and spot.shadow then card = spot end
+	end
+	local layers = { glow:GetChildren() }
+	equal(#layers, 1)
+	equal(glow.GlowTexture:GetAlpha(), 0)
+	local ring = layers[1].ring
+	equal(ring:IsVisible(), false)
+	glow:Show()
+	equal(ring:IsVisible(), true)
+	for i, side in ipairs({ ring:rect() }) do near(side, (select(i, card:rect())), 0.01, "side " .. i) end
+	equal(ring.radius, card.shape.radius)
+	near(ring.painted[1], (T.Theme.Color("nightPrimary")), 0.01)
+	clean(client)
+end)
+
 test("switched off, the panel keeps the game's look", function()
 	local client = start({ ["manager.on"] = false })
 	local panel = client:manager({ leader = true })
 	equal(panel.Background.alpha or 1, 1)
+	equal(panel.FrameGlow.GlowTexture:GetAlpha(), 1)
 	clean(client)
 end)

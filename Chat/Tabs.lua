@@ -11,11 +11,22 @@ local ipairs, pairs, hooksecurefunc, issecretvalue = ipairs, pairs, hooksecurefu
 local max, min = math.max, math.min
 
 -- In dp. ROW is how high the row is, GLOW what lights up in it, MARK the line of the open tab.
-local ROW, GLOW, CORNER, MARK = Chat.HEAD, 28, 12, 3
+-- A cut name of which less than SCRAP would show does not show at all.
+local ROW, GLOW, CORNER, MARK, SCRAP = Chat.HEAD, 28, 12, 3, 24
 -- In the game's units. TAB: how high the game makes a tab, SIDE: what a name keeps from either
 -- side of it, APART: between two tabs, SECRET: a tab whose name may not be measured, MORE: the
--- room for the button of the hidden ones, STEP: how far the wheel goes.
-local TAB, SIDE, APART, SECRET, MORE, STEP = 32, 10, 1, 90, 21, 60
+-- room for the button of the hidden ones, STEP: how far the wheel goes, STRIP: how high the game
+-- makes the row that scrolls (FloatingChatFrame.xml), which hangs LOW below the dock.
+local TAB, SIDE, APART, SECRET, MORE, STEP, STRIP, LOW = 32, 10, 1, 90, 21, 60, 31, 1
+
+-- For LB and RB, which the game shows at the ends of the row while the chat has the focus of a
+-- controller. HINT is the room for one in dp, our signs are up to 26 wide. KEEP is what the game
+-- leaves between the button of the hidden tabs and RB (FloatingChatFrame.lua:2079), in its units.
+local HINT, KEEP = 28, 3
+-- Between what lights up on that button and RB, in dp.
+local CLEAR = 4
+-- The state of a sign that cannot be pressed (InputIconTexture.lua:14-18, which keeps it to itself).
+local DISABLED = 3
 
 -- Tab -> our parts on it.
 local looks = {}
@@ -43,7 +54,7 @@ local function drawTab(look)
 	-- A new color may bring the full strength back.
 	tab.Text:SetAlpha(look.strength)
 	look.line:SetShown(look.selected)
-	look.dot:SetShown(not look.selected and ChatFrameUtil.IsTabAlerting(tab))
+	look.dot:SetShown(not look.selected and (look.called or ChatFrameUtil.IsTabAlerting(tab)))
 end
 
 -- Our shapes are drawn at a scale of their own, so frames hold their places.
@@ -107,6 +118,46 @@ local function onColors(tab, selected)
 	local look = looks[tab]
 	if look then
 		look.selected = selected and true or false
+		look.called = look.called and not look.selected
+		drawTab(look)
+	end
+end
+
+-- The bar of a window that was made small -> our dot on it. The bar is the game's, so it is left of its
+-- button, where the game's own glow ends.
+local dots = {}
+
+local function markBar(bar)
+	if not dots[bar] then
+		local layer = HUD.Layer(bar)
+		layer.isMention = true
+		local dot = CreateFrame("Frame", nil, layer)
+		Controls.Shape(dot, "nightPrimary", 3)
+		function layer:fit()
+			dot:SetSize(dpEven(6), dpEven(6))
+			dot:SetPoint("CENTER", bar, "RIGHT", -28 * Bars.Scaled(bar), 0)
+		end
+		layer:fit()
+		-- It also runs when the whole interface is hidden, and then the dot stays.
+		bar:HookScript("OnHide", function()
+			if not bar:IsShown() then
+				layer:Hide()
+			end
+		end)
+		dots[bar] = layer
+	end
+	dots[bar]:Show()
+end
+
+-- A dot on a closed tab or on the bar of a small window, until it is opened.
+function Chat.MarkTab(frame)
+	if frame.minimized and frame.minFrame then
+		markBar(frame.minFrame)
+		return
+	end
+	local look = looks[_G[frame:GetName() .. "Tab"]]
+	if look and not look.selected then
+		look.called = true
 		drawTab(look)
 	end
 end
@@ -148,16 +199,60 @@ local function scroll()
 	GENERAL_CHAT_DOCK.scrollFrame:SetHorizontalScroll(offset)
 end
 
+-- How far what lights up on the button of the hidden tabs reaches past it on either side. It has our
+-- size and the button the game's.
+local function overhang(dock)
+	return max(0, (2 * dp(GLOW / 2) / Bars.Scaled(dock) - dock.overflowButton:GetWidth()) / 2)
+end
+
+-- The row that scrolls cuts the names at its upper edge, which can be lower than our row. The game
+-- hangs what is in it on that edge, so the first name goes down by as much as the edge goes up.
+-- fixed: the last tab that does not scroll. right: what is kept free for other things.
+local function placeStrip(dock, fixed, first, right)
+	local strip, high = dock.scrollFrame, max(STRIP, dp(ROW) / Bars.Scaled(dock) + LOW)
+	strip:ClearAllPoints()
+	if fixed then
+		strip:SetPoint("BOTTOMLEFT", fixed, "BOTTOMRIGHT", 0, -LOW)
+	else
+		strip:SetPoint("BOTTOMLEFT", dock, "BOTTOMLEFT", 0, -LOW)
+	end
+	strip:SetPoint("BOTTOMRIGHT", dock, "BOTTOMRIGHT", -right, -LOW)
+	strip:SetHeight(high)
+	if first then
+		first:SetPoint("LEFT", strip:GetScrollChild(), "LEFT", 0, STRIP - high - 1)
+	end
+end
+
+-- The room of LB and RB is always kept, as the game does, so the names do not jump when they show.
+local function placeRight(dock, last, crowded, keep)
+	local hint, more = dock.RightTabHint, dock.overflowButton
+	hint:ClearAllPoints()
+	if crowded or not last then
+		hint:SetPoint("BOTTOMRIGHT", dock, "BOTTOMRIGHT", 0, 0)
+		more:ClearAllPoints()
+		more:SetPoint("BOTTOMRIGHT", hint, "BOTTOMLEFT", -keep, 0)
+	else
+		hint:SetPoint("BOTTOMLEFT", last, "BOTTOMRIGHT", APART, 0)
+	end
+end
+
 -- Every name in full while there is room. Then the row scrolls, by wheel or to the open tab,
 -- and the game's button lists all of them.
 function Chat.LayTabs()
 	local dock = GENERAL_CHAT_DOCK
 	local strip, more, selected = dock.scrollFrame, dock.overflowButton, FCFDock_GetSelectedWindow(dock)
 	local room, total, list = dock:GetWidth(), 0, {}
+	local pad, right, last, fixed = T.Pad.On(), 0, nil, nil
+	if pad then
+		right = dock.RightTabHint:GetWidth() + APART
+		room = room - dock.LeftTabHint:GetWidth() - APART - right
+	end
 	for _, frame in ipairs(FCFDock_GetChatFrames(dock)) do
 		local tab = _G[frame:GetName() .. "Tab"]
 		local width = wanted(frame, tab)
+		last = tab
 		if frame.isStaticDocked then
+			fixed = tab
 			resize(tab, width or SECRET, width ~= nil)
 			room = room - (width or SECRET) - APART
 		else
@@ -165,22 +260,32 @@ function Chat.LayTabs()
 			total = total + (width or SECRET) + APART
 		end
 	end
-	local crowded = total - APART > room
+	local crowded, taken = total - APART > room, 0
+	local wing = overhang(dock)
+	local keep = max(KEEP, wing + dp(CLEAR) / Bars.Scaled(dock))
 	if crowded then
-		room = room - MORE
+		taken = max(MORE, more:GetWidth() + wing + APART + (pad and keep or 0))
+		room = room - taken
 	end
 	room = max(1, room)
 	more:SetShown(crowded)
-	strip:SetPoint("BOTTOMRIGHT", dock, "BOTTOMRIGHT", crowded and -MORE or 0, -1)
+	if pad then
+		placeRight(dock, last, crowded, keep)
+	end
 	-- The game would go on moving the row to where the open tab would be in its own.
 	strip:SetScript("OnUpdate", nil)
 
 	local at, from, to = 0, nil, nil
+	-- How much of the first name that does not fit would show.
+	local scrap, view = 0, fixed and room + APART or room
 	for _, entry in ipairs(list) do
 		local width = min(entry.width, room)
 		resize(entry.tab, width, entry.whole and width == entry.width)
 		if entry.open then
 			from, to = at, at + width
+		end
+		if at > 0 and at < view and at + width > view then
+			scrap = view - at
 		end
 		at = at + width + APART
 	end
@@ -189,6 +294,12 @@ function Chat.LayTabs()
 		offset = min(max(offset, to - room), from)
 	end
 	shown = selected
+	-- Too little to read, so the row ends before it.
+	if offset > 0 or scrap >= dp(SCRAP) / Bars.Scaled(dock) then
+		scrap = 0
+	end
+	reach = reach + scrap
+	placeStrip(dock, fixed, list[1] and list[1].tab, taken + right + scrap)
 	scroll()
 end
 
@@ -243,6 +354,28 @@ local function dressMore(button)
 	return face
 end
 
+-- As high as the row, so that a sign is in its middle: the game hangs the first tab on the lower
+-- edge of LB. The game's own signs keep their size.
+function Chat.FitHints()
+	local dock = GENERAL_CHAT_DOCK
+	if Chat.HasSigns() then
+		local scale = Bars.Scaled(dock)
+		dock.LeftTabHint:SetSize(dp(HINT) / scale, dp(ROW) / scale)
+		dock.RightTabHint:SetSize(dp(HINT) / scale, dp(ROW) / scale)
+	end
+end
+
+-- The dock took SetPressable and SetDisabled when it was set up, but both call this one by its name
+-- (InputIconTexture.lua:729-736).
+local function dressHint(hint)
+	local sign = T.Pad.SignOn(hint)
+	local function dim(_, state)
+		sign:SetAlpha(state == DISABLED and Controls.DisabledContent or 1)
+	end
+	hooksecurefunc(hint, "SetUsableState", dim)
+	dim(nil, hint.usableState)
+end
+
 -- Returns the face of the button for hidden tabs, which fades with our own buttons.
 function Chat.StartTabs()
 	local dock = GENERAL_CHAT_DOCK
@@ -250,8 +383,12 @@ function Chat.StartTabs()
 	dock.scrollFrame:EnableMouseWheel(true)
 	dock.scrollFrame:SetScript("OnMouseWheel", function(_, way)
 		offset = offset - way * STEP
-		scroll()
+		Chat.LayTabs()
 	end)
+	if Chat.HasSigns() then
+		T.SafeCall(dressHint, dock.LeftTabHint)
+		T.SafeCall(dressHint, dock.RightTabHint)
+	end
 	shorten(ChatFrame2)
 	hooksecurefunc("FCF_SetWindowName", onName)
 	hooksecurefunc("FCFTab_UpdateColors", onColors)

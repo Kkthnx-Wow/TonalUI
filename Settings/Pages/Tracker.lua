@@ -16,7 +16,7 @@ T.Pages.Register({
 		return T.HUD.IsOn()
 	end,
 	build = function(page, column)
-		Layout.Options(page, column, L["Show"], { "tracker.on", "tracker.card" })
+		Layout.Options(page, column, L["Show"], { "tracker.on", "tracker.own", "tracker.card", "tracker.height" })
 		Layout.Reload(page, column)
 	end,
 	refresh = Layout.RefreshReload,

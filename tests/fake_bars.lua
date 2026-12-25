@@ -13,7 +13,11 @@ return function(Fake, client, env, options)
 		local old = assert(object[name], "nothing to hook: " .. tostring(name))
 		object[name] = function(...)
 			local result = { old(...) }
+			-- The game's own code may do in combat what a hook on it may not.
+			local combat = client.combat
+			if client.fighting then client.combat = true end
 			fn(...)
+			client.combat = combat
 			return unpack(result)
 		end
 	end
@@ -28,13 +32,15 @@ return function(Fake, client, env, options)
 	end }
 	env.ACTIONBAR_HOTKEY_FONT_COLOR = { GetRGB = function() return 1, 1, 1 end }
 	env.NUM_ACTIONBAR_BUTTONS = 12
+	env.C_RestrictedActions = env.C_RestrictedActions or {}
+	env.C_RestrictedActions.IsAddOnRestrictionActive = env.C_RestrictedActions.IsAddOnRestrictionActive or function() return client.combat or false end
 	env.InputUtil = { IsGamepadUIEnabled = function() return options.gamepad or false end }
 	env.C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return client.proc == id end }
 	env.GameTooltip = env.CreateFrame("Frame", "GameTooltip")
 	env.GameTooltip.IsForbidden, env.GameTooltip.GetOwner, env.GameTooltip.SetOwner, env.GameTooltip.SetAction = function() return false end, nothing, nothing, nothing
 	env.GameTooltip_SetDefaultAnchor = nothing
 	env.C_Spell = env.C_Spell or {}
-	env.C_Spell.GetSpellTexture, env.C_Spell.GetSpellLevelLearned = nothing, nothing
+	env.C_Spell.GetSpellTexture, env.C_Spell.GetSpellLevelLearned = function(id) if client.spells[id] then return "Spell" .. id end end, nothing
 	env.GetNumFlyouts = function() return 0 end
 	env.GetFlyoutID, env.GetFlyoutInfo, env.GetFlyoutSlotInfo = nothing, nothing, nothing
 	local ticker = env.C_Timer.NewTimer
@@ -194,7 +200,7 @@ return function(Fake, client, env, options)
 				self[key]:SetShown(false)
 			end
 		end
-		for name, layer in pairs({ Normal = "ARTWORK", Pushed = "ARTWORK", Highlight = "HIGHLIGHT", Checked = "ARTWORK" }) do
+		for name, layer in pairs({ Normal = "ARTWORK", Pushed = "ARTWORK", Highlight = "HIGHLIGHT", Checked = "ARTWORK", DisabledChecked = "ARTWORK" }) do
 			b["Set" .. name .. "Texture"] = part(name, layer)
 			b["Get" .. name .. "Texture"] = function(self) return self[name] end
 		end
@@ -235,12 +241,14 @@ return function(Fake, client, env, options)
 	-- which it may do in combat: the sums of EditModeManagerFrame:UpdateBottomActionBarPositions.
 	env.PRIMARY_AND_SECONDARY_STATUS_TRACKING_BAR_SPACER_Y, env.BOTTOM_ACTION_BARS_SPACER_Y, env.BOTTOM_ACTION_BAR_DEFAULT_OFFSET_X = -1, 4, 30
 	env.RIGHT_CONTAINER_OFFSET_Y = -260
-	local function secure(fn)
-		local combat = client.combat
-		client.combat = false
+	-- What the game does itself, also in a fight. A hook on it still knows of the fight.
+	function client:asGame(fn)
+		local combat, fighting = self.combat, self.fighting
+		self.combat, self.fighting = false, combat or fighting
 		fn()
-		client.combat = combat
+		self.combat, self.fighting = combat, fighting
 	end
+	local function secure(fn) client:asGame(fn) end
 	local function stock(name, width, height, free)
 		local f = env.CreateFrame(name:find("Button$") and "Button" or "Frame", name, env.UIParent, not free and "SecureFrameTemplate" or nil)
 		f:SetSize(width, height)
@@ -474,12 +482,17 @@ return function(Fake, client, env, options)
 	env.EditModeManagerFrame = { IsEditModeActive = function() return client.editing or false end }
 	local listeners = {}
 	env.EventRegistry = { RegisterCallback = function(_, event, fn, owner)
-		assert(event == "EditMode.Enter" or event == "EditMode.Exit" or event == "SetItemRef" or event == "ContainerFrameItemButton.OnItemClicked")
+		assert(event == "EditMode.Enter" or event == "EditMode.Exit" or event == "SetItemRef" or event == "ContainerFrameItemButton.OnItemClicked"
+			or event == "ChatFrame.OnHyperlinkEnter" or event == "ChatFrame.OnHyperlinkLeave")
 		listeners[event] = listeners[event] or {}
 		table.insert(listeners[event], function(...) fn(owner, ...) end)
 	end }
 	function client:link(link)
 		for _, fn in ipairs(listeners.SetItemRef or {}) do fn(link, link, "LeftButton") end
+	end
+	-- The pointer comes to a link in a chat window, or leaves it (ChatFrame.lua:27-33).
+	function client:pointLink(frame, link)
+		for _, fn in ipairs(listeners[link and "ChatFrame.OnHyperlinkEnter" or "ChatFrame.OnHyperlinkLeave"] or {}) do fn(frame, link, link, frame, 0, 0, 10, 10) end
 	end
 	function client:edit(on)
 		self.editing = on

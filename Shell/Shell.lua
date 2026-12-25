@@ -20,12 +20,11 @@ local on = {}
 
 -- Runs before the other parts, because the action bars ask how much room is left.
 HUD.Part(function()
-	-- The game has another interface for a controller.
-	local mouse = not InputUtil.IsGamepadUIEnabled()
-	on.status = mouse and Get("status.on")
-	on.map = mouse and Get("map.on")
-	on.tracker = mouse and Get("tracker.on") and Get("tracker.card")
-	on.experience = Get("xp.on") and T.Bars.Wanted()
+	on.status = Get("status.on")
+	on.map = Get("map.on")
+	on.tracker = Get("tracker.on") and Get("tracker.card")
+	-- It stands under bar 1. With a controller there is none, and it needs none.
+	on.experience = Get("xp.on") and (T.Bars.Wanted() or T.Pad.On() and not T.Bars.Other())
 end)
 
 -- For a part that can only tell once it stands.
@@ -71,9 +70,13 @@ function Shell.PutAway(frame)
 	frame:SetParent(attic)
 end
 
+-- Who asked for the tooltip last, and what writes it.
+local told, telling
+
 -- Shows the game's tooltip under a part. fill(tooltip) writes it.
 function Shell.ShowTip(owner, fill)
 	local tip = GameTooltip
+	told, telling = owner, fill
 	tip:SetOwner(owner, "ANCHOR_NONE")
 	tip:ClearAllPoints()
 	local low = owner:GetBottom() < HUD.Root:GetHeight() / 2
@@ -82,6 +85,13 @@ function Shell.ShowTip(owner, fill)
 	tip:SetPoint((low and "BOTTOM" or "TOP") .. side, owner, (low and "TOP" or "BOTTOM") .. side, 0, low and dp(4) or -dp(4))
 	fill(tip)
 	tip:Show()
+end
+
+-- Writes it again while it is still there, for an answer of the game that came later.
+function Shell.TellAgain(fill)
+	if telling == fill and GameTooltip:IsOwned(told) and GameTooltip:IsShown() then
+		Shell.ShowTip(told, fill)
+	end
 end
 
 function Shell.HideTip(owner)

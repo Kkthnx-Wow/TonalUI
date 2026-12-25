@@ -1,19 +1,14 @@
 # What TonalUI does not cover yet
 
-As of 2026-12-22, by how often a player meets it. "Look" means the game's window in our style.
+As of 2026-12-24. All windows of the last list are built. "Look" means the game's window in our style.
 
-| Order | What | Kind | Note |
-|---|---|---|---|
-| 1 | The game's settings and Edit Mode | Look | Risky: both run protected code. Perhaps leave them |
-| 2 | Bonus rolls, toasts for events and quick join | Look | |
-| 3 | Naming a tab of the guild bank | Look | The icon picker of the macros can be shared |
-| 4 | Battlefield map | Look | |
-| 5 | Cooldown viewer, timers | Look | |
-| 6 | Help, the help overlay with the "i" | Look | |
-| 7 | Questions about cinematics, recruit a friend | Look | Seldom |
+Built, but not looked at in the game yet: the cooldowns shown on the screen, timers,
+bonus rolls, announcements and quick join, questions about cinematics, recruit a friend, scoreboard, boss cards,
+the card for lost control, reports, questions about talent loadouts.
 
-Built, but not looked at in the game yet: scoreboard, boss cards, the card for lost control, reports,
-questions about talent loadouts.
+Seen while building, still to do:
+
+- The controller's button to skip a film (`Blizzard_Gamepad/UI/CinematicMovie.lua`) belongs to the controller plan.
 
 Cannot be done, the game guards them: shop, token, private auras, pings, guarded trades,
 the question for a new community, and the tooltip of an aura.
@@ -22,6 +17,9 @@ On purpose:
 
 - The spellbook keeps the game's look when it is first opened in combat, and changes when combat ends.
 - Friendly players in dungeons and raids keep the game's nameplates.
+- Announcements with pictures of their own (scenario, challenge mode, weekly reward, scoreboard) keep the game's look.
+- The help overlay with the "i" keeps the game's look: its buttons are hidden on Forever.
+- In the game's settings, pages that other addons draw themselves keep their look.
 
 Messages:
 

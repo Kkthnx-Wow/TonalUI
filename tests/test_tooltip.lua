@@ -6,6 +6,7 @@ local function start(options)
 	options = options or {}
 	options.saved = options.set and { version = 1, profiles = { Default = options.set } }
 	local client = Fake.new(options)
+	if options.early then options.early(client.env) end
 	local T = client:loadAll()
 	local u = {}
 	for key, value in pairs(GOBLIN) do u[key] = value end
@@ -35,6 +36,24 @@ test("a tooltip stands on our card, and its own frame is invisible", function()
 	noErrors(client)
 end)
 
+test("the tooltip of the page where a controller changes its bars has our card and stays where the game puts it", function()
+	local T, client, env = start()
+	local tip = env.GamepadActionBarEditFrameActionTooltip
+	local card = T.Tips.Card(tip)
+	assert(card, "no card")
+	equal(tip.NineSlice.alpha, 0)
+	tip:GetParent():Show()
+	-- As RepositionActionDisplayTooltip (ActionBarEditFrame.lua:183).
+	tip:ClearAllPoints()
+	tip:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 300, -200)
+	tip:SetSize(200, 80)
+	tip:Show()
+	equal(card:IsVisible(), true)
+	equal(tip:GetLeft(), 300)
+	equal(card:GetLeft(), tip:GetLeft())
+	noErrors(client)
+end)
+
 test("a unit shows its color, its guild and whom it is targeting", function()
 	local T, client, env = start()
 	client.units.targettarget = { name = "Hogger", class = "WARRIOR", level = 11, health = 5, most = 5, power = 0, mostPower = 1, kind = "MANA", reaction = 2 }
@@ -43,6 +62,18 @@ test("a unit shows its color, its guild and whom it is targeting", function()
 	equal(color(tip:GetLeftLine(1)), ("%.2f %.2f %.2f"):format(T.Values.Color("target", true)))
 	equal(color(tip:GetLeftLine(2)), ("%.2f %.2f %.2f"):format(T.Theme.Color("nightPrimary")))
 	has(client:tip(), "Target: |cff")
+	has(client:tip(), "Hogger|r")
+	noErrors(client)
+end)
+
+test("whom a unit is targeting is only compared with the player where the game allows it", function()
+	local T, client, env = start({ early = function(env)
+		local is = env.UnitIsUnit
+		env.UnitIsUnit = function(a, b) if b == "player" or a == "player" then error("not allowed to ask") end return is(a, b) end
+		env.C_Secrets.CanCompareUnitTokens = function() return false end
+	end })
+	client.units.targettarget = { name = "Hogger", class = "WARRIOR", level = 11, health = 5, most = 5, power = 0, mostPower = 1, kind = "MANA", reaction = 2 }
+	client:showUnit("target")
 	has(client:tip(), "Hogger|r")
 	noErrors(client)
 end)
@@ -148,5 +179,50 @@ test("without our tooltip the game's stays as it is", function()
 	equal(T.Tips.Card(env.GameTooltip), nil)
 	equal(env.GameTooltip.NineSlice.alpha, 1)
 	equal(env.TonalUITooltip, nil)
+	noErrors(client)
+end)
+
+test("a player's tooltip has the guild rank, whether they are away or busy, and their role", function()
+	local T, client, env = start()
+	local u, tip = client.units.target, env.GameTooltip
+	u.rank, u.away, u.role = "Officer", true, "HEALER"
+	client:showUnit("target")
+	local name, guild = tip:GetLeftLine(1):GetText(), tip:GetLeftLine(2):GetText()
+	has(name, "Garrick"); has(name, "(Away)"); has(name, "Roles\\HEALER-")
+	has(guild, "<Defias>"); has(guild, "Officer")
+	equal(#tip.lines, 3, "a new line was added")
+	-- Busy, no role and no guild.
+	u.away, u.busy, u.role, u.guild = nil, true, nil, nil
+	client:showUnit("target")
+	name = tip:GetLeftLine(1):GetText()
+	has(name, "(Busy)"); assert(not name:find("Roles") and not name:find("Away"), name)
+	-- What the game already says is not said twice.
+	u.name = "Garrick <DND>"
+	client:showUnit("target")
+	equal(tip:GetLeftLine(1):GetText(), "Garrick <DND>")
+	noErrors(client)
+end)
+
+test("what the game hides about a player is left out, and the details can be turned off", function()
+	local T, client, env = start()
+	local u, tip = client.units.target, env.GameTooltip
+	u.rank, u.away, u.role, u.hideRank, u.hideState, client.hideRoles = "Officer", true, "HEALER", true, true, true
+	client:showUnit("target")
+	equal(tip:GetLeftLine(1):GetText(), "Garrick"); equal(tip:GetLeftLine(2):GetText(), "<Defias>")
+	u.hideRank, u.hideState, client.hideRoles = nil, nil, nil
+	T.Settings.Set("tip.details", false)
+	client:showUnit("target")
+	equal(tip:GetLeftLine(1):GetText(), "Garrick"); equal(tip:GetLeftLine(2):GetText(), "<Defias>")
+	noErrors(client)
+end)
+
+test("holding Shift shows a unit in combat although units are hidden there", function()
+	local _, client = start({ set = { ["tip.calm"] = true } })
+	client.combat = true
+	client:showUnit("target")
+	equal(client:tip(), "")
+	client.shift = true
+	client:showUnit("target")
+	has(client:tip(), "Garrick")
 	noErrors(client)
 end)

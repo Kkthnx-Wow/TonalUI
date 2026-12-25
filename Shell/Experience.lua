@@ -6,13 +6,14 @@
 local _, T = ...
 
 local L, HUD, Shell, Theme, Media, Size, Values, dp = T.L, T.HUD, T.Shell, T.Theme, T.Media, T.Size, T.Values, T.dp
-local ipairs, max, min, floor, insert = ipairs, math.max, math.min, math.floor, table.insert
+local ipairs, select, max, min, floor, insert = ipairs, select, math.max, math.min, math.floor, table.insert
 local UnitXP, UnitXPMax, UnitLevel, GetXPExhaustion = UnitXP, UnitXPMax, UnitLevel, GetXPExhaustion
 local issecretvalue = issecretvalue
 
 -- In dp: the bars, the room around and between them, how far the card stays above the edge,
--- and its width once it was moved away from bar 1.
-local THICK, PAD, LOW, WIDE = 8, 4, 4, 484
+-- and its width without bar 1: once it was moved away from it, or with a controller. Then it gets
+-- narrower beside the chat, but not more than NARROW.
+local THICK, PAD, LOW, WIDE, NARROW = 8, 4, 4, 484, 240
 local MOST = 2
 
 local Experience = {}
@@ -36,6 +37,7 @@ local function experience()
 			most = UnitXPMax("player"),
 			rested = GetXPExhaustion() or 0,
 			role = "primary",
+			levels = true,
 		}
 	end
 end
@@ -113,9 +115,43 @@ local function height(count)
 	return 2 * dp(PAD) + count * 2 * dp(THICK / 2) + (count - 1) * dp(PAD)
 end
 
+-- How wide it may be in the middle, in pixels, with the chat beside it if that is as low.
+local function besideChat()
+	local width, chat = T.dpEven(WIDE), _G.TonalUIChat
+	if chat and chat.mover then
+		local left, bottom, wide = HUD.Rect(chat.mover)
+		if bottom < dp(LOW) + height(MOST) then
+			local middle = HUD.Root:GetWidth() / 2
+			local free = left + wide / 2 < middle and middle - left - wide or left - middle
+			width = min(width, max(T.dpEven(NARROW), 2 * floor(free - dp(Shell.MARGIN))))
+		end
+	end
+	return width
+end
+
 local function measure()
-	local width = T.Settings.Position("experience") and T.dpEven(WIDE) or T.Bars.Width()
+	local width
+	if T.Settings.Position("experience") then
+		width = T.dpEven(WIDE)
+	elseif T.Pad.On() then
+		width = besideChat()
+	else
+		width = T.Bars.Width()
+	end
 	return width, height(max(1, shown))
+end
+
+-- Above the game's buttons for a controller, if the player moved them down to the edge. In dp.
+-- As much room as at the edge is enough above it. With two bars at 4K and size 1.4 the usual 8 dp
+-- failed by less than a pixel, and it stood in the middle of the screen.
+local function upwards()
+	if not T.Pad.On() then
+		return LOW
+	end
+	local _, factor = Size.Screen()
+	local width, high = measure()
+	local left, low = (HUD.Root:GetWidth() - width) / 2, dp(LOW)
+	return (low + T.Pad.Rise(T.Pad.Areas(), left, low, left + width, low + high - dp(LOW), 0)) / factor
 end
 
 local function percent(row)
@@ -167,7 +203,12 @@ local function resize()
 		shown = #rows
 		card:SetShown(shown > 0)
 		card.mover.update()
-		T.Bars.Rearrange()
+		-- With a controller only what the game stacks there stands on it.
+		if T.Pad.On() then
+			T.Pad.RaiseGame()
+		else
+			T.Bars.Rearrange()
+		end
 	end
 	draw()
 end
@@ -189,17 +230,21 @@ local function number(value)
 end
 
 local function tell(tip)
+	local pair = Shell.Pair
 	for i, row in ipairs(rows) do
 		if i > 1 then
 			tip:AddLine(" ")
 		end
 		tip:AddDoubleLine(row.name, row.standing, 1, 1, 1, 1, 1, 1)
 		if not row.done then
-			tip:AddDoubleLine(L["Now"], ("%s / %s (%s)"):format(number(row.value), number(row.most), percent(row)))
-			tip:AddDoubleLine(L["Still needed"], number(row.most - row.value))
+			pair(tip, L["Now"], ("%s / %s (%s)"):format(number(row.value), number(row.most), percent(row)))
+			pair(tip, L["Still needed"], number(row.most - row.value))
 		end
 		if row.rested and row.rested > 0 then
-			tip:AddDoubleLine(L["Rested"], ("%s (%d%%)"):format(number(row.rested), floor(row.rested / row.most * 100)))
+			pair(tip, L["Rested"], ("%s (%d%%)"):format(number(row.rested), floor(row.rested / row.most * 100)))
+		end
+		if row.levels then
+			T.SafeCall(Shell.Pace.Tell, tip)
 		end
 	end
 	tip:AddLine(L["Click for your reputation"], 0.6, 0.6, 0.6)
@@ -247,7 +292,23 @@ function Experience.Floor()
 	if shown == 0 or T.Settings.Position("experience") then
 		return 0
 	end
-	return dp(LOW) + height(shown)
+	return floor(upwards() * select(2, Size.Screen()) + 0.5) + height(shown)
+end
+
+-- With our bars Bars/Blizzard.lua does this.
+local function putAwayGame()
+	for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
+		if _G[name] then
+			_G[name]:UnregisterAllEvents()
+		end
+	end
+	-- With all in it: in Edit Mode they call functions of their parent.
+	_G.StatusTrackingBarManager:UnregisterAllEvents()
+	Shell.PutAway(_G.StatusTrackingBarManager)
+end
+
+local function placeAgain()
+	HUD.WhenSafe(card.mover.update)
 end
 
 local EVENTS = {
@@ -284,9 +345,7 @@ HUD.Part(function()
 		point = "BOTTOM",
 		x = 0,
 		y = LOW,
-		upwards = function()
-			return LOW
-		end,
+		upwards = upwards,
 		measure = measure,
 		off = function()
 			return shown == 0
@@ -308,4 +367,13 @@ HUD.Part(function()
 	end)
 	T.Listen("HudChanged", draw)
 	T.Listen("ThemeChanged", draw)
+	if T.Pad.On() then
+		putAwayGame()
+		for _, message in ipairs({ "HudChanged", "PlacesChanged" }) do
+			T.Listen(message, placeAgain)
+		end
+		T.Pad.OnMoved(card.mover.update)
+		-- The chat comes after this.
+		C_Timer.After(0, placeAgain)
+	end
 end)

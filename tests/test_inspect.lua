@@ -155,3 +155,62 @@ test("with the option off the game's window stays as it is", function()
 	for _, part in ipairs(w.children) do equal(part.role ~= "nightRaised", true) end
 	noErrors(client)
 end)
+
+-- The room behind the model ----------------------------------------------------
+
+local function room(model)
+	for _, part in ipairs(model.children) do if part.kind == "Texture" and tostring(part.atlas or part.texture):find("transmog") then return part end end
+end
+local function shown(model) local picture = room(model); return picture and picture:IsShown() and tostring(picture.atlas or picture.texture):match("race%-(.+)$") or nil end
+
+test("behind a model stands the picture of its race, on the floor and cut off at the top", function()
+	local client, T, env = start()
+	client:inspect(1)
+	local model, own = env.InspectModelFrame, env.PaperDollFrame.CharacterModelScene
+	equal(shown(model), "orc")
+	client.races.target = "Scourge"
+	client:inspect(1)
+	equal(shown(model), "scourge")
+	client:room()
+	equal(shown(own), "nightelf")
+	for _, frame in ipairs({ model, own }) do
+		local l, b, r, t = room(frame):rect()
+		local ml, mb, mr, mt = frame:rect()
+		assert(l >= ml - 0.01 and r <= mr + 0.01, "wider than its place")
+		near(l - ml, mr - r, 0.01); near(b, mb, 0.01)
+		near((t - b) / (r - l), 494 / 294, 0.001)
+		assert(t - b <= (mt - mb) * 1.151, "the sky is cut off")
+	end
+	noErrors(client)
+end)
+
+test("a hidden race, one without a picture and the switch leave the plain panel", function()
+	local client, T, env = start()
+	client:inspect(1)
+	local model = env.InspectModelFrame
+	client.races.target = Fake.hide("Orc")
+	client:inspect(1)
+	equal(shown(model), nil)
+	client.races.target = "Murloc"
+	client:inspect(1)
+	equal(shown(model), nil)
+	client.races.target = "Orc"
+	client:inspect(1)
+	equal(shown(model), "orc")
+	T.Settings.Set("gear.room", false)
+	client:settle()
+	equal(shown(model), nil)
+	T.Settings.Set("gear.room", true)
+	client:settle()
+	equal(shown(model), "orc")
+	noErrors(client)
+end)
+
+test("the picture also comes with only one of the two windows in our look", function()
+	local client, _, env = start({ set = { ["character.on"] = false } })
+	client:inspect(1)
+	client.races.target = "Tauren"
+	client:inspect(1)
+	equal(shown(env.InspectModelFrame), "tauren")
+	noErrors(client)
+end)

@@ -49,6 +49,22 @@ test("the chosen channel has a pill, and a refresh makes nothing new", function(
 	noErrors(client)
 end)
 
+-- The heading of a community has its name, which is hidden in a dungeon.
+test("a heading of channels with a hidden name stays as it is, and the ones below get our look", function()
+	local client = start()
+	local list = client:channels(2).ChannelList
+	local rows = list.buttons
+	local name = Fake.hide("|cffffd100Community|r")
+	rows[1].Text.GetText = function() return name end
+	local set = 0
+	rows[1].Text.SetText = function() set = set + 1 end
+	list:Update()
+	equal(set, 1, "only the game writes the hidden name")
+	equal(glyph(rows[1]).icon, "keyboard_arrow_up"); equal(glyph(rows[5]).icon, "keyboard_arrow_down")
+	equal(rows[5].Text.text, "Custom")
+	noErrors(client)
+end)
+
 test("the window for a new channel is a card with its buttons inside", function()
 	local client = start()
 	local popup = client:newChannel()
@@ -145,6 +161,25 @@ end)
 test("the page for Discord gets no child of ours", function()
 	local on, off = start(), start({ set = { ["vault.on"] = false } })
 	equal(#on:ranks("discordFrame").discordFrame.children, #off:ranks("discordFrame").discordFrame.children)
+end)
+
+test("naming a tab of the guild bank uses the picker of the macros", function()
+	local client, T, env = start()
+	local p = client:guildBankNaming()
+	local box, picks = p.BorderBox, p.IconSelector.ScrollBox.rows
+	equal(p.BG.alpha, 0)
+	near(box.CancelButton:GetLeft() - box.OkayButton:GetRight(), 8, 0.01)
+	near(box.EditBoxHeaderText:GetLeft(), picks[1]:GetLeft(), 0.01)
+	same("nightPrimary", T, picks[3].SelectedTexture)
+	-- The game puts it beside the bank each time.
+	near(p:GetLeft() - env.GuildBankFrame:GetRight(), 38, 0.01)
+	local count = #client.widgets
+	p:Hide(); p:Show(); client:settle()
+	equal(#client.widgets, count, "nothing new when it opens again")
+	noErrors(client)
+	local off = start({ set = { ["vault.on"] = false } })
+	equal(off:guildBankNaming().BG.alpha, 1)
+	noErrors(off)
 end)
 
 test("with the option off the game keeps its look", function()

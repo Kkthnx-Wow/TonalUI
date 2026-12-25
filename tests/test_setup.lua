@@ -210,6 +210,32 @@ test("the setup waits for the answer to which interface should run", function()
 	noErrors(client)
 end)
 
+-- HasFocus() can answer with a hidden value, and with a controller the game tests it while it changes its windows.
+test("with a controller the chat setup changes nothing while the focus is hidden, and is followed by the reload", function()
+	local T, client, env = start({ gamepad = true })
+	wait(client, 4)
+	local function chatStep()
+		for _ = 1, 4 do client:click(client:button("Next")) end
+		client:click(client:button("Next"))
+		client:click(client:button("Set up"))
+	end
+	local box = env.ChatFrame2.editBox
+	local real = box.HasFocus
+	box.HasFocus = function() return Fake.hide(false) end
+	chatStep()
+	equal(client.chatReset, nil)
+	equal(T.Window.InSetup(), true)
+	noErrors(client)
+	box.HasFocus = real
+	T.Setup.Start()
+	chatStep()
+	equal(client.chatReset, 1)
+	local reloads = client.reloads
+	client:click(client:button("Reload now"))
+	equal(client.reloads, reloads + 1)
+	noErrors(client)
+end)
+
 test("the setup stays at its step while the game hides everything, and a chat setup alone asks for a reload", function()
 	local T, client, env = start()
 	wait(client, 4)
@@ -223,4 +249,18 @@ test("the setup stays at its step while the game hides everything, and a chat se
 	client:click(client:button("Next"))
 	assert(client:button("Reload now"), "the game's chat windows are clean only after a reload")
 	noErrors(client)
+end)
+
+test("the setup offers our action bars only with a mouse", function()
+	for _, pad in ipairs({ false, true }) do
+		local T, client = start({ gamepad = pad, saved = { version = 1, profiles = { Default = { ["bags.on"] = false } } } })
+		wait(client, 4)
+		T.Window.Step(3)
+		client:settle()
+		local seen = {}
+		for _, w in ipairs(client.widgets) do if w.kind == "FontString" and w.text and w:IsVisible() then seen[w.text] = true end end
+		equal(seen["TonalUI's action bars"] or false, not pad)
+		equal(seen["Status bar"], true, "the others stay")
+		noErrors(client)
+	end
 end)

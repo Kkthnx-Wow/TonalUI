@@ -8,7 +8,7 @@
 local _, T = ...
 
 local L, Chat = T.L, T.Chat
-local ipairs, pairs = ipairs, pairs
+local ipairs, pairs, issecretvalue = ipairs, pairs, issecretvalue
 
 -- The game's message groups. A group this client does not have is skipped by the game itself
 -- (ChatFrameMixin:AddMessageGroup looks it up in ChatTypeGroup first).
@@ -60,10 +60,26 @@ local function window(name, list)
 	return frame
 end
 
--- Returns false in combat, when nothing was changed.
+-- With a controller the game asks each typing field for the focus while its windows change
+-- (FloatingChatFrame.lua:133, 2284, 2301). A hidden answer would be an error halfway through.
+local function hidesFocus()
+	for _, name in ipairs(CHAT_FRAMES) do
+		local frame = _G[name]
+		if frame and frame.editBox and issecretvalue(frame.editBox:HasFocus()) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Returns false when nothing was changed: in combat, or with true after it while the game hides
+-- where the focus is.
 function Chat.Setup()
 	if InCombatLockdown() then
 		return false
+	end
+	if T.Pad.On() and hidesFocus() then
+		return false, true
 	end
 	local channels = joined()
 	FCF_ResetChatWindows()

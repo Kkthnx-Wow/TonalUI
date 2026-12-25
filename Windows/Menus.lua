@@ -31,10 +31,12 @@ local function newCard(menu)
 	spot.card = HUD.Layer(menu)
 	spot.card:SetAllPoints(spot)
 	-- Solid, whatever the player chose for cards: a menu lies over other words.
-	Controls.Shape(spot.card, "nightRaised", RADIUS)
+	spot.card.shape = Controls.Shape(spot.card, "nightRaised", RADIUS)
 	spot.shadow = Controls.Elevate(spot.card, 2, RADIUS)
 	-- Read past the game's stand-in table, which would keep what we read.
 	Look.ScrollBar(rawget(menu, "ScrollBar"))
+	local glow = rawget(menu, "FrameGlow")
+	spot.focus = glow and Look.FocusFrame(glow, spot.card, menu)
 	cards[menu] = spot
 	return spot
 end
@@ -49,6 +51,10 @@ local function dressMenu(menu, below)
 	local level = menu:GetFrameLevel()
 	spot.card:SetFrameLevel(level + 1)
 	spot.shadow:SetFrameLevel(level)
+	-- Above the card and below the rows, which lie 20 above the menu (Menu.lua:1188).
+	if spot.focus then
+		spot.focus:SetFrameLevel(level + 2)
+	end
 end
 
 local function sign(texture, file, role)

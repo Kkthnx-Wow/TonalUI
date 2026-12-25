@@ -6,6 +6,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, Layout, L, dp = T.Controls, T.Layout, T.L, T.dp
 local ipairs, InCombatLockdown = ipairs, InCombatLockdown
 local add = T.Options.Register
@@ -48,12 +49,6 @@ local function text(column, words)
 	return column:Add(Layout.Text(column, "bodyLarge", "onSurfaceVariant", words))
 end
 
-local function classColor()
-	local _, class = UnitClass("player")
-	local color = RAID_CLASS_COLORS[class]
-	return color and T.Color.ToHex(color.r, color.g, color.b)
-end
-
 -- ---------------------------------------------------------------------------
 -- Steps
 -- ---------------------------------------------------------------------------
@@ -76,16 +71,13 @@ T.Pages.Register({
 		}, function(value)
 			T.Settings.Set("theme.seed", value)
 		end))
-		page.swatches = card:Add(Controls.Swatches(card, function(hex)
-			T.Settings.Set("theme.color", hex)
-			T.Settings.Set("theme.seed", "custom")
-		end))
+		page.swatches = card:Add(Controls.Swatches(card, T.Theme.UseColor))
 		Layout.Options(page, column, L["Display"], { "theme.dark" })
 	end,
 	refresh = function(page)
 		local seed = T.Settings.Get("theme.seed")
 		page.choice:Set(seed)
-		page.swatches:Set(seed == "custom" and T.Settings.Get("theme.color") or classColor())
+		page.swatches:Set(seed == "custom" and T.Settings.Get("theme.color") or T.Theme.ClassColor())
 	end,
 })
 
@@ -104,11 +96,11 @@ T.Pages.Register({
 
 -- What is always there, what opens for the character, for other people, for trade, and the rest.
 local PARTS = {
-	{ L["On the screen"], { "bars.on", "status.on", "map.on", "chat.on", "tip.on", "buffs.on", "tracker.on", "plate.on", "notify.on", "boss.on", "meter.on", "loot.on", "notices.on" } },
+	{ L["On the screen"], { "bars.on", "status.on", "map.on", "chat.on", "tip.on", "buffs.on", "tracker.on", "plate.on", "notify.on", "boss.on", "meter.on", "loot.on", "notices.on", "toasts.on", "cooldowns.on" } },
 	{ L["Your character"], { "character.on", "bags.on", "bank.on", "spells.on", "professions.on", "collections.on", "legacy.on", "worldmap.on" } },
-	{ L["Other players"], { "friends.on", "guild.on", "vault.on", "finder.on", "inspect.on", "manager.on", "scoreboard.on" } },
+	{ L["Other players"], { "friends.on", "guild.on", "vault.on", "finder.on", "inspect.on", "manager.on", "scoreboard.on", "recruit.on" } },
 	{ L["In towns"], { "talk.on", "merchant.on", "mail.on", "trainer.on", "auction.on" } },
-	{ L["Menus and small windows"], { "gamemenu.on", "menus.on", "popups.on", "dialogs.on", "tools.on", "chatsettings.on" } },
+	{ L["Menus and small windows"], { "gamemenu.on", "menus.on", "popups.on", "films.on", "dialogs.on", "tools.on", "binding.on", "chatsettings.on", "help.on", "editmode.on", "settings.on" } },
 }
 
 T.Pages.Register({
@@ -121,7 +113,14 @@ T.Pages.Register({
 	build = function(page, column)
 		text(column, L["Turn off what you would rather keep in the game's look or leave to another addon. These need a reload, which comes at the end."])
 		for _, part in ipairs(PARTS) do
-			Layout.Options(page, column, part[1], part[2])
+			local keys = {}
+			for _, key in ipairs(part[2]) do
+				-- With a controller the game's own buttons are used.
+				if key ~= "bars.on" or not T.Pad.On() then
+					keys[#keys + 1] = key
+				end
+			end
+			Layout.Options(page, column, part[1], keys)
 		end
 	end,
 })
@@ -201,6 +200,9 @@ T.Pages.Register({
 })
 
 local STEPS = { "setup.welcome", "setup.size", "setup.parts", "setup.chat", "setup.game", "setup.done" }
+-- With a controller the chat may not open in a fight between its setup and the reload, so the step
+-- with the reload comes right after it.
+local PAD_STEPS = { "setup.welcome", "setup.size", "setup.parts", "setup.game", "setup.chat", "setup.done" }
 
 -- ---------------------------------------------------------------------------
 -- Running it
@@ -217,8 +219,10 @@ local function last(at)
 end
 
 local function chatThenOn()
-	local done = T.Chat.Setup()
-	if not done then
+	local done, hidden = T.Chat.Setup()
+	if hidden then
+		Controls.Snack(L["The game keeps the chat to itself right now. Nothing was changed, run /tonal setup again later"])
+	elseif not done then
 		Controls.Snack(L["Chat setup waits until the fight is over. Run /tonal setup again then"])
 	end
 	return done
@@ -226,8 +230,9 @@ end
 
 function Setup.Start()
 	chatDone = false
+	local steps = T.Pad.On() and PAD_STEPS or STEPS
 	T.Window.Setup({
-		steps = STEPS,
+		steps = steps,
 		next = function(at)
 			if last(at) then
 				return needsReload() and L["Reload now"] or L["Done"]
@@ -236,7 +241,7 @@ function Setup.Start()
 		end,
 		-- Leaving the chat step with its switch on replaces the windows, after a question.
 		leave = function(at)
-			if STEPS[at] ~= "setup.chat" or not T.Settings.Get("setup.chat") or not T.Chat or not T.Chat.Setup then
+			if steps[at] ~= "setup.chat" or not T.Settings.Get("setup.chat") or not T.Chat or not T.Chat.Setup then
 				return true
 			end
 			Controls.OpenDialog({

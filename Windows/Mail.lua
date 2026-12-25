@@ -75,8 +75,7 @@ local function dressRadio(button)
 	Look.Relight(button:GetHighlightTexture(), RADIO / 2, button)
 	Look.Face(button.text)
 	Look.Calm(button.text)
-	button:HookScript("OnEnable", refreshRadio)
-	button:HookScript("OnDisable", refreshRadio)
+	Look.OnUse(button, refreshRadio)
 	refreshRadio(button)
 end
 

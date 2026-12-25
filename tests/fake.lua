@@ -4,6 +4,13 @@
 -- Everything is in pixels of the screen, the units of T.Size.Root.
 local Fake = {}
 
+-- Enable and Disable do what SetEnabled does now, also after an addon hooked it.
+function Fake.switches(w)
+	local use = w.SetEnabled
+	function w:Enable() use(self, true) end
+	function w:Disable() use(self, false) end
+end
+
 local widths = require("font_widths")
 
 local function nothing() end
@@ -27,9 +34,10 @@ local function reveal(value)
 end
 Fake.reveal = reveal
 
+local corners = setmetatable({}, { __mode = "k" })
 local shared = { "SetAlphaGradient", "SetJustifyV", "SetDrawLayer", "SetNonSpaceWrap" }
 local frameOnly = { "SetToplevel", "SetClampedToScreen", "SetMovable", "EnableMouse", "EnableMouseWheel", "EnableKeyboard", "RegisterForDrag",
-	"StartMoving", "StopMovingOrSizing", "SetID", "SetUserPlaced", "SetIgnoreParentScale", "SetHitRectInsets", "RegisterForClicks", "Raise", "SetRolesets", "SetClampRectInsets", "SetHyperlinksEnabled" }
+	"StartMoving", "StopMovingOrSizing", "SetID", "SetUserPlaced", "SetIgnoreParentScale", "SetHitRectInsets", "RegisterForClicks", "Raise", "SetRolesets", "SetClampRectInsets", "SetHyperlinksEnabled", "SetMouseClickEnabled", "SetMouseMotionEnabled" }
 local textureOnly = { "SetTextureSliceMode", "SetBlendMode", "SetSnapToPixelGrid", "SetTexelSnappingBias", "SetTexCoord" }
 
 local POINTS = {
@@ -60,6 +68,10 @@ local function textWidth(w, text)
 	end
 	local font = (w.font or ""):find("Medium") and widths.Medium or widths.Regular
 	local total = 0
+	-- The game's codes for links and colors take no room.
+	-- That of a role is as wide as three letters.
+	if text:find("|T.-Roles") then text = text:gsub("|T[^|]*Roles[^|]*|t", "mm") end
+	if text:find("|", 1, true) then text = text:gsub("|H.-|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
 	for c in characters(text) do
 		-- Characters Roboto lacks, such as Chinese, are as wide as they are high.
 		total = total + (font[codePoint(c)] or 1000)
@@ -251,8 +263,8 @@ local function widget(client, kind, name, parent)
 			if child == self then table.remove(self.parent.children, i) break end
 		end
 		self.parent = new
-		new.children[#new.children + 1] = self
-		if isFrame then
+		if new then new.children[#new.children + 1] = self end
+		if isFrame and new then
 			self:SetFrameLevel(new.level + 1)
 			self:SetFrameStrata(new.strata)
 			if self.protected then self:protect() end
@@ -348,7 +360,7 @@ local function widget(client, kind, name, parent)
 			return made
 		end
 	else
-		-- The opacity of a picture is the fourth part of its color.
+		-- The opacity of a picture is the fourth part of its color. Three values leave it alone (measured 2026-12-24).
 		function w:SetVertexColor(r, g, b, a) r, g, b = reveal(r), reveal(g), reveal(b); assert(r and g and b); self.painted = { r, g, b }; if a then self:SetAlpha(a) end end
 		function w:GetAtlas() return self.atlas end
 		function w:GetEffectiveScale() return self.scale or 1 end
@@ -362,7 +374,11 @@ local function widget(client, kind, name, parent)
 		function w:SetColorTexture(r, g, b, a) self.texture, self.painted = "Color", { r, g, b, clear = a == 0 } end
 		function w:SetAtlas(name) self.texture, self.atlas = name, name; self.painted = { 1, 1, 1 } end
 		function w:SetRotation() end
+		-- Kept apart: tests look for fields that were written into the game's pictures.
+		function w:SetTexCoord(...) corners[self] = { ... } end
+		function w:GetTexCoord() return unpack(corners[self] or { 0, 0, 0, 1, 1, 0, 1, 1 }) end
 		function w:SetDesaturated(on) self.gray = on end
+		function w:SetDesaturation(share) self.gray = share > 0 end
 		function w:SetVertexColorFromBoolean(value, yes, no) self.painted = reveal(value) and yes or no end
 		function w:AddMaskTexture(mask) assert(mask.kind == "MaskTexture"); self.mask = mask end
 		function w:RemoveMaskTexture(mask) assert(mask.kind == "MaskTexture"); if self.mask == mask then self.mask = nil end end
@@ -390,7 +406,8 @@ local function widget(client, kind, name, parent)
 			end
 		end
 		if kind == "FontString" then function w:SetFontHeight(size) self.fontSize = size; touch() end end
-		function w:SetTextColor(r, g, b) assert(r and g and b); self.painted = { r, g, b } end
+		-- As for pictures. The color of an edit box is that of its words, not of the box.
+		function w:SetTextColor(r, g, b, a) assert(r and g and b); self.painted = { r, g, b }; if a and kind == "FontString" then self:SetAlpha(a) end end
 		function w:lineHeight() return (self.fontSize or 0) * 2400 / 2048 end
 		function w:GetText() return self.text end
 		function w:GetTextColor() return unpack(self.painted or { 1, 1, 1 }) end
@@ -414,8 +431,10 @@ local function widget(client, kind, name, parent)
 		end
 		function w:GetStringHeight() local l, b, r, t = self:rect(); return t - b end
 	end
-	if kind == "Button" or kind == "EditBox" then
+	if kind == "Button" or kind == "EditBox" or kind == "Slider" or kind == "CheckButton" then
 		function w:SetEnabled(on) self.enabled = on end
+		-- Three functions of the game: a hook on one does not see the others.
+		Fake.switches(w)
 	end
 	if kind == "Button" then
 		function w:SetText(text) self.text = text; if self.label then self.label:SetText(text) end end
@@ -473,6 +492,7 @@ local function widget(client, kind, name, parent)
 	if kind == "ScrollFrame" then
 		w.clips = true
 		function w:SetScrollChild(child) self.scrollChild = child; child.scrollOwner = self; touch() end
+		function w:GetScrollChild() return self.scrollChild end
 		function w:SetVerticalScroll(offset) self.scroll = offset; touch() end
 		function w:SetHorizontalScroll(offset) self.across = offset; touch() end
 		function w:GetHorizontalScroll() return self.across or 0 end
@@ -590,6 +610,7 @@ function Fake.new(options)
 	end
 	env.GetCursorPosition = function() return client.cursorX, client.cursorY end
 	env.IsShiftKeyDown = function() return client.shift or false end
+	env.IsControlKeyDown = env.IsControlKeyDown or function() return client.control or false end
 	env.IsMouseButtonDown = function() return client.mouseDown end
 	env.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 	env.C_AddOns = { GetAddOnMetadata = function(_, field) return field == "Version" and "0.1.0" or nil end }
@@ -607,7 +628,7 @@ function Fake.new(options)
 		RegisterCanvasLayoutCategory = function(panel, title) return { panel = panel, title = title } end,
 		RegisterAddOnCategory = function(category) client.category = category end,
 	}
-	env.TonalUIDB = options.saved
+	env.TonalUIDB, env.TonalUIChatDB = options.saved, options.savedChat
 	-- Every character has been through the first-run setup, unless a test asks for a new one.
 	if not options.firstRun then
 		env.TonalUIDB = env.TonalUIDB or {}
@@ -621,6 +642,7 @@ function Fake.new(options)
 	require("fake_tips")(Fake, client, env, options)
 	require("fake_chat")(Fake, client, env, options)
 	require("fake_extras")(Fake, client, env, options)
+	require("fake_quests")(client, env)
 	require("fake_plates")(Fake, client, env, options)
 	require("fake_windows")(Fake, client, env, options)
 	require("fake_bags")(Fake, client, env, options)
@@ -644,14 +666,28 @@ function Fake.new(options)
 	require("fake_auction")(Fake, client, env, options)
 	require("fake_tools")(Fake, client, env, options)
 	require("fake_dialogs")(Fake, client, env, options)
+	require("fake_ready")(Fake, client, env, options)
 	require("fake_forms")(Fake, client, env, options)
 	require("fake_vault")(Fake, client, env, options)
 	require("fake_legacy")(Fake, client, env, options)
 	require("fake_collections")(Fake, client, env, options)
 	require("fake_scoreboard")(Fake, client, env, options)
+	require("fake_toasts")(Fake, client, env, options)
+	require("fake_films")(Fake, client, env, options)
+	require("fake_recruit")(Fake, client, env, options)
 	require("fake_manager")(Fake, client, env, options)
 	require("fake_chatsettings")(Fake, client, env, options)
+	require("fake_cooldowns")(Fake, client, env, options)
+	require("fake_help")(Fake, client, env, options)
+	require("fake_editmode")(Fake, client, env, options)
+	require("fake_gamesettings")(Fake, client, env, options)
+	require("fake_binding")(Fake, client, env, options)
 	require("fake_helpers")(Fake, client, env, options)
+	if options.gamepad then require("fake_gamepad")(Fake, client, env, options) end
+	if options.gamepad then require("fake_hints")(Fake, client, env, options) end
+	if options.gamepad then require("fake_chatpad")(Fake, client, env, options) end
+	if options.gamepad then require("fake_shellpad")(Fake, client, env, options) end
+	if options.gamepad and options.wheels then require("fake_padwheel")(Fake, client, env, options) end
 
 	function client:load(path)
 		local chunk = assert(loadfile((path:gsub("\\", "/"))))
@@ -670,9 +706,14 @@ function Fake.new(options)
 		for frame, units in pairs(self.events[event] or {}) do
 			if units == true or units[1] == unit or units[2] == unit then list[#list + 1] = frame end
 		end
+		-- Sent to the cards of that unit, but the unit in it is hidden (SecretPayloads in UnitDocumentation.lua).
+		local args = { ... }
+		if event == "UNIT_IN_RANGE_UPDATE" or self.hideUnits then args[1] = Fake.hide(unit) end
 		for _, frame in ipairs(list) do
-			if frame.scripts.OnEvent then frame.scripts.OnEvent(frame, event, ...) end
+			if frame.scripts.OnEvent then frame.scripts.OnEvent(frame, event, unpack(args, 1, select("#", ...))) end
 		end
+		-- For what the game may do with an event after the addons.
+		if self.afterEvent then self.afterEvent(event) end
 	end
 	function client:update(seconds)
 		self.time = self.time + seconds

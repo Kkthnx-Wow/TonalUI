@@ -104,6 +104,20 @@ test("the queue shows our roles, pale for who is missing, again on every fill", 
 	noErrors(client)
 end)
 
+test("a hidden name of a role leaves the game's picture, and the rest of the queue is ours", function()
+	local client = start()
+	local list = { { "The Deadmines", roles = { "TANK" }, need = { TANK = 1, HEALER = 1, DAMAGER = 2 } } }
+	local entry = select(2, client:queue(list))[1]
+	near(entry.TanksFound.RoleIcon.alpha, 0.38, 0.001)
+	for _, icon in ipairs({ entry.RoleIcon1, entry.TanksFound.RoleIcon }) do icon.GetAtlas = function() return Fake.hide("UI-LFG-RoleIcon-Tank") end end
+	client:queue(list)
+	-- The row may have shown somebody missing before, and their paleness must not stay.
+	near(entry.TanksFound.RoleIcon.alpha, 1, 0.001)
+	truthy(not (entry.RoleIcon1.texture or ""):find("Roles\\", 1, true)); truthy(not (entry.TanksFound.RoleIcon.texture or ""):find("Roles\\", 1, true))
+	truthy(entry.HealersFound.RoleIcon.texture:find("Roles\\HEALER", 1, true)); near(entry.DamagersFound.RoleIcon.alpha, 0.38, 0.001)
+	noErrors(client)
+end)
+
 test("a screenshot message lies on a card, and the line for following has our color", function()
 	local client, T, env = start()
 	local status = client:status("Screen Captured")
@@ -143,6 +157,21 @@ test("stunned and silenced: a card around the icon and the longer line", functio
 		near(loss.Icon:GetLeft() - card:GetLeft(), 12, 0.1)
 		equal(loss.AbilityName:GetRight() <= card:GetRight() - 11.9, true, "words inside")
 	end
+	noErrors(client)
+end)
+
+test("a hidden place of the icon leaves the card as wide as it was", function()
+	local client, _, env = start()
+	local loss, card = env.LossOfControlFrame
+	client:hold("Rooted", "6.4")
+	for _, part in ipairs(loss.children) do if part.isFrame and part:GetHeight() == 72 then card = card or part end end
+	local wide, point = card:GetWidth(), loss.Icon.GetPoint
+	loss.Icon.GetPoint = function() return "CENTER", loss, "CENTER", Fake.hide(-200), 0 end
+	client:hold("Interrupted (Shadow Magic) for a very long name", "6.4")
+	equal(card:GetWidth(), wide)
+	loss.Icon.GetPoint = point
+	client:hold("Interrupted (Shadow Magic) for a very long name", "6.4")
+	truthy(card:GetWidth() > wide)
 	noErrors(client)
 end)
 

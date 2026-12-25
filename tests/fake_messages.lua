@@ -26,13 +26,14 @@ return function(Fake, client, env)
 	env.GetPlayerInfoByGUID = function(guid) return nil, guid and guid:match("^Player%-(%u+)"), nil, nil, nil, client.fullNames[guid] end
 	-- client.group: how many of party1 to party4 there are, set as units.
 	env.IsInRaid = env.IsInRaid or function() return false end
-	env.GetNumSubgroupMembers = env.GetNumSubgroupMembers or function() return client.group or 0 end
+	env.GetNumSubgroupMembers = env.GetNumSubgroupMembers or function() return type(client.group) == "number" and client.group or client.group == "party" and env.GetNumGroupMembers() - 1 or 0 end
 	env.GetNumGroupMembers = env.GetNumGroupMembers or function() return client.group and client.group + 1 or 0 end
 	env.GetUnitName = env.GetUnitName or function(unit) return (env.UnitName(unit)) end
 	env.ERR_CHAT_PLAYER_NOT_FOUND_S = "No player named '%s' is currently playing."
 	env.ChatFrameConstants = env.ChatFrameConstants or { WhisperSoundAlertCooldown = 300 }
 	env.SOUNDKIT = env.SOUNDKIT or {}
 	env.SOUNDKIT.TELL_MESSAGE = 3081
+	env.SOUNDKIT.UI_BNET_TOAST = 18019
 	client.rings = {}
 	env.PlaySound = env.PlaySound or function(kit) client.rings[#client.rings + 1] = kit end
 	env.PlaySoundFile = function(file) client.rings[#client.rings + 1] = file; return true end

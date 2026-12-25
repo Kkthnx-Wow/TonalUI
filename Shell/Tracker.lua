@@ -8,7 +8,7 @@
 local _, T = ...
 
 local HUD, Shell, Bars, Controls, Media, Theme, dp = T.HUD, T.Shell, T.Bars, T.Controls, T.Media, T.Theme, T.dp
-local ipairs, max, hooksecurefunc, After = ipairs, math.max, hooksecurefunc, C_Timer.After
+local ipairs, pairs, min, max, floor, hooksecurefunc, After = ipairs, pairs, math.min, math.max, math.floor, hooksecurefunc, C_Timer.After
 
 -- In dp. How far the card reaches past the tracker at the right, and above it.
 local Tracker = { PAD = 8, TOP = 6 }
@@ -21,6 +21,9 @@ local RADIUS, BADGE, GLYPH, PILL = 16, 22, 18, 13
 -- A heading starts BEFORE the game's, where the round buttons do. INWARDS moves the arrow from the
 -- game's place into the round end.
 local LEFT, THEIRS, NUDGE, BEFORE, INWARDS = 20, 5, 3, 12, 6
+-- The rows are the game's and do not grow with our sizes. A heading or a round button that is higher
+-- than this, in units of the tracker, lies on its neighbor.
+local PILL_MOST, BADGE_MOST = 29, 25
 
 local MODULES = {
 	"CampaignQuestObjectiveTracker",
@@ -85,6 +88,16 @@ local function paintFirst(text)
 	text:SetTextColor(Theme.Color("onNight"))
 end
 
+-- Half the height of a shape with round ends: n in dp, but the whole no higher than most.
+local function fitEnds(shape, n, most, frame)
+	-- A bit more, or 15 as a sum of fractions becomes 14.
+	local half = min(dp(n), floor(most * Bars.Scaled(frame) / 2 + 0.01))
+	local _, factor = T.Size.Screen()
+	shape.radius = half / factor
+	Media.Round(shape, half)
+	return half
+end
+
 -- Each heading is a pill, in color for the whole list.
 local function dressHeader(header, folded, whole)
 	clear(header.Background)
@@ -93,12 +106,12 @@ local function dressHeader(header, folded, whole)
 	Theme.Bind(header.Text, whole and paintFirst or paintHeading)
 	dressFold(header.MinimizeButton, folded, whole and NUDGE or 0)
 	local pill = HUD.Layer(header)
-	Controls.Shape(pill, whole and "nightContainer" or "nightRaised", PILL)
+	local shape = Controls.Shape(pill, whole and "nightContainer" or "nightRaised", PILL)
 	pill.fit = function(self)
 		self:SetFrameLevel(max(0, header:GetFrameLevel() - 1))
 		self:SetPoint("LEFT", -BEFORE * Bars.Scaled(header), 0)
 		self:SetPoint("RIGHT")
-		self:SetHeight(2 * dp(PILL))
+		self:SetHeight(2 * fitEnds(shape, PILL, PILL_MOST, header))
 	end
 	faces[#faces + 1] = pill
 	pill:fit()
@@ -127,7 +140,8 @@ local function dressBadge(button)
 	badge:SetPoint("CENTER")
 	badge.shape = Controls.Shape(badge, "nightContainer", BADGE / 2)
 	badge.fit = function(self)
-		self:SetSize(2 * dp(BADGE / 2), 2 * dp(BADGE / 2))
+		local across = 2 * fitEnds(self.shape, BADGE / 2, BADGE_MOST, button)
+		self:SetSize(across, across)
 	end
 	badge:fit()
 	badges[button] = badge
@@ -158,6 +172,41 @@ local function paintBlock(block)
 	end
 end
 
+-- With a controller nothing new may be made on these in a fight, see Bars/PadParts.lua. Block or bar ->
+-- what dresses it when that ends.
+local late = {}
+
+local function catchUp()
+	local list = late
+	late = {}
+	for part, fn in pairs(list) do
+		T.SafeCall(fn, part)
+	end
+end
+
+local function isLate(part, fn)
+	if T.Pad.MayMake() then
+		return false
+	end
+	late[part] = fn
+	T.Pad.WhenMayMake(catchUp)
+	return true
+end
+
+local function dressButtons(block)
+	local badge, item = block.poiButton, block.ItemButton
+	badge, item = badge and not badges[badge] and badge, item and not items[item] and item
+	if not (badge or item) or isLate(block, dressButtons) then
+		return
+	end
+	if badge then
+		dressBadge(badge)
+	end
+	if item then
+		dressItem(item)
+	end
+end
+
 local blocks = {}
 local function onBlock(_, block)
 	if not blocks[block] then
@@ -167,12 +216,7 @@ local function onBlock(_, block)
 		end
 	end
 	paintBlock(block)
-	if block.poiButton and not badges[block.poiButton] then
-		dressBadge(block.poiButton)
-	end
-	if block.ItemButton and not items[block.ItemButton] then
-		dressItem(block.ItemButton)
-	end
+	dressButtons(block)
 end
 
 -- ---------------------------------------------------------------------------
@@ -184,7 +228,7 @@ local ART = { "BorderLeft", "BorderRight", "BorderMid", "BarFrame", "BarFrame2",
 local bars = {}
 local function dressBar(holder)
 	local bar = holder.Bar
-	if not bar or bars[bar] then
+	if not bar or bars[bar] or isLate(holder, dressBar) then
 		return
 	end
 	bars[bar] = true
@@ -237,6 +281,13 @@ local function place()
 	end
 end
 
+-- Without sections of the game nothing lies on it, see Shell/Quests.lua.
+function Tracker.ShowCard(on)
+	if card then
+		card:SetShown(on)
+	end
+end
+
 local waiting = false
 local function later()
 	if not waiting then
@@ -278,8 +329,45 @@ local function setFonts()
 	end
 end
 
+-- The box with the time left for quests, above everything else. The game keeps its lines in a pool and changes its
+-- height with their number.
+local TIMER, TIMER_WORDS = 12, 12
+local times = {}
+
+local function dressTimes(timer)
+	for _, row in ipairs(timer.activeElements) do
+		if not times[row] then
+			times[row] = true
+			T.Look.Words(row.Name, "onNight", true)
+		end
+	end
+end
+
+local function dressTimer(timer)
+	HUD.Strip(timer.Border)
+	HUD.Strip(timer.Header)
+	local ground = HUD.Layer(timer.Border)
+	ground:SetAllPoints(timer)
+	ground:SetFrameLevel(max(0, timer:GetFrameLevel() - 1))
+	HUD.Backdrop(ground, TIMER, 2, "night")
+	local title = timer.Header.Text
+	title:ClearAllPoints()
+	title:SetPoint("TOP", timer, "TOP", 0, -10)
+	T.Look.Words(title, "nightPrimary", true, TIMER_WORDS)
+	timer:HookScript("OnShow", dressTimes)
+	timer:HookScript("OnSizeChanged", dressTimes)
+	dressTimes(timer)
+end
+
 local function start()
 	local tracker = _G.ObjectiveTrackerFrame
+	if _G.QuestTimerFrame then
+		T.SafeCall(dressTimer, _G.QuestTimerFrame)
+	else
+		EventUtil.ContinueOnAddOnLoaded("Blizzard_QuestTimer", function()
+			T.SafeCall(dressTimer, _G.QuestTimerFrame)
+		end)
+	end
 	setFonts()
 	if T.Settings.Get("tracker.card") then
 		addCard(tracker)
@@ -310,7 +398,7 @@ local function start()
 end
 
 HUD.Part(function()
-	if not T.Settings.Get("tracker.on") or InputUtil.IsGamepadUIEnabled() then
+	if not T.Settings.Get("tracker.on") then
 		return
 	end
 	if _G.ObjectiveTrackerFrame then

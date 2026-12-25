@@ -313,8 +313,7 @@ local function dressBottom(bottom)
 	end
 	place(leave, "TOP")
 	place(instance, "TOP", leave, "BOTTOM", 0, -GAP)
-	instance:HookScript("OnEnable", arrange)
-	instance:HookScript("OnDisable", arrange)
+	Look.OnUse(instance, arrange)
 end
 
 HUD.Part(function()
@@ -330,7 +329,11 @@ HUD.Part(function()
 		card:SetPoint("RIGHT", panel, "RIGHT")
 		card:SetFrameLevel(display:GetFrameLevel())
 		card:EnableMouse(true)
-		Look.Card(card, RADIUS, display)
+		local ground = Look.Card(card, RADIUS, display)
+		-- The game's glow lies on the panel, one frame above the one that holds our card.
+		if panel.FrameGlow then
+			Look.FocusFrame(panel.FrameGlow, ground, panel)
+		end
 		dressHead(panel)
 		dressFilters(display.filterOptions, useless)
 		for _, key in ipairs(ACTIONS) do

@@ -46,7 +46,7 @@ return function(Fake, client, name)
 	function open.popup() client:popup({ text = "Do you want to destroy Worn Shortsword?", buttons = { "Yes", "No" } }) end
 	function open.popups() client:popup({ text = "Enter the name of the friend to add:", sub = "The name must be exact.", box = true, item = true, money = true, close = true, buttons = { "Accept", "Cancel" }, extra = "Block" }) end
 	function open.send() client:mail({}); client:sendPage({ { "Icon1", BLUE } }) end;
-	for _, part in ipairs({ "loot", "notices", "trainer", "auction", "tools", "dialogs", "forms", "vault", "legacy", "collections", "chatsettings","scoreboard" }) do require("render_" .. part)(open, client) end
+	for _, part in ipairs({ "loot", "notices", "trainer", "auction", "tools", "dialogs", "binding", "forms", "vault", "legacy", "collections", "chatsettings","scoreboard", "toasts", "cooldowns", "help", "editmode", "gamesettings" }) do require("render_" .. part)(open, client) end
 	(open[name] or error("no such window: " .. name))()
 	client:settle()
 end

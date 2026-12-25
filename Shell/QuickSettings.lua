@@ -169,10 +169,13 @@ local function buildContent()
 		close()
 		say(HUD.MoveMode())
 	end, "open_with")
-	content.keys = Controls.Button(content, "outlined", L["Bind keys"], function()
-		close()
-		say(T.Bars.BindMode())
-	end, "keyboard")
+	-- With a controller the bars are the game's, and so are its buttons.
+	if not T.Pad.On() then
+		content.keys = Controls.Button(content, "outlined", L["Bind keys"], function()
+			close()
+			say(T.Bars.BindMode())
+		end, "keyboard")
+	end
 end
 
 -- From top to bottom. Nothing in here may run in combat.
@@ -209,10 +212,13 @@ local function arrange(self)
 
 	-- Next to each other, or below each other where the words are long.
 	content.move:SetLabel(L["Move frames"])
-	content.keys:SetLabel(L["Bind keys"])
-	local stacked = content.move:GetWidth() > half or content.keys:GetWidth() > half
+	local alone, stacked = not content.keys, false
+	if not alone then
+		content.keys:SetLabel(L["Bind keys"])
+		stacked = content.move:GetWidth() > half or content.keys:GetWidth() > half
+	end
 	for i, button in ipairs({ content.move, content.keys }) do
-		if stacked then
+		if stacked or alone then
 			button:SetPoint("TOPLEFT", content, "TOPLEFT", side, -y - (i - 1) * (T.dpEven(40) + gap))
 			button:SetWidth(width - 2 * side)
 		else

@@ -5,6 +5,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local pairs, max, sqrt = pairs, math.max, math.sqrt
 local Theme, Size, Media, Tween, dp = T.Theme, T.Size, T.Media, T.Tween, T.dp
 
@@ -16,6 +17,8 @@ local HOVER, PRESSED, FOCUSED = 0.08, 0.1, 0.1
 Controls.Hover, Controls.Pressed = HOVER, PRESSED
 Controls.DisabledContent = 0.38
 Controls.DisabledContainer = 0.12
+-- What dims everything behind a question (ScrimTokens.kt).
+Controls.ScrimOpacity = 0.32
 
 -- ---------------------------------------------------------------------------
 -- Painted parts
@@ -202,6 +205,10 @@ local function onMouseDown(self)
 		local x, y = GetCursorPosition()
 		local width, height = self:GetWidth(), self:GetHeight()
 		state.x, state.y = x / scale - self:GetLeft(), y / scale - self:GetBottom()
+		if not self:IsMouseOver() then
+			-- Pressed with a controller.
+			state.x, state.y = width / 2, height / 2
+		end
 		state.toX, state.toY = width / 2, height / 2
 		state.first, state.last = 0.3 * max(width, height), sqrt(width * width + height * height) / 2 + dp(10)
 		state.over = false
@@ -286,7 +293,7 @@ end
 
 -- Adds hover, focus and press to a Button. role colors the layer: that of what lies on it.
 function Controls.Interactive(frame, radius, role)
-	local state = { usable = true }
+	local state = { usable = true, radius = radius }
 	frame.state = state
 	for name, method in pairs(methods) do
 		frame[name] = method

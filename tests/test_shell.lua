@@ -182,7 +182,7 @@ test("the status bar shows time, place and numbers", function()
 	equal(at.latency.label.text, "50 ms")
 	equal(at.mail:IsVisible(), false)
 	has(people(client, env, "friends"), "Kess | Westfall")
-	has(people(client, env, "friends"), "Ilo | Friend#1")
+	has(people(client, env, "friends"), "Ilo | ")
 	equal(client:tip():find("Away#1"), nil)
 	has(point(client, env, "armor"), "[Item 1] | 88%")
 	has(point(client, env, "bags"), "23 / 34")
@@ -231,6 +231,23 @@ test("nothing on the status bar covers another item, wherever they stand", funct
 		table.sort(shown, function(a, b) return a.x < b.x end)
 		for i = 2, #shown do assert(shown[i - 1].x + shown[i - 1].width <= shown[i].x, order .. ": " .. shown[i - 1].def.id .. " covers " .. shown[i].def.id) end
 	end
+	noErrors(client)
+end)
+
+test("ammunition is counted for changes of your own gear only", function()
+	local T, client, env = start({ shell = { ammo = 250 } })
+	T.Settings.Set("status.ammo", true)
+	client:settle()
+	local def, asked = items(env).ammo.def, 0
+	local read = def.read
+	def.read = function() asked = asked + 1; return read() end
+	client:event("UNIT_INVENTORY_CHANGED", "party1")
+	client:event("UNIT_INVENTORY_CHANGED", "raid12")
+	equal(asked, 0)
+	client.shell.ammo = 150
+	client:event("UNIT_INVENTORY_CHANGED", "player")
+	equal(asked, 1)
+	equal(items(env).ammo.label.text, "150")
 	noErrors(client)
 end)
 
@@ -326,6 +343,38 @@ test("friends and guild show who, with class, level and where, in this game firs
 	equal(tip:find("Gone", 1, true), nil)
 	equal(tip:find("Me|r", 1, true), nil)
 	assert(tip:find("Ash", 1, true) < tip:find("Phone", 1, true) and tip:find("Phone", 1, true) < tip:find("Wren", 1, true), "by rank")
+	noErrors(client)
+end)
+
+test("the card of people has icons, whose character it is, notes and who is near", function()
+	local T, client, env = start({ shell = { zone = "Durotar", guild = 3, faction = "Horde",
+		battle = { { "Amy#2", app = true }, { "Cy#4", "Ilo", class = "MAGE", level = 60, zone = "Ironforge", faction = "Alliance", note = "Tank" }, { "Zed#1", "Torvald", class = "WARRIOR", level = 58, zone = "Durotar", favorite = true, faction = "Horde" } },
+		members = { { "Me", 8, 60, "Durotar", 1, 1, self = true }, { "Wren", 1, 42, "Durotar", 1, 3, rank = "Raider", note = "alt of Ash" } } } })
+	env.GetRealZoneText = function() return "Durotar" end
+	local function find(card, name) for _, r in ipairs(card.list.content.children) do if r.person and r:IsShown() and r.person.name == name then return r end end end
+	local _, card = people(client, env, "friends")
+	local ilo, zed, amy = find(card, "Ilo"), find(card, "Torvald"), find(card, "Amy#2")
+	assert(zed:GetTop() > ilo:GetTop(), "favorites first"); equal(zed.star:IsShown(), true); equal(ilo.star:IsShown(), false)
+	has(ilo.class.texture, "MAGE"); has(ilo.faction.texture, "Alliance"); has(zed.faction.texture, "Horde")
+	equal(ilo.more:GetText(), "Cy#4 \194\183 Tank")
+	equal(amy.face:IsShown(), true); equal(amy.face.icon, "chat"); equal(ilo.face:IsShown(), false); equal(amy.class:IsShown(), false); equal(amy.faction:IsShown(), false); equal(amy.more:IsShown(), false)
+	assert(amy:GetHeight() < ilo:GetHeight())
+	local r = T.Theme.Color("nightPrimary")
+	near(zed.place.painted[1], r, 0.01, "in our zone")
+	equal(ilo.place.role == zed.place.role, false)
+	equal(ilo.tip, nil)
+	client.shell.battle[2].note = ("A long note about this friend "):rep(8)
+	wait(client, 10)
+	_, card = people(client, env, "friends")
+	assert(find(card, "Ilo").tip:find("A long note", 1, true), "a note that is cut shows whole")
+	T.People.Group = function() return { { name = "Someone Else", guid = "Player-7", here = true } } end
+	local list = { { name = "Ilo", guid = "Player-7", here = true }, { name = "Someone Else", guid = "Player-8", here = true }, { name = "Someone Else", here = true } }
+	T.People.MarkGrouped(list)
+	equal(list[1].grouped, true); equal(list[2].grouped, false, "a namesake"); equal(list[3].grouped, true, "by name without a guid")
+	_, card = people(client, env, "guild")
+	equal(find(card, "Wren").more:GetText(), "Raider \194\183 alt of Ash")
+	equal(card.faction:IsShown(), true); has(card.faction.texture, "Horde")
+	assert(card.title:GetLeft() >= card.faction:GetRight(), "title on the emblem")
 	noErrors(client)
 end)
 
@@ -862,16 +911,14 @@ test("quick settings fit their card in every language and size", function()
 	end
 end)
 
-test("with another interface or a controller nothing of this runs", function()
-	for _, options in ipairs({ { addons = { KkthnxUI = true } }, { gamepad = true } }) do
-		local _, client, env = start(options)
-		equal(env.TonalUIStatusBar, nil)
-		equal(env.TonalUIMinimap, nil)
-		equal(env.TonalUIExperience, nil)
-		equal(env.Minimap:IsVisible(), true)
-		equal(env.MicroMenuContainer:IsVisible(), true)
-		noErrors(client)
-	end
+test("with another interface nothing of this runs", function()
+	local _, client, env = start({ addons = { KkthnxUI = true } })
+	equal(env.TonalUIStatusBar, nil)
+	equal(env.TonalUIMinimap, nil)
+	equal(env.TonalUIExperience, nil)
+	equal(env.Minimap:IsVisible(), true)
+	equal(env.MicroMenuContainer:IsVisible(), true)
+	noErrors(client)
 end)
 
 -- ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, dp = T.Controls, T.dp
 local ceil, max, min = math.ceil, math.max, math.min
 
@@ -62,13 +63,17 @@ end
 
 local function enter(self)
 	leave()
+	if not self.tip then
+		return
+	end
 	waiting = C_Timer.NewTimer(0.5, function()
 		waiting = nil
 		show(self)
 	end)
 end
 
--- Call this after the control has its own OnEnter, OnLeave, OnMouseDown and OnHide.
+-- Call this after the control has its own OnEnter, OnLeave, OnMouseDown and OnHide. Without words nothing shows
+-- until owner.tip has some.
 function Controls.Tip(owner, words)
 	owner.tip = words
 	owner:HookScript("OnEnter", enter)

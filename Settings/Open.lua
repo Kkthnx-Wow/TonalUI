@@ -5,6 +5,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local L = T.L
 
 SLASH_TONALUI1, SLASH_TONALUI2 = "/tonal", "/tonalui"
@@ -20,6 +21,10 @@ SlashCmdList.TONALUI = function(words)
 		T.ToggleDrawTest()
 	elseif words == "probe" and T.ToggleProbe then
 		T.ToggleProbe()
+	elseif words == "pad" and T.TogglePadProbe then
+		T.TogglePadProbe()
+	elseif words == "frames" and T.ToggleFramesProbe then
+		T.ToggleFramesProbe()
 	elseif words == "messages" then
 		if T.Messages.IsOn() then
 			T.Messages.Window.Toggle()

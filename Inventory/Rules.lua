@@ -112,6 +112,12 @@ local function before(a, b)
 	return a.slot < b.slot
 end
 
+function Rules.Name(id)
+	for _, section in ipairs(SECTIONS) do
+		if section.id == id then return section.name end
+	end
+end
+
 -- The items of these bags by section: { { id, name, records }, ... } without empty sections, and
 -- the free slots: { { record, count }, ... }, the first free slot of every kind of bag and how
 -- many of that kind are free. The keyring's free slots are not listed: only keys go there.

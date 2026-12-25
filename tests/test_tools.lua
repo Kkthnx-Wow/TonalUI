@@ -44,6 +44,23 @@ test("macros are dressed when they load, also in combat", function()
 	end
 end)
 
+-- HasFocus() can answer with a hidden value.
+test("the ring of the macro field follows the two events", function()
+	local client = Fake.new({ toolsLoaded = true })
+	local env = client.env
+	local text = env.MacroFrameText
+	text.HasFocus = function() return Fake.hide(true) end
+	client:loadAll()
+	client:event("PLAYER_LOGIN"); client:event("PLAYER_ENTERING_WORLD"); client:settle()
+	client:macroWindow(MACROS, 1)
+	local ring
+	for _, part in ipairs(env.MacroFrameTextBackground.children) do if part.role == "nightPrimary" then ring = part end end
+	equal(ring:IsShown(), false, "nothing known yet")
+	text.scripts.OnEditFocusGained(text); equal(ring:IsShown(), true)
+	text.scripts.OnEditFocusLost(text); equal(ring:IsShown(), false)
+	equal(client.errors[1], nil)
+end)
+
 test("the picture buttons of the macros are used again", function()
 	local client, T, env = start()
 	client:macroWindow(MACROS, 1)

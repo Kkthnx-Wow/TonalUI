@@ -11,12 +11,12 @@ local _, T = ...
 local HUD, Look, Media = T.HUD, T.Look, T.Media
 local ipairs, hooksecurefunc, CreateFrame = ipairs, hooksecurefunc, CreateFrame
 
--- RADIUS in dp, the rest in the units of the window. The game starts its slots 63 down and 47
+-- RADIUS: for Look.Card. The rest in the units of the window. The game starts its slots 63 down and 47
 -- in from either side, so the two rows above them fit in that room: MIDDLE and SEARCH are how
 -- far down their middles are, GRID and GRID_RIGHT where the slots begin and end.
 local RADIUS, EDGE, PORTRAIT, MIDDLE, SEARCH, GRID, GRID_RIGHT = 16, 8, 28, 18, 44, 47, 46
 local FIELD, BUTTON, TITLE, WORDS = 24, 24, 16, 12
--- The rings of the slots of a bag under the pointer, and the size of the quest sign.
+-- The color of the ring around a quest item.
 local QUEST_R, QUEST_G, QUEST_B = Look.QUEST_R, Look.QUEST_G, Look.QUEST_B
 -- The pages, as on the character window: a rail with a pill behind the open one.
 local RAIL, PILL_W, PILL_H, PAGE, GAP = 60, 52, 32, 24, 6

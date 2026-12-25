@@ -317,9 +317,7 @@ local function dressTree(page)
 	Look.Place(Look.Shape(spent, "nightContainer", 14), 40, 28, spent)
 	T.Social.Words(spent.Text, "onNight", true, 16)
 
-	Look.Button(tree.ApplyButton, "nightPrimary", "night", 12)
-	-- The yellow light around it says the same as its color.
-	Look.HideInside(tree.ApplyButton)
+	Look.Apply(tree.ApplyButton)
 	Look.IconButton(tree.ResetButton, "restart_alt", SIGN)
 	Look.IconButton(tree.UndoButton, "undo", SIGN)
 	T.Social.Search(tree.SearchBox, 30, 12)

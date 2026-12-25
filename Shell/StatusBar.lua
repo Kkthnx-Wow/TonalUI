@@ -11,7 +11,7 @@ local ipairs, ceil, floor, max, min, type = ipairs, math.ceil, math.floor, math.
 local C_Timer = C_Timer
 
 -- In dp.
-local EDGE, GAP, ICON, NEAR, REACH = 16, 16, 16, 5, 8
+local EDGE, GAP, ICON, NEAR, REACH, DOT, NEAR_DOT = 16, 16, 16, 5, 8, 6, 2
 local TICK = 0.5
 
 -- Goes first when there is no room: from the middle of the screen outwards.
@@ -152,7 +152,21 @@ local function update(item)
 	return came or item.wide ~= was
 end
 
+local function drawDot(item)
+	if item.dot then
+		item.dot:SetShown(item.def.dot())
+	end
+end
+
+-- For what an item only knows itself, such as that its window was opened.
+function Shell.DrawDots()
+	for _, item in ipairs(items) do
+		drawDot(item)
+	end
+end
+
 local function onEvent(item)
+	drawDot(item)
 	if T.Settings.Get("status." .. item.def.id) and update(item) then
 		arrange()
 	end
@@ -176,6 +190,7 @@ end
 
 local function updateAll()
 	for _, item in ipairs(items) do
+		drawDot(item)
 		update(item)
 	end
 	arrange()
@@ -232,6 +247,20 @@ local function resizeText(item)
 	end
 end
 
+-- Material's small badge: 6 across, without a number (BadgeTokens.kt). It lies in the room that an item
+-- has on its right anyway, so nothing moves when it comes. NEAR_DOT keeps it from reading as part of the time.
+local function placeDot(self)
+	self:SetSize(T.dpEven(DOT), T.dpEven(DOT))
+	self:SetPoint("CENTER", self:GetParent().label, "TOPRIGHT", dp(DOT / 2) + dp(NEAR_DOT), -dp(DOT / 2))
+end
+
+local function addDot(item)
+	item.dot = CreateFrame("Frame", nil, item)
+	Controls.Shape(item.dot, "danger", DOT / 2)
+	item.dot:Hide()
+	Size.Bind(item.dot, placeDot)
+end
+
 local function create(def)
 	local item = CreateFrame("Frame", nil, bar)
 	item.def, item.wide, item.wait = def, 0, def.every or 0
@@ -243,8 +272,16 @@ local function create(def)
 	item.label = Controls.Label(item, (def.strong or def.icon) and "labelMedium" or "bodySmall", def.role or item.plain)
 	item.label:SetPoint("LEFT")
 	Size.Bind(item, resizeText)
+	if def.dot then
+		addDot(item)
+	end
 	for _, event in ipairs(def.events or {}) do
-		item:RegisterEvent(event)
+		-- What others in the group put on is no news here.
+		if event:find("^UNIT_") then
+			item:RegisterUnitEvent(event, "player")
+		else
+			item:RegisterEvent(event)
+		end
 	end
 	item:SetScript("OnEvent", onEvent)
 

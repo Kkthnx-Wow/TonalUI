@@ -23,6 +23,8 @@ local ART = {
 }
 
 local hidden
+-- Whether one of the toasts in our column is on the screen.
+local shown = false
 local dressed = setmetatable({}, { __mode = "k" })
 
 local function away(region)
@@ -86,7 +88,7 @@ local function stack()
 		return
 	end
 	local scale = HUD.Root:GetEffectiveScale()
-	local y = Notify.Reach()
+	local y, any = Notify.Reach(), false
 	for _, system in ipairs(column.alertFrameSubSystems) do
 		local pool = system.alertFramePool
 		if pool then
@@ -96,10 +98,14 @@ local function stack()
 					local own = frame:GetEffectiveScale() / scale
 					frame:ClearAllPoints()
 					frame:SetPoint("TOP", holder, "TOP", 0, -y / own)
-					y = y + frame:GetHeight() * own + dp(GAP)
+					y, any = y + frame:GetHeight() * own + dp(GAP), true
 				end
 			end
 		end
+	end
+	shown = any
+	if not any then
+		Notify.PlaceLate()
 	end
 end
 
@@ -128,6 +134,8 @@ HUD.Part(function()
 	end
 end)
 
-T.Toasts = { Stack = stack, Dressed = function(frame)
+T.Toasts = { Stack = stack, AnyShown = function()
+	return shown
+end, Dressed = function(frame)
 	return dressed[frame] == true
 end }

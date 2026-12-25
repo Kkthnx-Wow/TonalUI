@@ -18,6 +18,19 @@ local function spell(changes)
 	return a
 end
 
+test("the stand-in client refuses attributes of protected frames in a fight", function()
+	local _, client = start()
+	local env = client.env
+	local frame = env.CreateFrame("Button", nil, env.UIParent, "SecureActionButtonTemplate")
+	frame:SetAttribute("type", "spell")
+	client.combat = true
+	local ok, why = pcall(frame.SetAttribute, frame, "type", "item")
+	assert(not ok and tostring(why):find("blocked in combat: SetAttribute", 1, true), tostring(why))
+	-- What the game does itself goes on, and afterwards the client is as strict as before.
+	client:asGame(function() frame:SetAttribute("type", "item") end)
+	equal(pcall(frame.SetAttribute, frame, "type", "macro"), false)
+end)
+
 test("bars 1 to 3 show the same slots as the game's bars", function()
 	local T, client = start()
 	equal(#T.Bars.List, 5)
@@ -267,22 +280,87 @@ test("in Edit Mode the player moves things, and the rest returns afterwards", fu
 	noErrors(client)
 end)
 
-test("switching to a controller asks for a reload", function()
+-- Every card that tells of a reload.
+local function reloads(T)
+	local list = {}
+	for _, entry in ipairs(T.Notify.List()) do if entry.kind == "reload" then list[#list + 1] = entry end end
+	return list
+end
+
+test("switching between mouse and controller offers a reload, once a session", function()
+	for _, pad in ipairs({ false, true }) do
+		for _, bars in ipairs({ true, false }) do
+			local options = { gamepad = pad, set = { ["bars.on"] = bars, ["bags.on"] = false } }
+			local T, client = start(options)
+			local said
+			client.env.print = function(text) said = text end
+			client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+			equal(#reloads(T), 0, "the same interface as at login")
+			options.gamepad = not pad
+			client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+			local card = reloads(T)[1]
+			equal(#reloads(T), 1, "bars.on " .. tostring(bars))
+			equal(card.title, pad and "Reload for mouse and keyboard" or "Reload for a controller")
+			equal(card.text:find("/reload") ~= nil, true)
+			equal(card.open, client.env.ReloadUI)
+			client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+			equal(#reloads(T), 1, "told again of the same one")
+			options.gamepad = pad
+			client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+			equal(#reloads(T), 0, "back again, and there is nothing to reload for")
+			options.gamepad = not pad
+			client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+			equal(#reloads(T), 0, "once a session")
+			equal(said, nil, "a card, not a chat line")
+			noErrors(client)
+		end
+	end
+end)
+
+test("the offer of a reload waits for the end of a fight, and goes when the player is back", function()
+	for _, back in ipairs({ false, true }) do
+		local options = {}
+		local T, client = start(options)
+		client.combat, options.gamepad = true, true
+		client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+		equal(#reloads(T), 0, "in a fight")
+		if back then
+			options.gamepad = false
+			client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+		end
+		client.combat = false
+		client:event("PLAYER_REGEN_ENABLED")
+		equal(#reloads(T), back and 0 or 1)
+		noErrors(client)
+	end
+end)
+
+test("the card for a reload has room for its title in every language", function()
+	for _, locale in ipairs({ "enUS", "deDE", "frFR", "koKR", "ruRU", "zhCN", "zhTW" }) do
+		for _, pad in ipairs({ false, true }) do
+			for _, height in ipairs({ 720, 1080, 1440 }) do
+				local options = { gamepad = pad, locale = locale, height = height, set = { ["bags.on"] = false } }
+				local T, client = start(options)
+				options.gamepad = not pad
+				client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
+				client:settle()
+				local title
+				for _, card in ipairs(T.Notify.Holder().children) do if card.entry and card.entry.kind == "reload" then title = card.title end end
+				local room = title:GetWidth()
+				title:SetWidth(0)
+				local wide = title:GetStringWidth()
+				assert(wide <= room, ("%s at %d: %s takes %d of %d"):format(locale, height, title.text, wide, room))
+				noErrors(client)
+			end
+		end
+	end
+end)
+
+test("our bars stay ours for the session when a controller comes later", function()
 	local options = {}
-	local T, client = start(options)
-	local said
-	client.env.print = function(text) said = text end
-	client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
-	equal(#T.Notify.List(), 0)
+	local T = start(options)
 	options.gamepad = true
-	client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
-	equal(#T.Notify.List(), 1)
-	equal(T.Notify.List()[1].kind, "reload")
-	equal(T.Notify.List()[1].text:find("/reload") ~= nil, true)
-	client:event("INPUT_DEVICE_INTERFACE_TRANSITION")
-	equal(#T.Notify.List(), 1, "once a session")
-	equal(said, nil, "a card, not a chat line")
-	noErrors(client)
+	equal(T.Bars.Wanted(), true)
 end)
 
 test("what the player moved in Edit Mode stays there", function()
@@ -917,4 +995,92 @@ test("a bar for fights shows after a reload in a fight", function()
 		equal(T.Bars.List[2].alpha or 1, fighting and 1 or 0)
 		noErrors(client)
 	end
+end)
+
+-- ---------------------------------------------------------------------------
+-- Shapes of the shared parts, for the game's round and square controller buttons
+-- ---------------------------------------------------------------------------
+
+-- A button from the game's ActionButtonTemplate that nobody has dressed yet.
+local UNDRESSED = { set = { ["bars.on"] = false } }
+local function newGameButton(client)
+	return client.env.PetActionButton1
+end
+
+local function isDisc(path) return path:find("Circle") ~= nil end
+
+test("a round button gets a disc for ground, hover, press and cooldown", function()
+	local T, client = start(UNDRESSED)
+	local button = newGameButton(client)
+	local tile = T.Bars.Tile(button, "round", "nightRaised", 1)
+	local mask = T.Bars.Picture(button, "round", 1)
+	for _, texture in ipairs({ tile, mask, button.Flash, button:GetHighlightTexture(), button:GetPushedTexture() }) do
+		equal(isDisc(texture:GetTexture()), true)
+	end
+	for _, key in ipairs({ "cooldown", "chargeCooldown", "lossOfControlCooldown" }) do equal(isDisc(button[key].swipe), true, key) end
+	equal(button.icon.mask, mask)
+	equal(tile.painted[1], (T.Theme.Color("nightRaised")))
+	noErrors(client)
+end)
+
+test("the inset leaves the same edge around every part, also after the ring has its scale", function()
+	for _, shape in ipairs({ "round", "square" }) do
+		local T, client = start(UNDRESSED)
+		local button = newGameButton(client)
+		shape = shape == "round" and shape or nil
+		local tile = T.Bars.Tile(button, shape, nil, 1)
+		local mask = T.Bars.Picture(button, shape, 1)
+		local checked = button:GetCheckedTexture()
+		if shape then T.Bars.RoundRing(checked, 28, 2) else T.Bars.Ring(checked, 28, 2) end
+		local l, b, r, t = button:rect()
+		for i, part in ipairs({ tile, mask, button.icon, button.Flash, checked, button:GetHighlightTexture(), button:GetPushedTexture() }) do
+			local pl, pb, pr, pt = part:rect()
+			near(pl - l, 1, 1e-6, i) near(pb - b, 1, 1e-6, i) near(r - pr, 1, 1e-6, i) near(t - pt, 1, 1e-6, i)
+		end
+		equal(tile.painted[1], (T.Theme.Color("pictureSlot")), "no role")
+		if not shape then
+			equal(button:GetHighlightTexture():GetTexture(), T.Media.IconShape)
+			equal(mask:GetTexture(), T.Media.IconShape)
+			equal(button.cooldown.swipe, T.Media.IconShape)
+		end
+		noErrors(client)
+	end
+end)
+
+test("what a hook repeats makes no parts, writes no fields and never calls the button's own setters", function()
+	local T, client = start(UNDRESSED)
+	local button = newGameButton(client)
+	T.Bars.Picture(button, "round", 1)
+	local parts, had = #client.widgets, {}
+	for key in pairs(button) do had[key] = true end
+	-- These may give the picture another parent, which the game can refuse in combat.
+	for _, name in ipairs({ "SetHighlightTexture", "SetPushedTexture" }) do button[name] = function() error(name) end end
+	button:GetHighlightTexture():SetAtlas("GameHighlight")
+	client.combat = true
+	for _, shape in ipairs({ "round", "square" }) do
+		shape = shape == "round" and shape or nil
+		T.Bars.Hover(button, shape, 1)
+		T.Bars.Sweep(button.cooldown, shape, 0, 0, 0, 0.65)
+		equal(isDisc(button:GetHighlightTexture():GetTexture()), shape ~= nil)
+		equal(isDisc(button.cooldown.swipe), shape ~= nil)
+	end
+	T.Bars.RoundRing(button:GetCheckedTexture(), 28, 2)
+	equal(#client.widgets, parts)
+	local own = { rect = true, version = true, l = true, b = true, r = true, t = true, measuring = true }
+	for key in pairs(button) do assert(had[key] or own[key], "new field " .. tostring(key)) end
+	noErrors(client)
+end)
+
+test("the look of our own bars did not change", function()
+	local T, client = start()
+	local button = T.Bars.List[1].buttons[1]
+	equal(button:GetHighlightTexture():GetTexture(), T.Media.IconShape)
+	equal(button.cooldown.swipe, T.Media.IconShape)
+	equal(button.icon.mask.texture, T.Media.IconShape)
+	local l, b, r, t = button:rect()
+	for _, part in ipairs({ button:GetHighlightTexture(), button:GetPushedTexture(), button:GetCheckedTexture(), button.Flash }) do
+		local pl, pb, pr, pt = part:rect()
+		near(pl, l, 1e-6) near(pb, b, 1e-6) near(pr, r, 1e-6) near(pt, t, 1e-6)
+	end
+	noErrors(client)
 end)

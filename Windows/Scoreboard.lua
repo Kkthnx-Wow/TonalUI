@@ -56,6 +56,8 @@ local function dressRow(row)
 	local tint = row.backgroundCenter
 	Media.Round(tint, ROW)
 	tint:SetTexCoord(0, 1, 0, 1)
+	-- Stays, because the game colors it with three values only.
+	tint:SetAlpha(TINT)
 	tint:ClearAllPoints()
 	tint:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -SPACE / tint:GetScale())
 	tint:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT")
@@ -85,8 +87,6 @@ local function refreshRow(_, row)
 	if not rows[row] then
 		dressRow(row)
 	end
-	-- The game colors it with three values, which makes it solid again.
-	row.backgroundCenter:SetAlpha(TINT)
 	for _, cell in ipairs(row.cells) do
 		if not cells[cell] then
 			dressCell(cell)

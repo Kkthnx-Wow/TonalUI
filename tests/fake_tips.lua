@@ -17,7 +17,8 @@ return function(Fake, client, env)
 			if Fake.reveal(env.UnitGUID(token)) == Fake.reveal(guid) then return client.units[token].hidden and Fake.hide(token) or token end
 		end
 	end
-	env.GetGuildInfo = function(token) local u = client.units[token]; return u and u.guild end
+	env.GetGuildInfo = function(token) local u = client.units[token]; if u and u.hideRank then return u.guild, Fake.hide(u.rank), Fake.hide(1) end return u and u.guild, u and u.rank, u and 1 end
+	env.CHAT_FLAG_AFK, env.CHAT_FLAG_DND = "<AFK>", "<DND>"
 
 	for _, name in ipairs({ "GameTooltipHeaderText", "GameTooltipText", "GameTooltipTextSmall" }) do
 		local font = env.UIParent:CreateFontString()
@@ -70,7 +71,18 @@ return function(Fake, client, env)
 				line:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -10 - (i - 1) * 16)
 			end
 		end
-		function tip:AddDoubleLine(a, b, ...) self:AddLine(check(a) .. " | " .. check(b), ...) end
+		-- values: the colors of what stands at the right.
+		function tip:AddDoubleLine(a, b, r, g, b2, ...)
+			self:AddLine(check(a) .. " | " .. check(b), r, g, b2)
+			self.values = self.values or {}
+			self.values[#self.lines] = { ... }
+		end
+		-- It says something only for a kind of link the game knows.
+		function tip:SetHyperlink(link)
+			assert(link:find("^%a+:") and not link:find("^player") and not link:find("^channel") and not link:find("^addon"), "no tooltip for " .. link)
+			self.lines = {}
+			self:AddLine("Tooltip of " .. link)
+		end
 		local show = tip.Show
 		function tip:Show()
 			for i, line in pairs(self.strings) do line:SetShown(i <= #self.lines) end
@@ -81,6 +93,11 @@ return function(Fake, client, env)
 	end
 	local tip = tooltip("GameTooltip")
 	for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefTooltip" }) do tooltip(name) end
+	-- That of the page where a controller changes its bars (Blizzard_GamepadActionBars/ActionBarEditFrame.xml:145).
+	-- The page itself is in fake_padwheel.lua, with all its parts, so its place here has no name.
+	local edit = env.CreateFrame("Frame", nil, env.UIParent)
+	edit:Hide()
+	tooltip("GamepadActionBarEditFrameActionTooltip", edit)
 	local header = env.CreateFrame("Frame", nil, env.ShoppingTooltip1)
 	header:SetSize(60, 20)
 	header:SetPoint("BOTTOMLEFT", env.ShoppingTooltip1, "TOPLEFT", 0, 0)

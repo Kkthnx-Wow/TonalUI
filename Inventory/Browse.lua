@@ -11,7 +11,7 @@ local _, T = ...
 
 local L, HUD, Controls, Theme, Media, Size, Bars, dp = T.L, T.HUD, T.Controls, T.Theme, T.Media, T.Size, T.Bars, T.dp
 local ipairs, max, min, floor, sort, date = ipairs, math.max, math.min, math.floor, table.sort, date
-local CreateFrame = CreateFrame
+local CreateFrame = T.CreateFrame
 
 local Inventory = T.Inventory
 local Store, Records, Slot = Inventory.Store, Inventory.Records, Inventory.Slot
@@ -204,7 +204,11 @@ local function drawLines(self, offset)
 			end
 		end
 	end
-	for i = used + 1, #tiles do tiles[i]:Hide() end
+	for i = used + 1, #tiles do
+		tiles[i]:Hide()
+		-- Without a place the right stick of a controller never chooses it.
+		tiles[i]:ClearAllPoints()
+	end
 	for i = named + 1, #headings do headings[i]:Hide() end
 end
 
@@ -376,6 +380,7 @@ local function build()
 		if frame:IsShown() then Browse.Fill() end
 	end
 	frame:SetScript("OnShow", Browse.Fill)
+	T.Steer.Add(frame, { scroll = area })
 	T.Listen("RecordsChanged", again)
 	-- Loaded items come in on many frames in a row.
 	local waiting = false

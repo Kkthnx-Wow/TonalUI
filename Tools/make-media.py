@@ -21,14 +21,17 @@ FONTS, SHAPES, LICENSES = (ROOT / "Media" / name for name in ("Fonts", "Shapes",
 
 ICONS = """account_circle chevron_left checkroom monitoring pets handshake logout power_settings_new code add apps map toolbar arrow_back arrow_downward arrow_drop_down arrow_forward arrow_upward assignment auto_stories back_hand backpack bedtime cardiology chat check
 chevron_right close collections_bookmark content_copy crown dark_mode delete diamond do_not_disturb_on edit extension flag grid_view group groups handyman help
-history_edu home hourglass_top info keyboard keyboard_arrow_down keyboard_arrow_up location_on location_searching lock mail menu menu_book more_vert music_note
+history_edu home hourglass_top info keyboard keyboard_arrow_down keyboard_arrow_up light_mode location_on location_searching lock mail menu menu_book more_vert music_note
 notifications open_with paid palette person refresh remove search sentiment_dissatisfied sentiment_neutral sentiment_satisfied settings shield shopping_cart skull sort zoom_in zoom_out undo redo restart_alt star
-swords tune volume_up wifi""".split()
+swords tune volume_up wifi
+sports_esports change_history circle square my_location beenhere location_off""".split()
 
 # Radii in pixels. A file is exactly two corners wide, because the game shrinks the corners of one that is larger
 # than the place it is drawn in. Files have to be a power of two. Anything between uses the next larger one, scaled down.
 RADII = [4, 8, 16, 32, 64]
 RING_WIDTHS = [1, 2, 3, 4, 6]
+# More lines for Media.NearRing alone. Among the others they would change every ring that Media.Ring picks.
+NEAR_WIDTHS = [5]
 OVERSAMPLE = 8
 
 
@@ -73,6 +76,17 @@ def shape(radius, ring=0, size=None):
         inset = ring * OVERSAMPLE
         draw.rounded_rectangle((inset, inset, edge - inset, edge - inset), max(0, radius - ring) * OVERSAMPLE, fill=0)
     return big.resize((size, size), Image.BOX)
+
+
+def corners():
+    for old in (*SHAPES.glob("Round*.tga"), *SHAPES.glob("Ring*.tga")):
+        old.unlink()
+    for radius in RADII:
+        save(shape(radius), SHAPES / f"Round{radius}.tga")
+        for width in RING_WIDTHS + NEAR_WIDTHS:
+            # Theme/Media.lua takes no wider line, because of CLEAR there.
+            if width <= radius - 3:
+                save(shape(radius, width), SHAPES / f"Ring{radius}-{width}.tga")
 
 
 def window_shapes():
@@ -150,6 +164,22 @@ def coins():
         big.convert("RGBa").resize((32, 32), Image.BOX).convert("RGBA").save(SHAPES / f"Coin-{name}.tga", format="TGA", compression=None)
 
 
+def fade():
+    """A mask for pictures without an edge: full in the middle, nothing at the border."""
+    def soft(at, near, far):
+        t = max(0.0, min(1.0, min(at / near, (1 - at) / far)))
+        return t * t * (3 - 2 * t)
+    wide, high = 128, 256
+    mask = Image.new("L", (wide, high))
+    mask.putdata([round(255 * soft((x + 0.5) / wide - 0.5 / wide, 0.3, 0.3) * soft((y + 0.5) / high - 0.5 / high, 0.25, 0.2)) for y in range(high) for x in range(wide)])
+    # Exactly nothing on the outermost pixels, so that the edge never shows.
+    for x in range(wide):
+        mask.putpixel((x, 0), 0), mask.putpixel((x, high - 1), 0)
+    for y in range(high):
+        mask.putpixel((0, y), 0), mask.putpixel((wide - 1, y), 0)
+    save(mask, SHAPES / "Fade.tga")
+
+
 def main(source):
     for folder in (FONTS, SHAPES, LICENSES):
         folder.mkdir(parents=True, exist_ok=True)
@@ -173,13 +203,8 @@ def main(source):
         narrow(font)
         font.save(FONTS / f"Icons-{name}.ttf")
 
-    for old in (*SHAPES.glob("Round*.tga"), *SHAPES.glob("Ring*.tga")):
-        old.unlink()
-    for radius in RADII:
-        save(shape(radius), SHAPES / f"Round{radius}.tga")
-        for width in RING_WIDTHS:
-            if width < radius:
-                save(shape(radius, width), SHAPES / f"Ring{radius}-{width}.tga")
+    corners()
+    fade()
     # Icons are 28 dp with corners of 4. The whole picture is stretched over the icon.
     save(shape(9, size=64), SHAPES / "IconShape.tga")
     # The map is 200 dp with corners of 16. This is stretched over it at every size.
@@ -219,7 +244,8 @@ def main(source):
     lines = ["-- Made by Tools/make-media.py. Do not edit.", "local _, T = ...", "", "T.IconData = {"]
     for icon, point in sorted(points.items()):
         lines.append(f'\t{icon} = "' + "".join(f"\\{byte}" for byte in chr(point).encode("utf-8")) + '",')
-    lines += ["}", "T.ShapeData = {", "\tradii = { " + ", ".join(map(str, RADII)) + " },", "\trings = { " + ", ".join(map(str, RING_WIDTHS)) + " },", "}", ""]
+    lines += ["}", "T.ShapeData = {", "\tradii = { " + ", ".join(map(str, RADII)) + " },", "\trings = { " + ", ".join(map(str, RING_WIDTHS)) + " },",
+              "\tnear = { " + ", ".join(map(str, NEAR_WIDTHS)) + " },", "}", ""]
     (ROOT / "Theme" / "IconData.lua").write_text("\n".join(lines), newline="\n")
 
 

@@ -19,6 +19,9 @@ HUD.Root = root
 -- In dp: how wide the cards of player and target are, and those of the party. Their castbars and
 -- rows of auras end where they do.
 HUD.CARD, HUD.PARTY = 264, 200
+-- These come many times a second in a fight and change no color: class, side, who tapped a creature and
+-- threat have events of their own.
+HUD.ONLY_HEALTH = { UNIT_HEALTH = true, UNIT_HEAL_PREDICTION = true, UNIT_ABSORB_AMOUNT_CHANGED = true, UNIT_HEAL_ABSORB_AMOUNT_CHANGED = true }
 
 -- ---------------------------------------------------------------------------
 -- Waiting for combat to end
@@ -90,9 +93,10 @@ local build
 -- What the options that need a reload were when the HUD was built.
 local built = {}
 
-function HUD.NeedsReload()
+-- only: ask for this option alone. except: for all but this one.
+function HUD.NeedsReload(only, except)
 	for key, value in pairs(built) do
-		if T.Settings.Get(key) ~= value then
+		if key ~= except and (not only or key == only) and T.Settings.Get(key) ~= value then
 			return true
 		end
 	end
@@ -207,7 +211,7 @@ end
 
 T.Listen("SettingChanged", function(key)
 	if started and T.Options.Get(key).hud then
-		if InCombatLockdown() and T.Window.IsOpen() then
+		if InCombatLockdown() and T.Window.IsOpen() and not T.Options.Get(key).live then
 			T.Controls.Snack(T.L["Applies when combat ends"])
 		end
 		HUD.WhenSafe(redraw)

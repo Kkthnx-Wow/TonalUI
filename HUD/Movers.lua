@@ -1,7 +1,8 @@
 --[[-----------------------------------------------------------------------------
 	Where the parts of the HUD are. Each part has a default place, and a profile
 	keeps the places that were changed, in dp from the nearest of nine points of the
-	screen. So they survive another resolution, UI size or screen shape.
+	screen. So they survive another resolution, UI size or screen shape. Those for a
+	controller are kept apart from those for the mouse.
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
@@ -12,6 +13,12 @@ local floor, max, min = math.floor, math.max, math.min
 
 local movers = {}
 HUD.Movers = movers
+
+-- Only HUD/Pad.lua has a part before this one, and nothing in that has a place. So no part with a place
+-- is built before it is known which places count.
+HUD.Part(function()
+	Settings.PlaceSet(T.Pad.On() and "pad." or "")
+end)
 
 -- Unlike T.dp this may give 0, because a saved place can be a fraction of a dp.
 local function pixels(n)
@@ -132,6 +139,7 @@ local function placeAll()
 	end
 end
 
+-- Only the places that count now: those for the other way to play stay.
 function HUD.ResetPlaces()
 	for _, mover in ipairs(movers) do
 		Settings.SetPosition(mover.id, nil)

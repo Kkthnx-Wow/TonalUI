@@ -5,6 +5,7 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Controls, dp = T.Controls, T.dp
 local ceil, floor, max = math.ceil, math.floor, math.max
 

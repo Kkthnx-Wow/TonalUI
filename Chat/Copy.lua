@@ -5,9 +5,10 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local Chat, Controls, Size, Media, L, dp, dpEven = T.Chat, T.Controls, T.Size, T.Media, T.L, T.dp, T.dpEven
 local ceil, concat, hooksecurefunc, issecretvalue, type = math.ceil, table.concat, hooksecurefunc, issecretvalue, type
-local min = math.min
+local min, Get = math.min, T.Settings.Get
 
 -- In dp.
 local WIDTH, HEIGHT, PAD = 600, 440, 24
@@ -91,6 +92,9 @@ local function build()
 		end
 	end)
 	UISpecialFrames[#UISpecialFrames + 1] = "TonalUIChatCopy"
+	T.Steer.Box(box, window.area, 4)
+	T.Steer.Box(window.line, window.line, 4)
+	T.Steer.Add(window, { scroll = window.area })
 	Size.Bind(window, fit)
 end
 
@@ -165,47 +169,88 @@ local function isAddress(word)
 	return host ~= nil and ENDINGS[host:match("%a+$"):lower()] and (rest == "" or rest:find("^[/:%?]") ~= nil) or false
 end
 
+-- Whether the words of the player are looked for in this line, and whether one was found.
+local marking, found = false, false
+-- The code of the color that the text has at this place, or nil.
+local around
+
+-- A part in a color of its own. The color around it is closed before and opened again after it: nothing
+-- says whether |r gives back the color that was there before, and so it does not matter.
+local function apart(part)
+	return around and "|r" .. part .. around or part
+end
+
 local function linkWord(bar, word)
 	-- Behind a bar stands one of the game's codes.
 	if bar ~= "" then
+		if word:find("^r") then
+			around = nil
+		else
+			local code = word:match("^c%x%x%x%x%x%x%x%x") or word:match("^cn[^:]*:")
+			around = code and "|" .. code or around
+		end
 		return nil
 	end
 	local before, address = word:match("^([%(%[<\"']*)(.-)$")
 	local after = address:match("[%.,;:!%?%)%]>\"']*$")
 	address = address:sub(1, #address - #after)
 	if isAddress(address) then
-		return before .. "|cff" .. T.Color.ToHex(T.Theme.Color("nightPrimary")):sub(2) .. "|H" .. LINK .. address .. "|h" .. address .. "|h|r" .. after
+		return before .. apart("|cff" .. T.Color.ToHex(T.Theme.Color("nightPrimary")):sub(2) .. "|H" .. LINK .. address .. "|h" .. address .. "|h|r") .. after
 	end
+	local marked = marking and Chat.MarkWords(word, apart)
+	found = found or marked and true or false
+	return marked or nil
 end
 
--- The text with links in place of web addresses. What already is a link stays.
-local function linkAddresses(text)
+-- The text with links in place of web addresses. What already is a link stays, except that short gives
+-- a channel its short name. The one place where a line is changed: a second one would look for the
+-- text as the game wrote it, and no longer find it.
+local function rewrite(text, short)
 	local out, at = {}, 1
+	around = nil
 	while true do
-		local first, last = text:find("|H.-|h.-|h", at)
+		local first, last, link, words = text:find("|H(.-)|h(.-)|h", at)
 		out[#out + 1] = text:sub(at, (first or 0) - 1):gsub("(|?)([^%s|]+)", linkWord)
 		if not first then
 			return concat(out)
 		end
-		out[#out + 1] = text:sub(first, last)
+		local name = short and Chat.ShortName(link, words)
+		out[#out + 1] = name and "|H" .. link .. "|h" .. name .. "|h" or text:sub(first, last)
 		at = last + 1
 	end
 end
-Chat.LinkAddresses = linkAddresses
+Chat.LinkAddresses = rewrite
+
+-- What is looked for in the window, and what takes its place. Kept here, so that a line needs no new functions.
+local old, new
+
+local function isOld(stored)
+	return not issecretvalue(stored) and stored == old
+end
+
+local function renew(_, ...)
+	return new, ...
+end
 
 -- Runs after the game has stored the message, and has the window change what it stored. That
 -- way none of our code runs while the game still works on the message.
-local function onMessage(frame, text)
-	if issecretvalue(text) or type(text) ~= "string" or not text:find("%w%.%a") then
+local function onMessage(frame, text, _, _, _, _, _, _, event, args)
+	if issecretvalue(text) or type(text) ~= "string" then
 		return
 	end
-	local linked = linkAddresses(text)
-	if linked ~= text then
-		frame:TransformMessages(function(stored)
-			return not issecretvalue(stored) and stored == text
-		end, function(_, ...)
-			return linked, ...
-		end)
+	local short = Get("chat.short") and text:find("|Hchannel:", 1, true)
+	marking, found = Chat.MayMention(text, event, args), false
+	if not short and not marking and not text:find("%w%.%a") then
+		return
+	end
+	old, new = text, rewrite(text, short)
+	-- Outside of a new line Chat.LinkAddresses only links.
+	marking = false
+	if new ~= old then
+		frame:TransformMessages(isOld, renew)
+	end
+	if found then
+		Chat.Mentioned(frame)
 	end
 end
 

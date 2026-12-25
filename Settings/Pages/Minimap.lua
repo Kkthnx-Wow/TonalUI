@@ -18,7 +18,7 @@ T.Pages.Register({
 	build = function(page, column)
 		Layout.Options(page, column, L["Show"], { "map.on" })
 		Layout.Reload(page, column)
-		Layout.Options(page, column, L["Map"], { "map.size", "map.shape", "map.coords" })
+		Layout.Options(page, column, L["Map"], { "map.size", "map.shape", "map.coords", "map.day" })
 		Layout.Options(page, column, L["Buttons"], { "map.tray" })
 	end,
 	refresh = Layout.RefreshReload,

@@ -7,8 +7,9 @@
 
 local _, T = ...
 
+local CreateFrame = T.CreateFrame
 local HUD, Bars, Controls, Media, Theme, Size = T.HUD, T.Bars, T.Controls, T.Media, T.Theme, T.Size
-local ipairs, pairs, abs, max, hooksecurefunc, CreateFrame = ipairs, pairs, math.abs, math.max, hooksecurefunc, CreateFrame
+local ipairs, pairs, abs, floor, max, hooksecurefunc, CreateFrame = ipairs, pairs, math.abs, math.floor, math.max, hooksecurefunc, CreateFrame
 local issecretvalue, select = issecretvalue, select
 
 local Look = {}
@@ -44,10 +45,13 @@ function Look.Hide(frame, keep)
 	end
 end
 
--- The same for the frames inside it, such as those that only hold a line.
+-- The same for the frames inside it, such as those that only hold a line. The sign of a controller stays: Hints
+-- puts ours in its place, unless the player wants those of the game.
 function Look.HideInside(frame)
 	for _, child in ipairs({ frame:GetChildren() }) do
-		Look.Hide(child)
+		if not child.mappedButtonKey then
+			Look.Hide(child)
+		end
 	end
 end
 
@@ -257,10 +261,10 @@ function Look.SizeOf(text)
 	return size and size > 0 and size or 12
 end
 
--- The client can hand the name of a picture back in another case.
+-- The client can hand the name of a picture back in another case. A hidden name counts as another picture.
 function Look.Shows(texture, atlas)
 	local name = texture:GetAtlas()
-	return name ~= nil and name:lower() == atlas:lower()
+	return not issecretvalue(name) and name ~= nil and name:lower() == atlas:lower()
 end
 
 -- What each slot of the game's bags and bank gets: a ring while the pointer is on the button of
@@ -356,13 +360,115 @@ end
 -- Whole controls
 -- ---------------------------------------------------------------------------
 
+-- Sizes in dp grow with our scale, a window of the game does not: at 1.4 the question of a film, 84
+-- high, was almost a pill. So the corners stay what they are at our normal scale.
+local function corner(radius)
+	return radius / T.Settings.Get("size.scale")
+end
+
+-- The shadow at level 3 as in Controls.Elevate: its smallest size, and its corners at full size.
+local SHADOW, SHADOW_ROUND = 0.66, 28
+
+-- Runs before the shape and the shadow draw themselves again, because the card was bound first.
+local function fitCard(card)
+	local radius = corner(card.radius)
+	card.shape.radius = radius
+	card.shadow.size = max(SHADOW, radius / SHADOW_ROUND)
+end
+
+-- Runs after fitCard, because the card was bound first. Like the corners, the line does not grow with our scale.
+local function fitFocus(ring)
+	ring.radius = ring.card.shape.radius
+	Media.NearRing(ring, T.dp(ring.radius), T.dp(corner(RING)))
+end
+
+-- The game draws the frame of its questions below everything (DialogFrameGlowTemplate). Ours lies on the
+-- edge of the card, so it has to lie above it. The game may move the question higher, which can take the glow
+-- along and leaves only its level too low. The glow of the map lies above its window and stays there.
+local function raiseFocus(layer)
+	local glow, window = layer:GetParent():GetFrameStrata(), layer.window
+	local strata, level = window:GetFrameStrata(), window:GetFrameLevel()
+	if glow == "BACKGROUND" or glow == strata and layer:GetFrameLevel() <= level then
+		layer:SetFrameStrata(strata)
+		layer:SetFrameLevel(level + 1)
+	end
+end
+
+local focused = {}
+
+-- A ring along our card in place of the game's frame. It hangs on that frame, so the game shows it, hides
+-- it and gives it the opacity that the player chose. The line is that of a focused text field in Material;
+-- for a whole window the width is UNCONFIRMED, because the pinned sources name none.
+-- Returns the frame that holds the ring, or nil without a controller: the game never shows its frame then.
+function Look.FocusFrame(glow, card, window)
+	if focused[glow] or not T.Pad.On() then
+		return focused[glow]
+	end
+	Look.Hide(glow)
+	local layer = HUD.Layer(glow)
+	focused[glow] = layer
+	layer:SetAllPoints(card)
+	layer:SetFrameLevel(glow:GetFrameLevel())
+	layer.window = window
+	local ring = layer:CreateTexture(nil, "BORDER")
+	ring:SetAllPoints(layer)
+	ring.card, ring.role = card, "nightPrimary"
+	Size.Bind(ring, fitFocus)
+	Theme.Bind(ring, paintTexture)
+	layer.ring = ring
+	layer:SetScript("OnShow", raiseFocus)
+	raiseFocus(layer)
+	return layer
+end
+
+-- Finds the game's frame around the window that the controller is in (FocusEffects.lua:100). The window of the
+-- master looter has a second one, which shows all the time with a controller (GroupLootFrame.lua:833). It
+-- would say that this window is chosen, so only its picture goes.
+local function focusWindow(window, card, spot)
+	local root = window.FocusFrameParent and window[window.FocusFrameParent] or window
+	local glow, second = root.FrameGlow, window.HighlightFrame
+	if glow and glow.GlowTexture then
+		Look.FocusFrame(glow, card, spot)
+	end
+	if second and second.GlowTexture then
+		Look.Hide(second)
+	end
+end
+
 -- The card behind a window, with its shadow. parent: where it hangs, if not on the window.
 function Look.Card(window, radius, parent, role)
 	local card = HUD.Layer(parent or window)
 	card:SetAllPoints(window)
 	card:SetFrameLevel(max(0, window:GetFrameLevel() - 1))
-	HUD.Backdrop(card, radius, 3, role or "night")
+	card.radius, card.shape = radius, Controls.Shape(card, role or "night", corner(radius))
+	HUD.Veil(card.shape)
+	card.shadow = Controls.Elevate(card, 3, corner(radius))
+	card.fit = fitCard
+	focusWindow(window, card, window)
+	-- window may be a frame of ours in the window itself, where the card has other sides.
+	if parent and window:GetParent() == parent then
+		focusWindow(parent, card, window)
+	end
 	return card
+end
+
+-- Buttons without scripts of their own, see OnUse.
+local bare = {}
+
+-- Runs fn(button) when a button of the game can be used again or no longer. Where the button has no script for that,
+-- ours would be the only one. The game reads it when it puts the sign of a controller on the button
+-- (GS/FrameReformUtility.lua:45-46) and goes on to what only it may do, such as destroying an item. So there we
+-- follow the three functions that switch it.
+function Look.OnUse(button, fn)
+	if not bare[button] and button:GetScript("OnEnable") and button:GetScript("OnDisable") then
+		button:HookScript("OnEnable", fn)
+		button:HookScript("OnDisable", fn)
+	else
+		bare[button] = true
+		hooksecurefunc(button, "Enable", fn)
+		hooksecurefunc(button, "Disable", fn)
+		hooksecurefunc(button, "SetEnabled", fn)
+	end
 end
 
 local looks = {}
@@ -374,8 +480,7 @@ end
 -- Fades one part of a button while it cannot be used.
 local function follow(button, part)
 	looks[button] = part
-	button:HookScript("OnEnable", dim)
-	button:HookScript("OnDisable", dim)
+	Look.OnUse(button, dim)
 	dim(button)
 end
 
@@ -399,18 +504,32 @@ local function ground(button)
 	Controls.Paint(looks[button], usable and grounds[button] or "onNight", usable and 1 or Controls.DisabledContainer)
 end
 
--- A button with words. size: that of the words.
-function Look.Button(button, role, words, size)
+-- The role of its ground, or nil for a button that is not ours.
+function Look.GroundOf(button)
+	return grounds[button]
+end
+
+-- For a button whose scripts the game set again after us, which may have taken ours off. The functions of a button
+-- without scripts are still followed.
+function Look.Rehook(button)
+	if grounds[button] and not bare[button] then
+		button:HookScript("OnEnable", ground)
+		button:HookScript("OnDisable", ground)
+	end
+end
+
+-- A button with words. size: that of the words. around: what its ground covers, if not the button.
+function Look.Button(button, role, words, size, around)
 	local shape = looks[button]
 	if not shape then
 		local radius = button:GetHeight() / 2
 		Look.Hide(button)
 		shape = Look.Shape(button, role, radius)
-		faces[button] = Look.Light(button, radius)
+		shape:SetAllPoints(around or button)
+		faces[button] = Look.Light(button, radius, around)
 		Look.Press(button, faces[button])
 		looks[button] = shape
-		button:HookScript("OnEnable", ground)
-		button:HookScript("OnDisable", ground)
+		Look.OnUse(button, ground)
 	end
 	grounds[button] = role
 	ground(button)
@@ -419,6 +538,26 @@ function Look.Button(button, role, words, size)
 	button:SetNormalFontObject(Look.Font(words, size))
 	button:SetHighlightFontObject(Look.Font(words, size))
 	button:SetDisabledFontObject(Look.Font("nightFaint", size))
+end
+
+-- Shares a row between two buttons with words, so that both have the same air around theirs. Only right once the
+-- fonts are read, so it is done again whenever the window opens.
+function Look.Share(left, right, room)
+	local more = left:GetFontString():GetStringWidth() - right:GetFontString():GetStringWidth()
+	local wide = floor((room + more) / 2 + 0.5)
+	left:SetWidth(wide)
+	right:SetWidth(room - wide)
+end
+
+-- The button of the talents and of the legacy tree, 164 wide. With a controller a sign stands beside its words, which
+-- did not fit in French and Russian.
+function Look.Apply(button)
+	Look.Button(button, "nightPrimary", "night", 12)
+	-- The yellow light around it says the same as its color.
+	Look.HideInside(button)
+	if T.Pad.On() then
+		button:SetWidth(200)
+	end
 end
 
 -- Whole pictures: a line as thick as its corner fills a stretched one. Their box is 18 of 20.
@@ -433,16 +572,39 @@ function Look.DrawBox(box, button, role, file)
 end
 
 -- A box to tick, with its label. Ticked it is filled, with the tick cut out.
-function Look.Check(button)
+-- label: its words, when they are not on the box itself.
+function Look.Check(button, label)
+	label = label or button.Label
 	for _, box in ipairs({ button:GetNormalTexture(), button:GetPushedTexture() }) do
 		Look.DrawBox(box, button, "onNightVariant", Media.MenuBox)
 	end
 	Look.DrawBox(button:GetCheckedTexture(), button, "nightPrimary", Media.MenuTicked)
 	Look.DrawBox(button:GetDisabledCheckedTexture(), button, "nightFaint", Media.MenuTicked)
-	if button.Label then
-		Look.Face(button.Label)
-		Look.Calm(button.Label)
+	if label then
+		Look.Face(label)
+		Look.Calm(label)
 	end
+end
+
+local function dimBox(button)
+	local alpha = button:IsEnabled() and 1 or DISABLED
+	button:GetNormalTexture():SetAlpha(alpha)
+	button:GetCheckedTexture():SetAlpha(alpha)
+end
+
+-- The same with a round light under the pointer, for a box that can be out of use without a tick.
+-- The light is as high as the game's button: Material's 40 is more than a row of the game has.
+function Look.Tick(button, label)
+	Look.Check(button, label)
+	local light, radius = button:GetHighlightTexture(), button:GetHeight() / 2
+	if light then
+		Look.Relight(light, radius, button)
+	else
+		-- SettingsCheckboxTemplate has none.
+		Look.Light(button, radius)
+	end
+	Look.OnUse(button, dimBox)
+	dimBox(button)
 end
 
 local rings = {}
@@ -460,18 +622,22 @@ function Look.FocusRing(box, radius, around)
 	local ring = Look.Shape(box, "nightPrimary", radius, "BORDER")
 	Media.Ring(ring, radius, RING)
 	ring:SetAllPoints(around or box)
-	ring:SetShown(box:HasFocus())
+	-- HasFocus() can answer with a secret value (seen in the game 2026-12-24), so the two events tell.
+	local focus = box:HasFocus()
+	ring:SetShown(not issecretvalue(focus) and focus)
 	rings[box] = ring
 	box:HookScript("OnEditFocusGained", showRing)
 	box:HookScript("OnEditFocusLost", hideRing)
 end
 
--- A box to write in. left, right: how far our shape reaches past it.
-function Look.Field(box, left, right)
+-- A box to write in. left, right: how far our shape reaches past it. reach: above and below, 4
+-- when not given.
+function Look.Field(box, left, right, reach)
+	reach = reach or 4
 	Look.Hide(box)
 	local spot = CreateFrame("Frame", nil, box)
-	spot:SetPoint("TOPLEFT", -left, 4)
-	spot:SetPoint("BOTTOMRIGHT", right, -4)
+	spot:SetPoint("TOPLEFT", -left, reach)
+	spot:SetPoint("BOTTOMRIGHT", right, -reach)
 	Look.Shape(box, "nightRaised", FIELD):SetAllPoints(spot)
 	Look.FocusRing(box, FIELD, spot)
 	Look.Face(box)
@@ -500,12 +666,191 @@ function Look.Search(box, high, size)
 	Look.IconButton(clear, "close", 14)
 end
 
-function Look.Dropdown(button)
-	Look.Hide(button)
+local function colorMenu(button)
+	roles[button.Text] = button:IsEnabled() and "onNight" or "nightFaint"
+	paintWords(button.Text)
+end
+
+-- keep: a picture of the menu that says something, such as the name of a language.
+function Look.Dropdown(button, keep)
+	Look.Hide(button, keep)
 	Look.Shape(button, "nightRaised", FIELD)
 	Look.Press(button, Look.Light(button, FIELD))
 	Look.Words(button.Text, "onNight")
-	Look.Glyph(button, "arrow_drop_down", 18, "onNightVariant"):SetPoint("RIGHT", -4, 0)
+	local arrow = Look.Glyph(button, "arrow_drop_down", 18, "onNightVariant")
+	arrow:SetPoint("RIGHT", -4, 0)
+	-- The game colors the words of some menus again with every change of their state.
+	if button.OnButtonStateChanged then
+		hooksecurefunc(button, "OnButtonStateChanged", colorMenu)
+		colorMenu(button)
+		follow(button, arrow)
+	end
+end
+
+-- A menu with a button on each side that steps through it (Blizzard_Settings_Shared).
+function Look.StepMenu(control, keep)
+	Look.Dropdown(control.Dropdown, keep)
+	Look.IconButton(control.DecrementButton, "remove", 18)
+	Look.IconButton(control.IncrementButton, "add", 18)
+end
+
+-- The game's slider with an arrow on each side (MinimalSliderWithSteppersTemplate). It is 19 high,
+-- too low for Material's track of 16 and handle of 44. So both are smaller, as in the chat
+-- settings, and the track has no gap at the handle.
+local TRACK, HANDLE_W, HANDLE_H, STEPPER = 8, 4, 18, 20
+local STEP_TEXTS = { "LeftText", "RightText", "TopText", "MinText", "MaxText" }
+local sliders = {}
+
+local function refreshSteps(steps)
+	local parts, usable = sliders[steps], steps.Slider:IsEnabled()
+	steps.Slider.Thumb:SetAlpha(0)
+	Controls.Paint(parts.track, usable and "nightLine" or "onNight", usable and 1 or Controls.DisabledContainer)
+	Controls.Paint(parts.filled, usable and "nightPrimary" or "onNight", usable and 1 or DISABLED)
+	Controls.Paint(parts.handle, usable and "nightPrimary" or "onNight", usable and 1 or DISABLED)
+	for _, key in ipairs(STEP_TEXTS) do
+		local text = steps[key]
+		if text then
+			-- The game colors these through their vertices, which would tint our color.
+			text:SetVertexColor(1, 1, 1)
+			roles[text] = usable and "onNightVariant" or "nightFaint"
+			paintWords(text)
+		end
+	end
+end
+
+local function sliderPart(slider, role, radius, level)
+	local spot = CreateFrame("Frame", nil, slider)
+	local shape = Look.Shape(slider, role, radius, "ARTWORK", level)
+	shape:SetAllPoints(spot)
+	return shape, spot
+end
+
+local function stepper(button, icon)
+	Look.Hide(button)
+	local spot = CreateFrame("Frame", nil, button)
+	spot:SetSize(STEPPER, STEPPER)
+	spot:SetPoint("CENTER")
+	Look.Press(button, Look.Light(button, STEPPER / 2, spot))
+	-- The game fades the whole button at the ends of the slider.
+	Look.Glyph(button, icon, 18, "onNightVariant"):SetPoint("CENTER")
+end
+
+function Look.Steps(steps)
+	local slider, parts, spot = steps.Slider, {}, nil
+	local thumb = slider.Thumb
+	Look.Hide(slider)
+	parts.track, spot = sliderPart(slider, "nightLine", TRACK / 2, 1)
+	spot:SetHeight(TRACK)
+	spot:SetPoint("LEFT")
+	spot:SetPoint("RIGHT")
+	parts.filled, spot = sliderPart(slider, "nightPrimary", TRACK / 2, 2)
+	spot:SetHeight(TRACK)
+	spot:SetPoint("LEFT")
+	spot:SetPoint("RIGHT", thumb, "CENTER")
+	parts.handle, spot = sliderPart(slider, "nightPrimary", HANDLE_W / 2, 3)
+	spot:SetSize(HANDLE_W, HANDLE_H)
+	spot:SetPoint("CENTER", thumb, "CENTER")
+	stepper(steps.Back, "chevron_left")
+	stepper(steps.Forward, "chevron_right")
+	for _, key in ipairs(STEP_TEXTS) do
+		if steps[key] then
+			Look.Words(steps[key], "onNightVariant")
+		end
+	end
+	sliders[steps] = parts
+	hooksecurefunc(steps, "SetEnabled", refreshSteps)
+	refreshSteps(steps)
+end
+
+-- The game's small tab (MinimalTabTemplate). The open one stands on a pill, as in the other windows.
+local TAB = 22
+local pills = {}
+
+local function refreshTab(tab)
+	local open = Look.Shows(tab.Left, "Options_Tab_Active_Left")
+	pills[tab]:SetShown(open)
+	Look.Words(tab.Text, open and "onNight" or "onNightVariant", true)
+end
+
+function Look.Tab(tab)
+	Look.Hide(tab)
+	-- The words stand at the lower edge of the tab.
+	local spot = CreateFrame("Frame", nil, tab)
+	spot:SetPoint("BOTTOMLEFT", 2, 0)
+	spot:SetPoint("BOTTOMRIGHT", -2, 0)
+	spot:SetHeight(TAB)
+	pills[tab] = Look.Shape(tab, "nightContainer", TAB / 2)
+	pills[tab]:SetAllPoints(spot)
+	Look.Press(tab, Look.Light(tab, TAB / 2, spot))
+	hooksecurefunc(tab, "OnSelected", refreshTab)
+	tab:HookScript("OnEnter", refreshTab)
+	tab:HookScript("OnLeave", refreshTab)
+	refreshTab(tab)
+end
+
+-- The game's field with a color (ColorSwatchTemplate). The color is the player's, so it stays.
+local SWATCH = 18
+local swatches = {}
+
+local function refreshSwatch(swatch)
+	local r, g, b = swatch.Color:GetVertexColor()
+	swatches[swatch]:SetVertexColor(r, g, b)
+end
+
+function Look.Swatch(swatch)
+	Look.Hide(swatch)
+	local spot = CreateFrame("Frame", nil, swatch)
+	spot:SetSize(SWATCH, SWATCH)
+	spot:SetPoint("CENTER")
+	local color = swatch:CreateTexture(nil, "ARTWORK")
+	Media.Round(color, FIELD)
+	color:SetAllPoints(spot)
+	swatches[swatch] = color
+	-- A dark color would not show on a dark card without its edge.
+	local ring = Look.Shape(swatch, "onNightVariant", FIELD, "OVERLAY")
+	Media.Ring(ring, FIELD, 1)
+	ring:SetAllPoints(spot)
+	Look.Light(swatch, FIELD, spot)
+	for _, name in ipairs({ "SetColor", "SetColorRGB" }) do
+		if swatch[name] then
+			hooksecurefunc(swatch, name, refreshSwatch)
+		end
+	end
+	refreshSwatch(swatch)
+end
+
+-- A heading that opens and folds what is under it. open: whether it is open now. text: its words, if
+-- not in button.Text. ground, role: the colors of the heading and of its words.
+local folds = {}
+
+function Look.Fold(button, open, text, ground, role)
+	local sign = folds[button]
+	if not sign then
+		Look.Hide(button)
+		Look.Shape(button, ground or "nightRaised", 8)
+		Look.Press(button, Look.Light(button, 8))
+		sign = Look.Glyph(button, "keyboard_arrow_down", 18, "onNightVariant")
+		sign:SetPoint("RIGHT", -8, 0)
+		folds[button] = sign
+	end
+	Look.Words(text or button.Text, role or "onNight", true)
+	Look.SetIcon(sign, open and "keyboard_arrow_down" or "chevron_right")
+end
+
+-- The game's round help button (MainHelpPlateButton): 64 wide with a sign of 46. HELP is our light, as
+-- high as a close button.
+local HELP = 24
+
+function Look.Help(button)
+	-- The game lets these two pulse through their alpha, so they lose their picture instead.
+	button.BigIPulse:SetTexture(nil)
+	button.RingPulse:SetTexture(nil)
+	Look.Hide(button)
+	local spot = CreateFrame("Frame", nil, button)
+	spot:SetSize(HELP, HELP)
+	spot:SetPoint("CENTER")
+	Look.Press(button, Look.Light(button, HELP / 2, spot))
+	Look.Glyph(button, "help", 18, "onNightVariant"):SetPoint("CENTER")
 end
 
 function Look.ScrollBar(bar)
@@ -607,16 +952,17 @@ function Look.Segment(row, role, radius, gap, isFirst, isLast)
 end
 
 -- Every row of a list that the game reuses. first: called once for each, each: every time it
--- is filled, with what the game filled it with and the list.
+-- is filled, with what the game filled it with and the list. A row that fails is reported, and the
+-- others still get their look.
 function Look.List(box, first, each)
 	local known = {}
 	local function dress(row, data)
 		if not known[row] then
 			known[row] = true
-			first(row)
+			T.SafeCall(first, row)
 		end
 		if each then
-			each(row, data, box)
+			T.SafeCall(each, row, data, box)
 		end
 	end
 	box:ForEachFrame(function(row, data)

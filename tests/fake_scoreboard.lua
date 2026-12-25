@@ -15,13 +15,6 @@ return function(Fake, client, env)
 	local function named(frame, key, ...) frame[key] = atlas(frame, ...); return frame[key] end
 	local function press(parent, width, height) return client.windowButton(parent, nil, width, height) end
 
-	-- A row picture that turns solid when it gets a color of three values, as in the game.
-	local function solid(texture)
-		local color = texture.SetVertexColor
-		function texture:SetVertexColor(r, g, b, a) color(self, r, g, b, a or 1) end
-		return texture
-	end
-
 	-- ------------------------------------------------------------- the table
 	local free = { icon = {}, class = {}, name = {}, number = {} }
 	client.scoreCells = 0
@@ -121,7 +114,7 @@ return function(Fake, client, env)
 				row:SetPoint("TOPLEFT", 0, -(i - 1) * 16); row:SetPoint("RIGHT")
 				row.Backgrounds = {}
 				for j, key in ipairs({ "backgroundLeft", "backgroundRight", "backgroundCenter" }) do
-					row[key] = solid(atlas(row, "WorldStateFinalScore-Highlight", "BACKGROUND"))
+					row[key] = atlas(row, "WorldStateFinalScore-Highlight", "BACKGROUND")
 					row.Backgrounds[j] = row[key]
 				end
 				box.rows[i] = row
