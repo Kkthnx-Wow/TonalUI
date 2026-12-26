@@ -126,3 +126,12 @@ test("your own row covers the row behind it, below and above the list", function
 	end
 	equal(client.errors[1], nil)
 end)
+
+test("the rows show our class icons, also when a row is given to someone else", function()
+	local client = start()
+	local row = client:meter({ { "Kess", "1", 1, MAGE, "MAGE" } }).MinimizeContainer.ScrollBox.rows[1]
+	assert(row.Icon.Icon.texture:find("Classes\\MAGE-", 1, true), row.Icon.Icon.texture)
+	client:meter({ { "Kess", "1", 1, MAGE, "ROGUE" } })
+	assert(row.Icon.Icon.texture:find("Classes\\ROGUE-", 1, true), row.Icon.Icon.texture)
+	equal(client.errors[1], nil)
+end)

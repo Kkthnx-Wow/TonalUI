@@ -1,6 +1,6 @@
 -- The game's inspect window, built like Blizzard_InspectUI on Forever. The game loads it only when
 -- someone is inspected: client:inspect(page, data) loads it the first time, then shows the page.
--- data: { guild = name or nil, gear = { [slot id] = { icon, r, g, b } } }.
+-- data: { far = true when too far away to draw, guild = name or nil, gear = { [slot id] = { icon, r, g, b } } }.
 return function(Fake, client, env, options)
 	local GOLD = { 1, 0.82, 0 }
 	local function at(w, ...) w:SetPoint(...); return w end
@@ -33,7 +33,7 @@ return function(Fake, client, env, options)
 
 	local SLOTS = { "Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "Wrist", "Hands", "Waist", "Legs", "Feet", "Finger0", "Finger1", "Trinket0",
 		"Trinket1", "MainHand", "SecondaryHand", "Ranged" }
-	local gear, guild = {}, nil
+	local gear, guild, far = {}, nil, false
 
 	local function load()
 		local window = child(env.UIParent, "Frame", "InspectFrame", 338, 424)
@@ -178,6 +178,12 @@ return function(Fake, client, env, options)
 		dial.Background = at(picture(dial, "UI-Character-Info-Honor-Bar-BG-Alliance", "BACKGROUND", 104, 104), "CENTER")
 		dial.Bar = at(picture(dial, "UI-Character-Info-Honor-Bar", "BORDER", 212, 188), "CENTER")
 		dial.FactionBadge = at(picture(dial, "Icon6", "ARTWORK", 65, 76), "CENTER")
+		-- As the game fills it: the sign of the faction without a rank, else the badge of the rank.
+		function dial:UpdateFactionBadge(rank)
+			local faction = env.UnitFactionGroup(window.unit)
+			self.FactionBadge:SetAtlas("UI-Character-Info-Honor-Icon-" .. (rank and rank > 0 and rank or faction))
+			self.FactionBadge:SetSize(72, 84)
+		end
 		local rank = at(child(dial, "Button", nil, 36, 36), "BOTTOM", 0, -1)
 		dial.NextRewardLevel = rank
 		rank.IconCover, rank.RingBorder = at(picture(rank, "cover", "BACKGROUND", 36, 36), "CENTER"), at(picture(rank, "UI-Character-Info-Honor-RewardRing", "BORDER", 48, 48), "CENTER")
@@ -204,6 +210,10 @@ return function(Fake, client, env, options)
 			-- The guild page shows the bar of buttons, so the inset ends higher.
 			inset:SetPoint("BOTTOMRIGHT", -6, n == 3 and 26 or 4)
 			if n == 1 then
+				-- Too far away: the sign of the faction in place of the model.
+				model:SetShown(not far); env.InspectFaction:SetShown(far)
+				env.InspectFaction:SetTexture("Interface\\Timer\\" .. (env.UnitFactionGroup(window.unit) == "Horde" and "Horde" or "Alliance") .. "-Logo")
+				if far then doll:GetScript("OnShow")(doll) end
 				for _, b in ipairs(made) do env.InspectPaperDollItemSlotButton_Update(b) end
 				env.SetPaperDollBackground(model, window.unit)
 			elseif n == 3 then
@@ -218,7 +228,7 @@ return function(Fake, client, env, options)
 
 	function client:inspect(page, data)
 		data = data or {}
-		gear, guild = data.gear or {}, data.guild
+		gear, guild, far = data.gear or {}, data.guild, data.far or false
 		if not env.InspectFrame then load() end
 		env.InspectFrame.unit = data.unit or "target"
 		env.InspectFrame:Show()

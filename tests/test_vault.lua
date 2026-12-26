@@ -204,3 +204,12 @@ test("nothing is written into the frames of these windows", function()
 	end
 	for i, frame in ipairs(kept[1]) do equal(table.concat(Fake.written(frame, kept[2][i]), " "), "", "frame " .. i) end
 end)
+
+test("the classes beside an event of the calendar have our icons", function()
+	local client, _, env = start()
+	client:calendar(JUNE)
+	local first, last = env.CalendarClassButton1:GetNormalTexture().texture, env.CalendarClassButton9:GetNormalTexture().texture
+	assert(first:find("Classes\\WARRIOR-", 1, true), first)
+	assert(last:find("Classes\\DRUID-", 1, true), last)
+	equal(client.errors[1], nil)
+end)

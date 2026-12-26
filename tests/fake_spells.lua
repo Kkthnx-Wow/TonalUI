@@ -207,6 +207,20 @@ return function(Fake, client, env, options)
 		local window = client.windowFrame("PlayerSpellsFrame", 577, 720)
 		local size = at(child(window, nil, 24, 24), "RIGHT", window.CloseButton, "LEFT")
 		window.MaximizeMinimizeButton = size
+		window.spellBookTabID = 2
+		function window:GetTab() return self.tab end
+		function window:GetClassID() return 8 end
+		function window:SetTalentPortrait()
+			self.PortraitContainer.portrait:SetTexture("Interface/TargetingFrame/UI-Classes-Circles")
+			self.PortraitContainer.portrait:SetTexCoord(0.25, 0.5, 0, 0.25)
+		end
+		function window:SetSpellBookPortrait()
+			self.PortraitContainer.portrait:SetTexCoord(0, 1, 0, 1)
+			self.PortraitContainer.portrait:SetTexture("Book")
+		end
+		function window:UpdatePortrait()
+			if self.tab == self.spellBookTabID then self:SetSpellBookPortrait() else self:SetTalentPortrait() end
+		end
 		button(size, "MaximizeButton", 24, 24):SetAllPoints(size); button(size, "MinimizeButton", 24, 24):SetAllPoints(size)
 
 		-- ------------------------------------------------------------- the book
@@ -336,6 +350,8 @@ return function(Fake, client, env, options)
 		local book, tree = window.SpellBookFrame, window.TalentsFrame
 		window.shown = true
 		book.shown, tree.shown = page ~= "talents", page == "talents"
+		window.tab = page == "talents" and 1 or 2
+		window:UpdatePortrait()
 		if page == "talents" then
 			tree:UpdateSpecBackground(); tree:UpdateClassVisuals(); tree:RefreshTreeHeaders()
 			tree.SearchPreviewContainer:UpdateResultsDisplay()

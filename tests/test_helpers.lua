@@ -98,3 +98,19 @@ test("a profile goes out as text and comes back, and nothing foreign with it", f
 	equal(taken["theme.dark"], false)
 	equal(client.errors[1], nil)
 end)
+
+test("errors stay away after a reload in a fight", function()
+	local client = Fake.new({ saved = { version = 1, profiles = { Default = { ["auto.quiet"] = true } } } })
+	local heard = true
+	client:loadAll()
+	client.env.UIErrorsFrame = client.env.UIErrorsFrame or {}
+	client.env.UIErrorsFrame.UnregisterEvent = function(_, event) if event == "UI_ERROR_MESSAGE" then heard = false end end
+	client.env.UIErrorsFrame.RegisterEvent = function(_, event) if event == "UI_ERROR_MESSAGE" then heard = true end end
+	client.combat = true
+	client:event("PLAYER_LOGIN")
+	client:event("PLAYER_ENTERING_WORLD")
+	equal(heard, false)
+	client.combat = false
+	client:event("PLAYER_REGEN_ENABLED")
+	equal(heard, true)
+end)

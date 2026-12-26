@@ -10,7 +10,7 @@ local HUD, Values, Controls, Media, Size, dp = T.HUD, T.Values, T.Controls, T.Me
 local Get = T.Settings.Get
 
 -- In dp, and how much of its disc the picture fills: the longest tips reach to 1.4 of half its size.
-local BADGE, FILL, FACE_FILL = 26, 0.66, 0.64
+local BADGE, FILL, FACE_FILL = 26, 0.7, 0.64
 
 local function mode(self)
 	return Get(self.grouped and "group.class" or "frame.class")
@@ -18,7 +18,7 @@ end
 
 local function setPicture(glyph, class, size)
 	glyph:SetSize(size, size)
-	Media.Class(glyph, class, size, Get("class.style"))
+	Media.Class(glyph, class, size)
 end
 
 local function arrangeBadge(badge)
@@ -64,8 +64,8 @@ function HUD.ClassIcon(self)
 	badge.edge = badge:CreateTexture(nil, "ARTWORK", nil, 1)
 	badge.edge:SetTexture(Media.Circle)
 	badge.edge:SetAllPoints(badge)
-	-- Lighter than the card, because some of the pictures are dark themselves.
-	badge.ground = Controls.Circle(badge, "nightLine", "ARTWORK", 2)
+	-- As dark as it gets, so that the colors of the icon stand out at this size.
+	badge.ground = Controls.Circle(badge, "night", "ARTWORK", 2)
 	badge.ground:SetPoint("CENTER")
 	badge.glyph = badge:CreateTexture(nil, "OVERLAY")
 	badge.glyph:SetPoint("CENTER")

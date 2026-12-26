@@ -102,11 +102,11 @@ test("roles, classes and newcomers have our icons, again after every fill", func
 	local row = client:listings({ { name = "Kess", class = MAGE, healer = true, damage = true, kinds = { "groupfinder-icon-role-large-tank", "groupfinder-icon-class-druid" } } })[1]
 	local data = row.DataDisplay
 	for _ = 1, 2 do
-		equal(file(row.ClassIcon), "Classes\\MAGE-BOLD")
+		equal(file(row.ClassIcon), "Classes\\MAGE")
 		equal(file(row.NewPlayerFriendlyIcon), "Roles\\NEWCOMER")
 		equal(file(data.RoleCount.DamagerIcon), "Roles\\DAMAGER")
 		equal(file(data.Solo.Roles[1]), "Roles\\HEALER"); equal(file(data.Solo.Roles[2]), "Roles\\DAMAGER")
-		equal(file(data.Enumerate.Icons[1]), "Roles\\TANK"); equal(file(data.Enumerate.Icons[2]), "Classes\\DRUID-BOLD")
+		equal(file(data.Enumerate.Icons[1]), "Roles\\TANK"); equal(file(data.Enumerate.Icons[2]), "Classes\\DRUID")
 		equal(data.Enumerate.Icons[3].texture, "groupfinder-icon-emptyslot", "an empty place stays")
 		env.LFGBrowseSearchEntry_Update(row)
 	end

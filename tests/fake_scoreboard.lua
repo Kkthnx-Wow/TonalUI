@@ -28,6 +28,7 @@ return function(Fake, client, env)
 			named(c, "icon", "Icon" .. (kind == "class" and 3 or 5), "BACKGROUND", 16, 16)
 			put(c.icon, "LEFT")
 			if kind == "icon" then function c:GetIconAtlas() end end
+			function c:Populate(data) if kind == "class" then self.icon:SetTexCoord(0, 0.25, 0, 0.25); self.icon:SetTexture("Interface\\WorldStateFrame\\Icons-Classes") end end
 		else
 			c.text = words(c, "", WHITE)
 			c.text:SetAllPoints(c)
@@ -87,6 +88,8 @@ return function(Fake, client, env)
 			row.cells = {}
 			for i, column in ipairs(self.columns) do
 				local c = cell(column[1])
+				c.rowData = { classToken = data.class or "MAGE" }
+				if c.Populate then c:Populate(c.rowData) end
 				if c.text then c.text:SetText(data[i - 2]); c.text:SetVertexColor(unpack(data.color)) end
 				c:Show()
 				row.cells[i] = c

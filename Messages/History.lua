@@ -6,6 +6,8 @@ M.History = H
 H.MAX_CHAT = 500
 H.MAX_TOTAL = 10000
 H.VERSION = 1
+-- Seconds a conversation stays in the trash.
+H.TRASH = 30 * 86400
 
 local chats = {}
 local total = 0
@@ -118,6 +120,9 @@ local function cleanChat(key, entry, aside)
 		guid = readableText(entry.guid) and entry.guid or nil,
 		class = readableText(entry.class) and entry.class or nil,
 		pinned = entry.pinned and true or nil,
+		archived = entry.archived and true or nil,
+		-- When it went to the trash.
+		trashed = readableNumber(entry.trashed) and entry.trashed or nil,
 		unread = math.max(0, math.min(unread, receivedCount(messages))),
 		messages = messages,
 	}
@@ -128,15 +133,19 @@ local function oldestIndex(chat, keep)
 	return keep and chat.messages[1] == keep and 2 or 1
 end
 
--- The chat holding the oldest message other than `keep`; unpinned chats go
--- before pinned ones.
+-- The chat holding the oldest message other than `keep`; those in the trash go first, pinned ones last.
 local function dropOldest(keep)
 	local pickedKey, pickedTime
 	local pinnedKey, pinnedTime
+	local trashKey, trashTime
 	for key, chat in pairs(chats) do
 		local first = chat.messages[oldestIndex(chat, keep)]
 		if first then
-			if chat.pinned then
+			if chat.trashed then
+				if not trashTime or first.t < trashTime then
+					trashKey, trashTime = key, first.t
+				end
+			elseif chat.pinned then
 				if not pinnedTime or first.t < pinnedTime then
 					pinnedKey, pinnedTime = key, first.t
 				end
@@ -145,7 +154,7 @@ local function dropOldest(keep)
 			end
 		end
 	end
-	return pickedKey or pinnedKey
+	return trashKey or pickedKey or pinnedKey
 end
 
 local function removeOldest(chat, keep)
@@ -157,7 +166,7 @@ local function removeOldest(chat, keep)
 end
 
 -- Loads the saved table into M.char (TonalUIMessagesDB). Anything that cannot be used is
--- kept under setAside; nothing is deleted.
+-- kept under setAside. Only what was in the trash for 30 days is deleted.
 function H:Load(saved)
 	local db = newDB()
 	local aside = {}
@@ -208,8 +217,13 @@ function H:Load(saved)
 	TonalUIMessagesDB = db
 	chats = db.chats
 	total = 0
-	for _, chat in pairs(chats) do
-		total = total + #chat.messages
+	local now = GetServerTime()
+	for key, chat in pairs(chats) do
+		if chat.trashed and now - chat.trashed > H.TRASH then
+			chats[key] = nil
+		else
+			total = total + #chat.messages
+		end
 	end
 	while total > H.MAX_TOTAL do
 		removeOldest(chats[dropOldest()])
@@ -258,6 +272,10 @@ function H:Add(id, msg)
 	end
 
 	local stored = { t = msg.t, x = msg.x, o = msg.o and true or nil, n = msg.n and true or nil }
+	-- Someone writes again: the conversation is back in the list, with all that was said.
+	if not stored.n then
+		chat.archived, chat.trashed = nil, nil
+	end
 	local list = chat.messages
 	-- A whisper read back after a lock can be older than what came in since.
 	local at = #list + 1
@@ -326,6 +344,58 @@ function H:SetPinned(key, on)
 	on = on and true or nil
 	if chat and chat.pinned ~= on then
 		chat.pinned = on
+		M:Emit("CHAT_CHANGED", key)
+	end
+end
+
+-- As if the last whisper had not been read. Not when there is none.
+function H:MarkUnread(key)
+	local chat = chats[key]
+	if chat and chat.unread == 0 and receivedCount(chat.messages) > 0 then
+		chat.unread = 1
+		M:Emit("CHAT_CHANGED", key)
+	end
+end
+
+-- Where a conversation lies: "inbox", "archived" or "trash".
+function H:Folder(key)
+	local chat = chats[key]
+	return chat and (chat.trashed and "trash" or chat.archived and "archived") or "inbox"
+end
+
+-- The newest message, to see later whether another one came.
+function H:Last(key)
+	local chat = chats[key]
+	return chat and chat.messages[#chat.messages]
+end
+
+-- Out of the list it is read and no longer pinned. Returns what H:PutBack needs.
+function H:Move(key, folder)
+	local chat = chats[key]
+	if not chat or self:Folder(key) == folder then
+		return nil
+	end
+	local was = { last = self:Last(key), pinned = chat.pinned, archived = chat.archived, trashed = chat.trashed, unread = chat.unread }
+	chat.archived = folder == "archived" or nil
+	chat.trashed = folder == "trash" and GetServerTime() or nil
+	if folder ~= "inbox" then
+		chat.pinned, chat.unread = nil, 0
+	end
+	M:Emit("CHAT_CHANGED", key)
+	return was
+end
+
+function H:PutBack(key, was)
+	local chat = chats[key]
+	if chat then
+		-- With something new in it a conversation stays in the list.
+		if self:Last(key) == was.last then
+			chat.archived, chat.trashed = was.archived, was.trashed
+		end
+		if self:Folder(key) == "inbox" then
+			chat.pinned = was.pinned
+		end
+		chat.unread = math.min(chat.unread + was.unread, receivedCount(chat.messages))
 		M:Emit("CHAT_CHANGED", key)
 	end
 end

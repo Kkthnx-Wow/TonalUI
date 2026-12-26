@@ -486,8 +486,27 @@ end
 -- Starting
 -- ---------------------------------------------------------------------------
 
+-- The class on the page of the talents. The icon has room around it, or the game's round mask would
+-- cut its tips: what lies beyond the picture is clear. The spellbook sets a picture of its own.
+local CLASS = 28
+local function swapPortrait(window)
+	local info = C_CreatureInfo.GetClassInfo(window:GetClassID())
+	if not info then
+		return
+	end
+	local portrait = window.PortraitContainer.portrait
+	T.Roles.Class(portrait, info.classFile)
+	local beyond = (portrait:GetWidth() / CLASS - 1) / 2
+	portrait:SetTexCoord(-beyond, 1 + beyond, -beyond, 1 + beyond)
+end
+
 local function dressFrame(window)
 	Spells.Frame(window, 110)
+	local tab = window:GetTab()
+	if tab and tab ~= window.spellBookTabID then
+		swapPortrait(window)
+	end
+	hooksecurefunc(window, "SetTalentPortrait", swapPortrait)
 	local size = window.MaximizeMinimizeButton
 	Look.IconButton(size.MaximizeButton, "chevron_right", SIGN, SMALL / 2)
 	Look.IconButton(size.MinimizeButton, "chevron_left", SIGN, SMALL / 2)

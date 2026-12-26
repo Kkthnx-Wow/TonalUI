@@ -53,6 +53,11 @@ local function place(row)
 	end
 end
 
+-- The game only sets a picture when it is another one than before.
+local function swapIcon(row)
+	T.Roles.Swap(row.Icon.Icon)
+end
+
 local function dressRow(row)
 	if rows[row] then
 		return
@@ -75,6 +80,8 @@ local function dressRow(row)
 		fill:SetVertexColor(row.statusBarColor:GetRGB())
 	end
 	place(row)
+	swapIcon(row)
+	hooksecurefunc(row, "UpdateIcon", swapIcon)
 	hooksecurefunc(row, "UpdateStyle", place)
 	hooksecurefunc(row, "UpdateBackground", calmGround)
 	hooksecurefunc(row, "SetStatusBarColor", paintFill)

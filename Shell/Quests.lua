@@ -73,7 +73,10 @@ local function openMenu(row)
 		-- Not in a fight, and not on a plain click: an addon that opens a quest on the map may leave marks on
 		-- it that the game refuses in a later fight (QuestMapFrame.lua:1048, MapCanvas_DataProviderBase.lua:290).
 		local map = root:CreateButton(OBJECTIVES_SHOW_QUEST_MAP, function()
-			QuestMapFrame_OpenToQuestDetails(id)
+			-- A fight may have begun since the menu opened.
+			if not InCombatLockdown() then
+				QuestMapFrame_OpenToQuestDetails(id)
+			end
 		end)
 		map:SetEnabled(not InCombatLockdown())
 		if QuestUtil.CanRemoveQuestWatch() then
@@ -797,7 +800,7 @@ HUD.Part(function()
 					coolItem(button)
 				end
 			end
-		else
+		elseif event ~= "PLAYER_MONEY" or T.QuestLog.wantsMoney then
 			soon()
 		end
 	end)

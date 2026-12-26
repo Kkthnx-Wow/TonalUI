@@ -56,7 +56,7 @@ test("the last lines are back after a reload, above what is new, in their color 
 	local lines = texts(env.ChatFrame1)
 	equal(table.concat({ lines[1], lines[2], lines[4] }, ","), "one,two,new at login")
 	-- Set apart from what people say.
-	equal(lines[3], "\226\128\148 Earlier messages end here \226\128\148")
+	equal(lines[3], "Earlier messages end here")
 	equal(env.ChatFrame1.lines[2][3], 0.5)
 	equal(("%.2f"):format(env.ChatFrame1.lines[3][2]), ("%.2f"):format((T.Theme.Color("onNightVariant"))))
 	-- Entering a dungeon does not bring them again.

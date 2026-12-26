@@ -196,7 +196,7 @@ local function addCoordinates(window)
 			break
 		end
 	end
-	local ticker
+	local ticker, shown
 	local function tick()
 		local map, words = window:GetMapID(), ""
 		local place = map and C_Map.GetPlayerMapPosition(map, "player")
@@ -216,6 +216,10 @@ local function addCoordinates(window)
 			end
 			words = words .. (words ~= "" and "    " or "") .. L["Pointer: %s"]:format(("%.1f, %.1f"):format(x * 100, y * 100))
 		end
+		if words == shown then
+			return
+		end
+		shown = words
 		label:SetText(words)
 		spot:SetAlpha(words ~= "" and 0.9 or 0)
 		spot:SetWidth(label:GetStringWidth() + 24)
@@ -226,6 +230,8 @@ local function addCoordinates(window)
 		if theirs then
 			theirs:SetAlpha(T.Settings.Get("worldmap.coords") and 0 or 1)
 		end
+		-- The size of the text can be another one now.
+		shown = nil
 		if wanted and not ticker then
 			tick()
 			ticker = C_Timer.NewTicker(0.1, tick)

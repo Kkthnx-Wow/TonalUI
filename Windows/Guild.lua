@@ -140,6 +140,20 @@ local function eachClub(row, data)
 	eachAction(row, data)
 end
 
+-- Both lists crop the class out of the game's sheet each time.
+local function swapMember(row)
+	local info = row.expanded and row:GetMemberInfo()
+	if not issecretvalue(info) and info then
+		T.Roles.ClassByID(row.Class, info.classID)
+	end
+end
+
+local function swapApplicant(row, info)
+	if info then
+		T.Roles.ClassByID(row.Class, info.classID)
+	end
+end
+
 local function firstMember(row)
 	local normal = row:GetNormalTexture()
 	fade(normal)
@@ -158,6 +172,10 @@ local function firstMember(row)
 	end
 	if cancel then
 		Look.IconButton(cancel, "close", 14)
+	end
+	if row.RefreshExpandedColumns then
+		swapMember(row)
+		hooksecurefunc(row, "RefreshExpandedColumns", swapMember)
 	end
 end
 
@@ -181,6 +199,8 @@ local function firstApplicant(row)
 	local shape = Look.Shape(invite, "nightLine", radius)
 	Look.Press(invite, Look.Light(invite, radius))
 	invites[invite] = shape
+	swapApplicant(row, row.Info)
+	hooksecurefunc(row, "UpdateMemberInfo", swapApplicant)
 end
 
 -- The game gives the words its own font each time, and has the button off while the guild is full.

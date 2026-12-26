@@ -20,7 +20,8 @@ local host, menu, dialog, snack, snackTimer
 -- name, since other addons may take entries out of the list and move ours. Another window of ours
 -- that is open as well closes with the menu, as two of the game's own would.
 local function swapEscape(from, to)
-	from, to = from:GetName(), to:GetName()
+	-- escape: the frame that stands there for a window with a step to go back (Messages/Select.lua).
+	from, to = from.escape or from:GetName(), to.escape or to:GetName()
 	for i = #UISpecialFrames, 1, -1 do
 		if UISpecialFrames[i] == from then
 			UISpecialFrames[i] = to
@@ -254,16 +255,18 @@ local function fadeSnack()
 	snack.rise:To(0)
 end
 
-local function buildSnack()
-	snack = CreateFrame("Frame", nil, host)
-	snack:SetFrameLevel(host:GetFrameLevel() + 90)
+local function buildSnack(window)
+	snack = CreateFrame("Frame", nil, window)
+	-- What lies below it is not clicked through it.
+	snack:EnableMouse(true)
 	Controls.Shape(snack, "inverseSurface", 4)
 	Controls.Elevate(snack, 3)
-	T.Size.Bind(snack, function(self)
-		self:SetPoint("BOTTOM", host, "BOTTOM", 0, dp(12))
-	end)
 	snack.label = Controls.Label(snack, "bodyMedium", "inverseOnSurface")
-	snack.label:SetPoint("CENTER")
+	snack.action = Controls.Button(snack, "text", "", function()
+		local act = snack.onAction
+		closeSnack()
+		act()
+	end)
 	snack.rise = Tween.New("appear", 0, function(value)
 		snack:SetAlpha(value)
 		if value == 0 and snack.leaving then
@@ -278,29 +281,52 @@ local function buildSnack()
 		self.leaving = false
 		self.rise:Stop()
 		self:Hide()
+		T.Steer.Changed()
 	end)
 end
 
-function Controls.Snack(words)
+-- options: action (the words of a button) and onAction; window: the one it shows in, or nil for the
+-- settings window; at: the part of it above whose lower edge it stands, or nil for the whole window.
+function Controls.Snack(words, options)
+	local window = options and options.window or host
 	if not snack then
-		buildSnack()
+		buildSnack(window)
 	end
 	closeSnack()
-	local label = snack.label
-	local room = min(dp(600), host:GetWidth() - 2 * dp(12)) - 2 * dp(16)
+	local at, action = options and options.at or window, options and options.action
+	snack:SetParent(window)
+	snack:SetFrameLevel(window:GetFrameLevel() + 90)
+	snack:ClearAllPoints()
+	snack:SetPoint("BOTTOM", at, "BOTTOM", 0, dp(12))
+	local label, button, beside = snack.label, snack.action, 0
+	button:SetShown(action ~= nil)
+	if action then
+		snack.onAction = options.onAction
+		button:SetFrameLevel(snack:GetFrameLevel() + 2)
+		button:SetLabel(action)
+		Controls.Paint(button.label, "inversePrimary")
+		button:ClearAllPoints()
+		button:SetPoint("RIGHT", -dp(8), 0)
+		-- Its own 12 inside, and 8 to the edge in place of 16.
+		beside = button:GetWidth() - dp(8)
+	end
+	local room = min(dp(600), at:GetWidth() - 2 * dp(12)) - 2 * dp(16) - beside
+	label:ClearAllPoints()
+	label:SetPoint("LEFT", dp(16), 0)
 	label:SetWidth(0)
 	label:SetText(words)
 	local width = min(room, ceil(label:GetStringWidth()) + 1)
 	label:SetWidth(width)
 	-- 48 for one line, 68 for two. A line is less than 24 high.
 	local high = ceil(label:GetStringHeight())
-	snack:SetSize(width + 2 * dp(16), max(dp(high > dp(24) and 68 or 48), high + 2 * dp(14)))
+	snack:SetSize(width + 2 * dp(16) + beside, max(dp(high > dp(24) and 68 or 48), high + 2 * dp(14)))
 	snack:Show()
 	-- Left over when it went while its window was not visible, as OnHide does not run then.
 	snack.leaving = false
 	snack.rise:Snap(0)
 	snack.rise:To(1)
-	snackTimer = C_Timer.NewTimer(4, fadeSnack)
+	-- SnackbarDuration: Short, and Long when there is something to press.
+	snackTimer = C_Timer.NewTimer(action and 10 or 4, fadeSnack)
 end
 
 -- ---------------------------------------------------------------------------

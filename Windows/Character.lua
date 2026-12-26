@@ -361,6 +361,25 @@ local function dressHonor()
 	Character.Dial(info)
 end
 
+-- Without a rank the game shows the sign of the faction in the dial. Ours takes its place, small enough
+-- to stay clear of the number below. Those of the ranks stay. The game sets picture and size again on every fill.
+local EMBLEM = 72
+
+local function swapEmblem(dial)
+	local badge = dial.FactionBadge
+	local atlas = badge:GetAtlas()
+	if issecretvalue(atlas) or not atlas then
+		return
+	end
+	-- The client can hand the name back in another case.
+	atlas = atlas:lower()
+	local faction = atlas:find("honor-icon-horde", 1, true) and "Horde" or atlas:find("honor-icon-alliance", 1, true) and "Alliance"
+	if faction then
+		badge:SetSize(EMBLEM, EMBLEM)
+		Media.Faction(badge, faction, EMBLEM * badge:GetEffectiveScale() / T.Size.Root:GetEffectiveScale())
+	end
+end
+
 -- The rank: a round track that the game fills, the badge in it, and the number below.
 function Character.Dial(info)
 	local dial = info.RankProgressBarDisplay
@@ -380,6 +399,8 @@ function Character.Dial(info)
 		self:SetVertexColor(Theme.Color("nightContainer"))
 	end)
 	Look.Words(rank.LevelLabel, "onNight", true)
+	swapEmblem(dial)
+	hooksecurefunc(dial, "UpdateFactionBadge", swapEmblem)
 end
 
 HUD.Part(function()

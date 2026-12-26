@@ -2,7 +2,7 @@
 ## Title: TonalUI
 ## Notes: A full interface for WoW Forever with rounded cards, a dark and a light theme, and every color made from the one you pick.
 ## Author: Josh "Kkthnx" Russell
-## Version: 1.1.1
+## Version: 1.2.0
 ## Category: Kkthnx's AddOns
 ## Category-enUS: Kkthnx's AddOns
 ## X-License: All Rights Reserved
@@ -224,6 +224,7 @@ Messages\Labels.lua
 Messages\Emoji.lua
 Messages\Links.lua
 Messages\Contacts.lua
+Messages\Select.lua
 Messages\Window.lua
 Messages\Menu.lua
 Messages\Start.lua

@@ -146,6 +146,24 @@ test("shortcuts and emoji become pictures, on words of their own, never in links
 	assert(shown:find("|Haddon:TonalUI:msg:https://example.com|h", 1, true), "the address stays a link")
 end)
 
+test("every emoji has its picture, and every shortcut and sign becomes the right one", function()
+	local _, T = start()
+	local E = T.Messages.Emoji
+	local seen = {}
+	for _, entry in ipairs(E.LIST) do
+		local file = assert(io.open("Media/Emoji/" .. entry[1] .. ".tga", "rb"), "no picture " .. entry[1])
+		equal(#file:read("*a") >= 64 * 64 * 4, true, entry[1]); file:close()
+		for i = 2, #entry do
+			assert(not seen[entry[i]], "twice: " .. entry[i])
+			seen[entry[i]] = true
+			assert(not entry[i]:find("|", 1, true), "the game's own sign: " .. entry[i])
+			equal(E.Preview("so " .. entry[i] .. " then"), "so " .. entry.picture .. " then")
+		end
+	end
+	equal(E.Preview("\226\154\148\239\184\143"), "|T" .. E.PATH .. "2694.tga:0|t")
+	equal(E.Preview("http://a.b and 1/2"), "http://a.b and 1/2")
+end)
+
 test("the picker puts the shortcut in the field, and Escape closes it first", function()
 	local client, T, env = start()
 	client:whisper("Kess Vale", "hi")
@@ -420,7 +438,7 @@ test("the field grows with its words, and the messages end above it", function()
 	equal(client.errors[1], nil)
 end)
 
-test("the menu of a conversation pins it and deletes it after a question", function()
+test("the menu of a conversation pins it and moves it to the trash after a question", function()
 	local client, T, env = start()
 	client:whisper("Kess Vale", "one")
 	client.serverTime = client.serverTime + 60
@@ -438,12 +456,14 @@ test("the menu of a conversation pins it and deletes it after a question", funct
 	pick(listed(env)[2], "pin")
 	equal(listed(env)[1].key, "c:kess vale")
 	equal(T.Messages.History:Get("c:kess vale").pinned, true)
-	pick(listed(env)[1], "delete")
-	equal(T.Messages.History:Get("c:kess vale") ~= nil, true, "asks first")
+	pick(listed(env)[1], "trash")
+	equal(T.Messages.History:Folder("c:kess vale"), "inbox", "asks first")
 	equal(env.TonalUIDialog.scrim.radius, 16, "the corners of this window")
 	env.TonalUIDialog.yes:Click()
-	equal(T.Messages.History:Get("c:kess vale"), nil)
+	equal(T.Messages.History:Folder("c:kess vale"), "trash")
+	equal(T.Messages.History:Get("c:kess vale").pinned, nil)
 	equal(#listed(env), 1)
+	equal(T.Messages.Window.IsOnScreen(nil, "c:kess vale"), false, "it was open, and closed")
 	-- Escape closes the window again, not the dialog that is gone.
 	local names = table.concat(env.UISpecialFrames, " ")
 	assert(names:find("TonalUIMessages"), names)
@@ -638,5 +658,296 @@ test("many conversations: the list draws the first, and the rest when scrolled",
 	list:ScrollTo(1e6, true)
 	client:settle()
 	assert(rows() >= 100, rows())
+	equal(client.errors[1], nil)
+end)
+
+-- Three conversations, the newest first: Cole, Brann, Kess.
+local function three()
+	local client, T, env = start()
+	for i, who in ipairs({ "Kess Vale", "Brann Stone", "Cole Marsh" }) do
+		client.serverTime = client.serverTime + 60
+		client:whisper(who, "hello " .. i)
+	end
+	T.Messages.Window.Open()
+	return client, T, env, T.Messages.Select, T.Messages.History
+end
+
+local function pickEntry(env, value)
+	for _, row in ipairs(env.TonalUIMenu.rows) do
+		if row:IsShown() and row.value == value then row:Click() return end
+	end
+	error("no entry " .. value)
+end
+
+local function snack(client)
+	for _, w in ipairs(client.widgets) do
+		if w.rise and w.action and w.label and w:IsVisible() then return w end
+	end
+end
+
+test("several conversations are chosen and moved to the trash, and Undo brings them back", function()
+	local client, T, env, S, H = three()
+	client.control = true
+	listed(env)[1]:Click()
+	client.control = false
+	equal(S.IsOn(), true)
+	equal(S.bar:IsShown(), true)
+	equal(searchBox(env):IsVisible(), false, "the bar stands in place of the search")
+	-- While choosing a click chooses and opens nothing.
+	listed(env)[3]:Click()
+	equal(tostring(S.bar.title:GetText()), "2")
+	equal(T.Messages.Window.IsOnScreen(nil, "c:kess vale"), false)
+	equal(listed(env)[1].glyph.icon, "check")
+	equal(listed(env)[2].glyph.icon ~= "check", true)
+	S.bar.actions.trash:Click()
+	equal(env.TonalUIDialog.title:GetText(), "Move 2 conversations to trash?")
+	env.TonalUIDialog.cancel:Click()
+	equal(S.IsOn(), true, "Cancel keeps what was chosen")
+	S.bar.actions.trash:Click()
+	env.TonalUIDialog.yes:Click()
+	equal(S.IsOn(), false)
+	equal(#listed(env), 1)
+	equal(H:Folder("c:cole marsh"), "trash")
+	equal(T.Messages.Window.Unread(), 1, "nothing in the trash counts as new")
+	equal(snack(client).label:GetText(), "Moved to trash")
+	snack(client).action:Click()
+	equal(#listed(env), 3)
+	equal(H:Get("c:cole marsh").unread, 1, "as it was")
+	equal(snack(client), nil)
+	equal(client.errors[1], nil)
+end)
+
+test("the archive and the trash are lists of their own", function()
+	local client, T, env, S, H = three()
+	H:SetPinned("c:brann stone", true)
+	S.Act("archive", { "c:brann stone" })
+	equal(#listed(env), 2)
+	S.OpenFolders(S.bar)
+	pickEntry(env, "archived")
+	equal(S.head:IsShown(), true)
+	equal(S.head.title:GetText(), "Archive")
+	equal(#listed(env), 1)
+	equal(listed(env)[1].key, "c:brann stone")
+	-- Its picture chooses it too.
+	listed(env)[1]:Click("RightButton")
+	pickEntry(env, "unarchive")
+	equal(#listed(env), 0)
+	S.head.back:Click()
+	equal(#listed(env), 3)
+	equal(H:Get("c:brann stone").pinned, nil)
+	-- A search finds the archive, not the trash.
+	S.Act("archive", { "c:brann stone" })
+	S.Act("trash", { "c:cole marsh" })
+	env.TonalUIDialog.yes:Click()
+	type_(searchBox(env), "hello")
+	equal(#listed(env), 3, "two conversations and the offer to write to that name")
+	type_(searchBox(env), "")
+	-- Emptying the trash asks, and is for good.
+	S.Open("trash")
+	S.OpenFolders(S.head.more)
+	pickEntry(env, "empty")
+	env.TonalUIDialog.yes:Click()
+	equal(H:Get("c:cole marsh"), nil)
+	equal(#listed(env), 0)
+	equal(env.TonalUIMessages.none:GetText(), "The trash is empty")
+	-- Next time the window begins with the list.
+	env.TonalUIMessages:Hide()
+	T.Messages.Window.Open()
+	equal(S.folder, "inbox")
+	equal(#listed(env), 1)
+	equal(client.errors[1], nil)
+end)
+
+test("a new whisper brings a conversation back, a notice of the game does not", function()
+	local client, T, env, S, H = three()
+	S.Open("trash")
+	for _, key in ipairs({ "c:kess vale", "c:cole marsh" }) do H:Move(key, "trash") end
+	equal(#listed(env), 2)
+	S.Begin("c:kess vale")
+	client:whisper("Kess Vale", "still there?")
+	equal(H:Folder("c:kess vale"), "inbox")
+	equal(#H:Get("c:kess vale").messages, 2, "with all that was said")
+	equal(S.Has("c:kess vale"), false, "no longer chosen")
+	H:Add({ kind = "character", key = "c:cole marsh", name = "Cole Marsh" }, { t = client.serverTime, x = "not online", n = true })
+	equal(H:Folder("c:cole marsh"), "trash")
+	-- One that is opened from outside shows in the list it lies in.
+	T.Messages.Window.Open("c:brann stone")
+	equal(S.folder, "inbox")
+	equal(client.errors[1], nil)
+end)
+
+test("the trash is emptied after 30 days, and what else is saved stays", function()
+	local client, T = start()
+	local H, now = T.Messages.History, client.serverTime
+	local function chat(name, more)
+		local entry = { kind = "character", name = name, unread = 0, messages = { { t = 5, x = "old" } } }
+		for k, v in pairs(more or {}) do entry[k] = v end
+		return entry
+	end
+	H:Load({ version = 1, missed = 0, chats = { ["c:old"] = chat("Old", { trashed = now - 31 * 86400 }), ["c:new"] = chat("New", { trashed = now - 29 * 86400 }),
+		["c:put"] = chat("Put", { archived = true }), ["c:bad"] = chat("Bad", { trashed = "yes" }) } })
+	equal(H:Get("c:old"), nil)
+	equal(H:Folder("c:new"), "trash")
+	equal(H:Folder("c:put"), "archived")
+	equal(H:Folder("c:bad"), "inbox")
+	equal(H:Count(), 3)
+	equal(client.errors[1], nil)
+end)
+
+test("a conversation can count as unread again, and then closes", function()
+	local client, T, env, S, H = three()
+	T.Messages.Window.Open("c:kess vale")
+	equal(H:Get("c:kess vale").unread, 0)
+	S.Act("unread", { "c:kess vale" })
+	equal(H:Get("c:kess vale").unread, 1)
+	equal(T.Messages.Window.IsOnScreen(nil, "c:kess vale"), false)
+	S.OpenFolders(S.bar)
+	pickEntry(env, "read")
+	equal(T.Messages.Window.Unread(), 0)
+	-- Select all, then pin: the bar offers to unpin once all are.
+	S.Begin()
+	equal(S.bar.actions.pin.state.usable, false, "nothing is chosen yet")
+	S.bar.more:Click()
+	pickEntry(env, "all")
+	equal(tostring(S.bar.title:GetText()), "3")
+	S.bar.actions.pin:Click()
+	S.Begin("c:kess vale")
+	equal(S.bar.actions.unpin:IsShown(), true)
+	equal(S.bar.actions.pin:IsShown(), false)
+	equal(client.errors[1], nil)
+end)
+
+test("a whisper that comes while a question is open is not lost", function()
+	local client, T, env, S, H = three()
+	S.Act("trash", { "c:kess vale", "c:cole marsh" })
+	client:whisper("Kess Vale", "wait!")
+	env.TonalUIDialog.yes:Click()
+	equal(H:Folder("c:kess vale"), "inbox")
+	equal(H:Folder("c:cole marsh"), "trash")
+	S.Open("trash")
+	S.Act("delete", { "c:cole marsh" })
+	client:whisper("Cole Marsh", "me too")
+	env.TonalUIDialog.yes:Click()
+	equal(H:Folder("c:cole marsh"), "inbox")
+	-- Undo does not put one away again that has something new.
+	S.Open("inbox")
+	H:Move("c:cole marsh", "archived")
+	S.Act("unarchive", { "c:cole marsh" })
+	client:whisper("Cole Marsh", "hello?")
+	snack(client).action:Click()
+	equal(H:Folder("c:cole marsh"), "inbox")
+	equal(client.errors[1], nil)
+end)
+
+test("one from the archive can be chosen in a search, and is not pinned there", function()
+	local client, T, env, S, H = three()
+	H:Move("c:kess vale", "archived")
+	type_(searchBox(env), "kess")
+	S.Begin("c:kess vale")
+	equal(S.Has("c:kess vale"), true)
+	equal(S.bar.actions.pin.state.usable, false)
+	S.Toggle("c:brann stone")
+	S.Act("pin", { "c:kess vale", "c:brann stone" })
+	equal(H:Get("c:kess vale").pinned, nil)
+	equal(H:Get("c:brann stone").pinned, true)
+	equal(client.errors[1], nil)
+end)
+
+test("what is done elsewhere leaves the open conversation alone, and a draft goes with its conversation", function()
+	local client, T, env, S, H = three()
+	local W = T.Messages.Window
+	W.Open("c:kess vale")
+	S.Open("archived")
+	H:Move("c:cole marsh", "archived")
+	S.Act("unarchive", { "c:cole marsh" })
+	equal(W.IsOnScreen(nil, "c:kess vale"), true)
+	S.Act("pin", { "c:kess vale" })
+	equal(W.IsOnScreen(nil, "c:kess vale"), true)
+	T.Messages.Sending:SetDraft("c:kess vale", "half a")
+	H:Delete("c:kess vale")
+	equal(T.Messages.Sending:GetDraft("c:kess vale"), nil)
+	-- Opened from outside, one in the trash is wanted again.
+	S.Open("inbox")
+	H:Move("c:brann stone", "trash")
+	W.Open("c:brann stone")
+	equal(H:Folder("c:brann stone"), "inbox")
+	equal(client.errors[1], nil)
+end)
+
+test("Escape goes back one step at a time, also past a menu or a question", function()
+	local client, T, env, S = three()
+	local window = env.TonalUIMessages
+	-- As the game does it: everything in its list that is shown.
+	local function escape()
+		local hit = {}
+		for _, name in ipairs(env.UISpecialFrames) do hit[#hit + 1] = env[name] end
+		for _, f in ipairs(hit) do if f:IsShown() then f:Hide() end end
+	end
+	S.Open("archived")
+	S.Begin()
+	escape()
+	equal(S.IsOn(), false); equal(S.folder, "archived"); equal(window:IsShown(), true)
+	escape()
+	equal(S.folder, "inbox"); equal(window:IsShown(), true)
+	S.Begin("c:kess vale")
+	S.bar.more:Click()
+	escape()
+	equal(env.TonalUIMenu:IsShown(), false); equal(S.IsOn(), true, "only the menu went")
+	S.bar.actions.trash:Click()
+	env.TonalUIDialog.yes:Click()
+	equal(S.IsOn(), false)
+	local names = table.concat(env.UISpecialFrames, " ")
+	equal(select(2, names:gsub("TonalUIMessages", "")), 1, names)
+	escape()
+	equal(window:IsShown(), false)
+	T.Messages.Window.Open()
+	S.Begin()
+	window:Hide()
+	T.Messages.Window.Open()
+	equal(S.IsOn(), false)
+	escape()
+	equal(window:IsShown(), false)
+	equal(client.errors[1], nil)
+end)
+
+test("a search result from the archive does not count as unread", function()
+	local client, T, env, S, H = three()
+	T.Messages.Window.Open()
+	S.Act("read", { "c:kess vale", "c:brann stone", "c:cole marsh" })
+	S.Act("archive", { "c:kess vale" })
+	S.Act("unread", { "c:kess vale", "c:cole marsh" })
+	equal(H:Get("c:kess vale").unread, 0)
+	equal(H:Get("c:cole marsh").unread, 1)
+	equal(T.Messages.Window.Unread(), 1)
+	equal(client.errors[1], nil)
+end)
+
+test("the key for answers opens whoever wrote last, not whom the player wrote to", function()
+	local client, T, env = start()
+	local replied = 0
+	env.ChatFrameUtil.ReplyTell = function() replied = replied + 1 end
+	env.TonalUI_Reply()
+	equal(env.TonalUIMessages:IsShown(), true, "nobody wrote yet: only the window")
+	env.TonalUIMessages:Hide()
+	client:whisper("Kess Vale", "one")
+	client.now = (client.now or 0) + 60
+	client:whisper("Cole Marsh", "two", { sent = true })
+	env.TonalUI_Reply()
+	equal(T.Messages.Window.IsOnScreen(nil, "c:kess vale"), true)
+	env.TonalUIMessages:Hide()
+	-- A whisper nobody could read came after hers.
+	T.Messages.Lock:AddMissed()
+	local writer = T.Messages.Window.LastWriter
+	T.Messages.Window.LastWriter = function() error("it is not known who wrote last") end
+	env.TonalUI_Reply()
+	equal(env.TonalUIMessages:IsShown(), true)
+	T.Messages.Window.LastWriter = writer
+	env.TonalUIMessages:Hide()
+	T.Messages.Lock:ClearMissed()
+	T.Messages.IsOn = function() return false end
+	env.TonalUI_Reply()
+	equal(env.TonalUIMessages:IsShown(), false)
+	equal(client.printed[#client.printed], "TonalUI: Turn on the conversations window on the Chat page first.")
+	equal(replied, 0, "the game's typing field is never opened from here")
 	equal(client.errors[1], nil)
 end)

@@ -225,26 +225,21 @@ function Media.ClipDisc(texture, frame)
 	return mask
 end
 
--- The icon of a class, made by Tools/make-classes.py. Size in pixels. style "bold": the
--- simple set, "white": the white set, tinted in the class color, which is the game's (gameplay
--- data, not a role).
+-- The icon of a class, made by Tools/make-classes.py. Size in pixels.
 local CLASS_SIZES = { 32, 64, 128 }
 
-function Media.Class(texture, class, size, style)
-	local white = style == "white" and RAID_CLASS_COLORS[class]
-	texture:SetTexture(FOLDER .. "Classes\\" .. class .. (white and "-WHITE-" or style == "bold" and "-BOLD-" or "-") .. pick(CLASS_SIZES, size) .. ".tga")
-	if white then
-		texture:SetVertexColor(white.r, white.g, white.b)
-	else
-		texture:SetVertexColor(1, 1, 1)
-	end
+function Media.Class(texture, class, size)
+	texture:SetTexture(FOLDER .. "Classes\\" .. class .. "-" .. pick(CLASS_SIZES, size) .. ".tga")
+	texture:SetVertexColor(1, 1, 1)
 end
 
--- Our emblem of "Alliance" or "Horde", made by Tools/make-factions.py. size in pixels.
-local FACTION_SIZES = { 16, 32, 64 }
+-- Our emblem of "Alliance" or "Horde", made by Tools/make-factions.py. size in pixels. From 128 on
+-- it is the drawing with rivets and embers, below that the plain one.
+local FACTION_SIZES = { 16, 32, 64, 128, 256 }
 
 function Media.Faction(texture, faction, size)
 	texture:SetTexture(FOLDER .. "Factions\\" .. faction .. "-" .. pick(FACTION_SIZES, size) .. ".tga")
+	texture:SetTexCoord(0, 1, 0, 1)
 end
 
 -- TANK, HEALER, DAMAGER or NEWCOMER, for the size it is drawn at, in pixels. The smallest is for unit cards.

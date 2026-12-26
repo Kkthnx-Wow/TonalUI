@@ -449,3 +449,19 @@ test("what fits shows whole, without a last line and without the wheel", functio
 	assert(row(client, 1) and row(client, 2), "still scrolled")
 	noErrors(client)
 end)
+
+test("coins redraw the list only while a quest waits for them", function()
+	local T, client = start()
+	list(client, some())
+	local reads, read = 0, T.QuestLog.Read
+	T.QuestLog.Read = function() reads = reads + 1; return read() end
+	client:event("PLAYER_MONEY"); client:settle()
+	equal(reads, 0)
+	local quests = some()
+	quests[1].money = 50
+	list(client, quests)
+	reads = 0
+	client:event("PLAYER_MONEY"); client:settle()
+	equal(reads, 1)
+	noErrors(client)
+end)

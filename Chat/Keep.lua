@@ -142,7 +142,7 @@ end
 
 local function fill(frame, lines)
 	local r, g, b = Theme.Color("onNightVariant")
-	frame:BackFillMessage("— " .. L["Earlier messages end here"] .. " —", r, g, b, nil, nil, nil, KEPT)
+	frame:BackFillMessage(L["Earlier messages end here"], r, g, b, nil, nil, nil, KEPT)
 	for i = #lines, 1, -1 do
 		local line = lines[i]
 		frame:BackFillMessage(line[1], line[2], line[3], line[4], nil, nil, nil, KEPT)

@@ -6,7 +6,8 @@
 	surfaceContainerLow, radius 16, padding 16, a shadow because it floats over the world.
 	On the left stands the search bar (56) with 8 around it. The top row on the right is a small
 	top app bar, 72 high in place of 64 so that both stand in line. The list uses the shared list
-	item.
+	item with the corners of a drawer entry (28) and 2 between, so that chosen neighbours stay apart.
+	Messages/Select.lua has the bar for several of them, the archive and the trash.
 
 	Message bubbles are a WoW extension: Material has no chat bubble. They use its tokens: shape
 	Large (16), bodyMedium, sent in primaryContainer and received in surfaceContainerHighest,
@@ -18,6 +19,7 @@ local _, T = ...
 
 local CreateFrame = T.CreateFrame
 local M = T.Messages
+local Select = M.Select
 local L, Controls, Theme, Media, Size, dp = T.L, T.Controls, T.Theme, T.Media, T.Size, T.dp
 local ipairs, pairs, max, min, floor, ceil, sort = ipairs, pairs, math.max, math.min, math.floor, math.ceil, table.sort
 local tremove = table.remove
@@ -31,6 +33,9 @@ local WIDTH, HEIGHT, LIST, TOP, PAD, RADIUS = 720, 520, 320, 72, 16, 16
 local GUTTER = 12
 -- The heading above the people that a search found.
 local HEAD = 40
+-- Between two rows. AVATAR: the disc at the start of a row, FACE: the class icon in it, DOT: who is online,
+-- as a badge without a number (6, BadgeTokens.kt) made larger, because it stands on a picture.
+local ROWS, AVATAR, FACE, DOT, PIN = 2, 40, 28, 10, 16
 local BUBBLE_X, BUBBLE_Y, BUBBLE_RADIUS, TIGHT, LOOSE, FIELD = 12, 8, 16, 2, 12, 56
 -- Above and below the words in the field.
 local FIELD_PAD = 16
@@ -65,6 +70,9 @@ local function last(chat)
 	return msg and msg.t or 0
 end
 
+-- Messages in small letters, for searching while the window is open. Beside the messages, as those are saved.
+local lowered = {}
+
 -- wanted: in small letters. The saved name is searched, as a live Battle.net name can be a
 -- token of the game.
 local function hasText(chat, wanted)
@@ -73,7 +81,13 @@ local function hasText(chat, wanted)
 		return true
 	end
 	for i = #chat.messages, 1, -1 do
-		if Lower(chat.messages[i].x):find(wanted, 1, true) then
+		local msg = chat.messages[i]
+		local text = lowered[msg]
+		if not text then
+			text = Lower(msg.x)
+			lowered[msg] = text
+		end
+		if text:find(wanted, 1, true) then
 			return true
 		end
 	end
@@ -83,7 +97,8 @@ end
 -- The last search and what it found, until a conversation changes: it reads every message.
 local lastWanted, lastKeys
 
--- Pinned first, then the newest. wanted: only those with this text, or nil for all.
+-- Pinned first, then the newest. wanted: only those with this text, or nil for all in the open folder.
+-- A search finds what is in the archive too.
 local function ordered(wanted)
 	if wanted and wanted == lastWanted then
 		return lastKeys
@@ -91,7 +106,8 @@ local function ordered(wanted)
 	local keys = {}
 	local chats = M.History:All()
 	for key, chat in pairs(chats) do
-		if not wanted or hasText(chat, wanted) then
+		local folder = M.History:Folder(key)
+		if (folder == Select.folder or wanted and folder == "archived") and (not wanted or hasText(chat, wanted)) then
 			keys[#keys + 1] = key
 		end
 	end
@@ -110,21 +126,35 @@ local function ordered(wanted)
 	return keys
 end
 
-local function setFace(glyph, picture, class)
-	picture:SetShown(class and true or false)
-	glyph:SetShown(not class)
+-- The first letter of a name, or nil for a number or a sign.
+local function initial(called)
+	local first = called and called:match("^[A-Za-z\195-\244][\128-\191]*")
+	return first and first:upper()
+end
+
+-- The class, or the first letter of the name, or a person.
+local function setFace(face, class, called)
+	local letter = not class and initial(called) or nil
+	face.picture:SetShown(class and true or false)
+	face.letter:SetText(letter or "")
+	face.glyph:SetShown(not class and not letter)
 	if class then
-		Media.Class(picture, class, T.dpEven(28), T.Settings.Get("class.style"))
+		Media.Class(face.picture, class, T.dpEven(FACE))
 	end
 end
 
--- Asks first, as nothing brings the messages back.
-local function askDelete(key)
-	Controls.OpenDialog({ title = L["Delete this conversation?"], text = L["All its messages are removed. This cannot be undone."], yes = L["Delete"], danger = true,
-		window = frame, radius = RADIUS, onConfirm = function()
-			M.Sending:SetDraft(key, nil)
-			M.History:Delete(key)
-		end })
+-- The containers behind a letter: each person keeps one.
+local FACES = { { "primaryContainer", "onPrimaryContainer" }, { "tertiaryContainer", "onTertiaryContainer" }, { "secondaryContainer", "onSecondaryContainer" } }
+
+-- Behind the icon of a class: dark in both themes, as the icons are made for.
+local CLASS_GROUND = "nightContainer"
+
+local function facePair(key)
+	local sum = 0
+	for i = 1, #key do
+		sum = sum + key:byte(i)
+	end
+	return FACES[sum % #FACES + 1]
 end
 
 -- What can be done with a conversation, under the button or the row it was asked from.
@@ -135,8 +165,10 @@ local function openMenu(anchor, key)
 		items[#items + 1] = { "invite", L["Invite to group"] }
 	end
 	if chat then
-		items[#items + 1] = { "pin", chat.pinned and L["Unpin"] or L["Pin to the top"] }
-		items[#items + 1] = { "delete", L["Delete conversation"] }
+		if anchor.isRow then
+			items[#items + 1] = { "select", L["Select"] }
+		end
+		Select.AddEntries(items, key)
 	end
 	if #items == 0 then
 		return
@@ -144,15 +176,20 @@ local function openMenu(anchor, key)
 	Controls.OpenMenu(anchor, items, nil, function(what)
 		if what == "invite" then
 			T.People.Invite(person)
-		elseif what == "pin" then
-			M.History:SetPinned(key, not chat.pinned)
+		elseif what == "select" then
+			Select.Begin(key)
 		else
-			askDelete(key)
+			Select.Act(what, { key })
 		end
 	end, frame)
 end
 
+-- As in a messenger, the picture chooses the conversation; Ctrl does it anywhere on the row.
 local function clickRow(row, mouse)
+	if Select.IsOn() or not row.id and mouse ~= "RightButton" and (IsControlKeyDown() or not T.Steer.On() and row.disc:IsMouseOver()) then
+		Select.Toggle(row.key)
+		return
+	end
 	if mouse == "RightButton" then
 		openMenu(row, row.key)
 		return
@@ -169,18 +206,34 @@ end
 
 local function newRow()
 	local trailing = CreateFrame("Frame", nil, list.content)
-	local row = Controls.ListItem(list.content, { icon = "person", trailing = trailing, onClick = clickRow })
+	local row = Controls.ListItem(list.content, { icon = "person", trailing = trailing, onClick = clickRow, radius = 28 })
+	row.isRow = true
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	trailing:SetParent(row)
 	row.time = Controls.Label(trailing, "labelSmall", "onSurfaceVariant")
 	row.time:SetPoint("TOPRIGHT")
 	row.badge = Controls.Badge(trailing)
 	row.badge:SetPoint("BOTTOMRIGHT")
+	row.pin = Controls.Glyph(trailing, "push_pin", PIN, "onSurfaceVariant", true)
 	-- One line each, so every row has the same height.
 	row.title:SetWordWrap(false)
 	row.desc:SetWordWrap(false)
 	row.picture = row.disc:CreateTexture(nil, "OVERLAY")
 	row.picture:SetPoint("CENTER")
+	row.letter = Controls.Label(row.disc, "titleMedium", "onPrimaryContainer")
+	row.letter:SetPoint("CENTER")
+	-- Who is online: a dot on the picture, cut out of it by a ring in the color of the ground.
+	row.dot = CreateFrame("Frame", nil, row.disc)
+	row.dot.ring = Controls.Shape(row.dot, "surfaceContainerLow", DOT / 2 + 2)
+	local inner = CreateFrame("Frame", nil, row.dot)
+	Controls.Shape(inner, "primary", DOT / 2)
+	Size.Bind(row.dot, function(self)
+		local across = 2 * dp(DOT / 2)
+		self:SetSize(across + 2 * dp(2), across + 2 * dp(2))
+		self:SetPoint("BOTTOMRIGHT", dp(2), -dp(2))
+		inner:SetSize(across, across)
+		inner:SetPoint("CENTER")
+	end)
 	Size.Bind(trailing, function(self)
 		self:SetSize(dp(48), dp(36))
 	end)
@@ -200,10 +253,51 @@ local function canBeName(typed)
 	return #typed >= 2 and not typed:find("[%d#@|/%[%]%c]")
 end
 
+local NONE = { inbox = L["No whispers yet"], archived = L["The archive is empty"], trash = L["The trash is empty"] }
+
 -- Seconds without a key until the search begins.
 local PAUSE = 0.2
 -- Most people the search offers below the conversations.
 local FOUND = 20
+
+local function setStyle(label, style)
+	if label.style ~= style then
+		label.style = style
+		Media.Text(label, style)
+	end
+end
+
+-- The look of a row that is not its words: what is new stands out, what is chosen has a check mark.
+local function dressRow(row, class, called, chat)
+	local choosing, chosen = Select.IsOn(), Select.Has(row.key)
+	local lit, new = chosen or not choosing and row.key == current, chat ~= nil and chat.unread > 0
+	row:SetSelected(lit)
+	setStyle(row.title, new and "titleMedium" or "bodyLarge")
+	setStyle(row.desc, new and "titleSmall" or "bodyMedium")
+	local strong = lit and "onSecondaryContainer" or "onSurface"
+	Controls.Paint(row.desc, new and strong or lit and "onSecondaryContainer" or "onSurfaceVariant")
+	Controls.Paint(row.time, new and strong or lit and "onSecondaryContainer" or "onSurfaceVariant")
+	Controls.Paint(row.pin, lit and "onSecondaryContainer" or "onSurfaceVariant")
+	local shown = not chosen and class or nil
+	setFace(row, shown, not chosen and called or nil)
+	row.picture:SetSize(T.dpEven(FACE), T.dpEven(FACE))
+	Controls.SetIcon(row.glyph, chosen and "check" or "person", true)
+	local pair = facePair(row.key)
+	Controls.Paint(row.discShape, chosen and "primary" or shown and CLASS_GROUND or pair[1])
+	Controls.Paint(row.glyph, chosen and "onPrimary" or pair[2])
+	Controls.Paint(row.letter, pair[2])
+	local person = chat and not chosen and M.Contacts:Person(row.key)
+	row.dot:SetShown(person and person.online and true or false)
+	Controls.Paint(row.dot.ring, lit and "secondaryContainer" or "surfaceContainerLow")
+	row.badge:SetCount(chat and chat.unread or 0)
+	row.pin:SetShown(chat ~= nil and chat.pinned == true)
+	row.pin:ClearAllPoints()
+	if new then
+		row.pin:SetPoint("RIGHT", row.badge, "LEFT", -dp(4), 0)
+	else
+		row.pin:SetPoint("BOTTOMRIGHT", row.trailing)
+	end
+end
 
 local function fillList()
 	local width = list:GetWidth()
@@ -212,7 +306,7 @@ local function fillList()
 	local look = ("%d %d %d"):format(width, dp(100), round)
 	local names
 
-	local function add(key, id, first, second, class)
+	local function add(key, id, first, second, class, called, chat)
 		n = n + 1
 		local row = rows[n] or newRow()
 		rows[n] = row
@@ -224,9 +318,7 @@ local function fillList()
 			row.sign, row.fits = sign, false
 			row:SetWords(first, second)
 		end
-		setFace(row.glyph, row.picture, class)
-		row.picture:SetSize(T.dpEven(28), T.dpEven(28))
-		row:SetSelected(key == current)
+		dressRow(row, class, called, chat)
 		return row
 	end
 	local function put(row)
@@ -237,7 +329,7 @@ local function fillList()
 			row:SetSize(width, row:Arrange(width))
 		end
 		row:Show()
-		y = y + row:GetHeight()
+		y = y + row:GetHeight() + dp(ROWS)
 	end
 
 	local keys = ordered(wanted)
@@ -253,16 +345,16 @@ local function fillList()
 		if chat.kind == "battlenet" then
 			names = names or M.Identity.FriendNames()
 		end
-		local row = add(key, nil, name(chat, key, names), text, chat.class)
+		local row = add(key, nil, name(chat, key, names), text, chat.class, chat.name, chat)
 		row.time:SetText(msg and M.Labels.Short(msg.t, now) or "")
-		row.badge:SetCount(chat.unread or 0)
 		put(row)
 	end
 
 	frame.others:Hide()
-	if wanted and waiting == 0 then
+	if wanted and waiting == 0 and not Select.IsOn() then
 		local people = M.Contacts:Search(wanted, FOUND)
-		local exact = M.History:Get("c:" .. wanted) ~= nil
+		local known = M.History:Get("c:" .. wanted)
+		local exact = known ~= nil and not known.trashed
 		if #people > 0 then
 			frame.others:ClearAllPoints()
 			frame.others:SetPoint("LEFT", list.content, "TOPLEFT", dp(PAD), -y - dp(HEAD) / 2)
@@ -273,22 +365,20 @@ local function fillList()
 			local person = found.person
 			local id = person.tag and M.Identity.BattleNet(person.tag) or M.Identity.Character(person.target)
 			exact = exact or found.key == "c:" .. wanted
-			local row = add(found.key, id, person.name, M.Contacts:About(found.key) or person.account, person.class)
+			local row = add(found.key, id, person.name, M.Contacts:About(found.key) or person.account, person.class, person.name)
 			row.time:SetText("")
-			row.badge:Hide()
 			put(row)
 		end
 		if not exact and canBeName(typed) then
 			local row = add("c:" .. wanted, M.Identity.Character(typed), L["Write to %s"]:format(typed), L["Any character by this name"])
 			row.time:SetText("")
-			row.badge:Hide()
 			put(row)
 		end
 	end
 	for i = n + 1, #rows do
 		rows[i]:Hide()
 	end
-	frame.none:SetText(wanted and L["Nothing found"] or L["No whispers yet"])
+	frame.none:SetText(wanted and L["Nothing found"] or NONE[Select.folder])
 	frame.none:SetShown(n == 0)
 	list:SetContent(width, y)
 end
@@ -359,7 +449,14 @@ local function fillTop()
 	title:SetText(chat and name(chat, current) or current and (person and person.name or M.Sending:StartedName(current)) or "")
 	about:SetText(current and M.Contacts:About(current) or "")
 	face:SetShown(current and true or false)
-	setFace(face.glyph, face.picture, chat and chat.class or person and person.class)
+	if current then
+		local pair = facePair(current)
+		local class = chat and chat.class or person and person.class
+		setFace(face, class, chat and chat.name or person and person.name or M.Sending:StartedName(current))
+		Controls.Paint(face.shape, class and CLASS_GROUND or pair[1])
+		Controls.Paint(face.glyph, pair[2])
+		Controls.Paint(face.letter, pair[2])
+	end
 	moreButton:SetShown(chat ~= nil or person ~= nil and T.People.CanInvite(person))
 	local two = about:GetText() ~= "" and about:GetText() ~= nil
 	title:ClearAllPoints()
@@ -610,9 +707,9 @@ local function arrange(_, bottom)
 	frame.divider:SetPoint("TOPLEFT", frame, "TOPLEFT", left, 0)
 	frame.divider:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", left, 0)
 	frame.divider:SetWidth(max(1, floor(dp(1))))
-	local size = T.dpEven(40)
+	local size = T.dpEven(AVATAR)
 	face:SetSize(size, size)
-	face.picture:SetSize(T.dpEven(28), T.dpEven(28))
+	face.picture:SetSize(T.dpEven(FACE), T.dpEven(FACE))
 	face:ClearAllPoints()
 	face:SetPoint("LEFT", frame, "TOPLEFT", left + pad, -floor(top / 2))
 	about:ClearAllPoints()
@@ -672,7 +769,8 @@ end
 -- The emoji picker: a grid above the field, in the look of a menu (surfaceContainer,
 -- extra small corners, the menu's shadow). A pick puts the shortcut in the field; the
 -- picker stays open for more until its button or Escape closes it.
-local COLUMNS, CELL, EMOJI = 8, 40, 24
+-- LINES: so many rows show, the rest is scrolled to.
+local COLUMNS, CELL, EMOJI, LINES = 8, 40, 24, 5
 
 local function insertEmoji(cell)
 	local box = field.box
@@ -689,9 +787,10 @@ local function makePicker(bar)
 	panel:Hide()
 	Controls.Shape(panel, "surfaceContainer", 4)
 	Controls.Elevate(panel, 2)
+	panel.scroll = Controls.Scroll(panel)
 	panel.cells = {}
 	for i, entry in ipairs(M.Emoji.LIST) do
-		local cell = CreateFrame("Button", nil, panel)
+		local cell = CreateFrame("Button", nil, panel.scroll.content)
 		cell.entry = entry
 		cell.picture = cell:CreateTexture(nil, "OVERLAY")
 		cell.picture:SetTexture(M.Emoji.PATH .. entry[1] .. ".tga")
@@ -702,16 +801,21 @@ local function makePicker(bar)
 	end
 	Size.Bind(panel, function(self)
 		local pad, size, rows = dp(8), T.dpEven(CELL), math.ceil(#self.cells / COLUMNS)
-		self:SetSize(COLUMNS * size + 2 * pad, rows * size + 2 * pad)
+		-- Its bar stands in the space at the right end.
+		self:SetSize(COLUMNS * size + pad + dp(GUTTER), min(rows, LINES) * size + 2 * pad)
+		self.scroll:ClearAllPoints()
+		self.scroll:SetPoint("TOPLEFT", pad, -pad)
+		self.scroll:SetPoint("BOTTOMRIGHT", -dp(GUTTER), pad)
 		self:ClearAllPoints()
 		self:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, dp(4))
 		for i, cell in ipairs(self.cells) do
 			cell:SetSize(size, size)
 			cell:ClearAllPoints()
-			cell:SetPoint("TOPLEFT", pad + ((i - 1) % COLUMNS) * size, -pad - math.floor((i - 1) / COLUMNS) * size)
+			cell:SetPoint("TOPLEFT", ((i - 1) % COLUMNS) * size, -floor((i - 1) / COLUMNS) * size)
 			cell.picture:SetSize(dp(EMOJI), dp(EMOJI))
 			cell.picture:SetPoint("CENTER")
 		end
+		self.scroll:SetContent(COLUMNS * size, rows * size)
 	end)
 	return panel
 end
@@ -802,7 +906,7 @@ local function build()
 		end
 	end
 	-- Waits until the player stops typing, as a long history takes a moment to search.
-	search = Controls.Search(frame, L["Search or write to someone"], function(text)
+	search = Controls.Search(frame, L["Search or write"], function(text)
 		if typing then
 			typing:Cancel()
 			typing = nil
@@ -812,7 +916,7 @@ local function build()
 		else
 			typing = C_Timer.NewTimer(PAUSE, find)
 		end
-	end)
+	end, { icon = "more_vert", tip = L["More options"], onClick = Select.OpenFolders })
 	search:SetFrameLevel(handle:GetFrameLevel() + 2)
 	frame.divider = Controls.Line(frame, "outlineVariant")
 	list = Controls.Scroll(frame)
@@ -825,11 +929,13 @@ local function build()
 	view = Controls.Scroll(frame)
 	earlier = Controls.Button(view.content, "text", L["Show earlier messages"], showEarlier)
 	face = CreateFrame("Frame", nil, frame)
-	Controls.Shape(face, "primaryContainer", 20)
+	face.shape = Controls.Shape(face, "primaryContainer", AVATAR / 2)
 	face.glyph = Controls.Glyph(face, "person", 24, "onPrimaryContainer", true)
 	face.glyph:SetPoint("CENTER")
 	face.picture = face:CreateTexture(nil, "OVERLAY")
 	face.picture:SetPoint("CENTER")
+	face.letter = Controls.Label(face, "titleMedium", "onPrimaryContainer")
+	face.letter:SetPoint("CENTER")
 	title = Controls.Label(frame, "titleMedium", "onSurface")
 	title:SetWordWrap(false)
 	about = Controls.Label(frame, "bodyMedium", "onSurfaceVariant")
@@ -865,6 +971,8 @@ local function build()
 		field.picker:Hide()
 		search.box:SetText("")
 		search.box:ClearFocus()
+		Select.Reset()
+		lastWanted, lastKeys, lowered = nil, nil, {}
 		if reason.missed then
 			M.Lock:ClearMissed()
 		end
@@ -873,6 +981,51 @@ local function build()
 	Theme.Bind(frame, function(self)
 		if self:IsShown() then fillView(false) end
 	end)
+
+	local function letGo()
+		current = nil
+		field.box:SetText("")
+		field.box:ClearFocus()
+		reason:SetText("")
+		refreshField()
+	end
+	Select.Build({
+		window = frame, radius = RADIUS, search = search, list = list,
+		keys = function()
+			local _, wanted = searched()
+			return ordered(wanted)
+		end,
+		redraw = function()
+			if frame:IsVisible() and not opening then
+				fillList()
+				T.Steer.Changed()
+			end
+		end,
+		moved = function()
+			lastWanted, lastKeys, listed = nil, nil, LISTED
+			search.box:SetText("")
+			list:ScrollTo(0, true)
+		end,
+		-- An open conversation that went elsewhere, or now counts as unread, closes.
+		together = function(fn)
+			local was = current and M.History:Get(current)
+			local folder, unread = current and M.History:Folder(current), was and was.unread
+			opening = true
+			fn()
+			opening = false
+			lastWanted, lastKeys = nil, nil
+			local chat = current and M.History:Get(current)
+			if chat and (M.History:Folder(current) ~= folder or chat.unread > (unread or 0)) then
+				letGo()
+			end
+			Select.Refresh()
+			if frame:IsVisible() then
+				fillList()
+				fillView(false)
+				T.Steer.Changed()
+			end
+		end,
+	})
 
 	local function changed(key)
 		lastWanted, lastKeys = nil, nil
@@ -888,24 +1041,20 @@ local function build()
 				field.box:SetText(M.Sending:GetDraft(key) or "")
 			end
 		end
+		Select.Refresh()
 		fillList()
 	end
 	M:On("CHAT_CHANGED", changed)
 	M:On("CHAT_REMOVED", function(key)
 		if key == current then
-			current = nil
-			field.box:SetText("")
-			field.box:ClearFocus()
-			refreshField()
+			letGo()
 		end
 		changed()
 	end)
 	M:On("PRESENCE_CHANGED", function()
 		if frame:IsVisible() then
 			fillTop()
-			if searched() then
-				fillList()
-			end
+			fillList()
 		end
 	end)
 	M:On("LOCK_CHANGED", function() if frame:IsShown() then refreshField() end end)
@@ -929,6 +1078,13 @@ function Window.Open(key, focus)
 		earliest = nil
 	end
 	current = key or current
+	-- Opened from outside the trash it is wanted again, or it would be deleted with what is written next.
+	if key and Select.folder ~= "trash" and M.History:Folder(key) == "trash" then
+		M.History:Move(key, "inbox")
+	end
+	if key and Select.folder ~= "inbox" and M.History:Folder(key) == "inbox" then
+		Select.Open("inbox")
+	end
 	opening = true
 	frame:Show()
 	if current then
@@ -961,15 +1117,36 @@ end
 function Window.Newest()
 	local best, bestTime, any, anyTime
 	for key, chat in pairs(M.History:All()) do
-		local t = last(chat)
-		if (chat.unread or 0) > 0 and (not bestTime or t > bestTime) then
-			best, bestTime = key, t
-		end
-		if not anyTime or t > anyTime then
-			any, anyTime = key, t
+		if M.History:Folder(key) == "inbox" then
+			local t = last(chat)
+			if (chat.unread or 0) > 0 and (not bestTime or t > bestTime) then
+				best, bestTime = key, t
+			end
+			if not anyTime or t > anyTime then
+				any, anyTime = key, t
+			end
 		end
 	end
 	return best or any
+end
+
+-- Whoever wrote last. Lines of the game and what the player wrote do not count.
+function Window.LastWriter()
+	local best, bestTime
+	for key, chat in pairs(M.History:All()) do
+		if M.History:Folder(key) == "inbox" then
+			for i = #chat.messages, 1, -1 do
+				local msg = chat.messages[i]
+				if not msg.o and not msg.n then
+					if not bestTime or msg.t > bestTime then
+						best, bestTime = key, msg.t
+					end
+					break
+				end
+			end
+		end
+	end
+	return best
 end
 
 function Window.Unread()
@@ -1010,16 +1187,37 @@ end)
 -- The status bar presses this, by its name, through its protected button.
 local opener = CreateFrame("Button", "TonalUIMessagesButton", UIParent)
 opener:Hide()
+local function openToWrite(key)
+	Window.Open(key)
+	-- A frame later: the letter of the key that opened it would land in the field.
+	C_Timer.After(0, function()
+		if frame and frame:IsVisible() and current and field.box:IsEnabled() and not T.Steer.On() then
+			field.box:SetFocus()
+		end
+	end)
+end
+
 opener:SetScript("OnClick", function()
 	if frame and frame:IsShown() then
 		frame:Hide()
 	else
-		Window.Open(Window.Newest())
-		-- A frame later: the letter of the key that opened it would land in the field.
-		C_Timer.After(0, function()
-			if frame and frame:IsVisible() and current and field.box:IsEnabled() and not T.Steer.On() then
-				field.box:SetFocus()
-			end
-		end)
+		openToWrite(Window.Newest())
 	end
 end)
+
+-- For the key in Bindings.xml. After whispers that could not be read who wrote last is someone else,
+-- so it only opens the window then. Never ChatFrameUtil.ReplyTell: commands typed after it could be
+-- refused, and it compares a sender that can be hidden (ChatFrameUtil.lua:635-642).
+function _G.TonalUI_Reply()
+	if not M.IsOn() then
+		print("TonalUI: " .. (M.MissiveNote() or L["Turn on the conversations window on the Chat page first."]))
+		return
+	end
+	local known = not M.Lock:IsLocked() and M.Lock:Missed() == 0
+	local key = known and Window.LastWriter()
+	if key then
+		openToWrite(key)
+	else
+		Window.Open()
+	end
+end

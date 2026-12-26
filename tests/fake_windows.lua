@@ -611,6 +611,12 @@ return function(Fake, client, env, options)
 	at(atlas(dial, "UI-Character-Info-Honor-Bar-BG-Glow", "BACKGROUND", 275, 295), "CENTER")
 	dial.Background, dial.Bar = at(atlas(dial, "UI-Character-Info-Honor-Bar-BG-Horde", "BACKGROUND", 115, 115), "CENTER"), at(atlas(dial, "UI-Character-Info-Honor-Bar", "BORDER", 235, 209), "CENTER", 0, -1)
 	dial.FactionBadge = at(atlas(dial, "Icon6", "ARTWORK", 72, 84), "CENTER")
+	-- As the game fills it: the sign of the faction without a rank, else the badge of the rank.
+	function dial:UpdateFactionBadge(rank)
+		local faction = env.UnitFactionGroup("player")
+		self.FactionBadge:SetAtlas("UI-Character-Info-Honor-Icon-" .. (rank and rank > 0 and rank or faction))
+		self.FactionBadge:SetSize(72, 84)
+	end
 	local rank = at(child(dial, "Button", nil, 36, 36), "BOTTOM", 0, -1)
 	dial.NextRewardLevel = rank
 	rank.IconCover, rank.RingBorder = atlas(rank, "cover", "BACKGROUND", 36, 36), atlas(rank, "UI-Character-Info-Honor-RewardRing", "BORDER", 48, 48)

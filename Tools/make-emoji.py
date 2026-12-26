@@ -3,6 +3,7 @@
 The folder holds Noto Color Emoji pictures as the noto-emoji repository has them in 2D/png/72,
 named like emoji_u1f600.png. The list of emoji is read from Messages/Emoji.lua, so a new one
 is added there first. Each becomes a 64 pixel TGA, a power of two as the game wants.
+One that is made already and not in the folder stays as it is.
 """
 import re
 import sys
@@ -25,6 +26,8 @@ def main(folder):
     wanted = codes()
     for code in wanted:
         source = Path(folder) / f"emoji_u{code}.png"
+        if not source.exists() and (OUT / f"{code}.tga").exists():
+            continue
         picture = Image.open(source).convert("RGBA")
         # Scaled with the colour weighed by its opacity, so the edges do not turn dark.
         small = picture.convert("RGBa").resize((SIZE, SIZE), Image.LANCZOS).convert("RGBA")

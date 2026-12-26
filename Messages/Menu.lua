@@ -75,6 +75,7 @@ end
 -- The names of the key in Bindings.xml, for the game's own key page.
 BINDING_HEADER_TONALUI = "TonalUI"
 BINDING_NAME_TONALUI_MESSAGES = L["Open or close your conversations"]
+BINDING_NAME_TONALUI_REPLY = L["Answer the last whisper"]
 
 function M.AddToMenus()
 	if Menu and Menu.ModifyMenu then

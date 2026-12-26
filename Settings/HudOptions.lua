@@ -55,7 +55,6 @@ toggle("frames", "frame.pet", L["Pet"], L["The game's own only shows when Player
 toggle("frames", "frame.focus", L["Focus"], OWN, "reload")
 toggle("frames", "frame.portrait", L["Portrait"], L["Shows the face"], "hud")
 choice("frames", "frame.class", CLASS, CLASS_LABELS, L["Class icon"], L["Shown for players, next to the portrait or in its place"], "hud")
-choice("frames", "class.style", { "bold", "color", "white" }, { L["Bold"], L["Colorful"], L["In the class color"] }, L["Look of class icons"], L["For your cards, the party and nameplates"], "hud")
 toggle("frames", "frame.auras", L["Buffs and debuffs"], L["Shown below target and focus"], "hud")
 toggle("frames", "frame.totems", L["Totems"], L["For shamans: which ones stand and for how long, above your card"], "hud")
 toggle("frames", "frame.mana", L["Mana in a form"], L["For druids: a third bar on your card"], "hud")

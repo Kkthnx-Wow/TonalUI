@@ -78,7 +78,7 @@ local function before(a, b)
 	return a.key < b.key
 end
 
--- wanted: in small letters. Those without a conversation, online first, at most `most`.
+-- wanted: in small letters. Those without a conversation in the list, online first, at most `most`.
 function C:Search(wanted, most)
 	if dirty then
 		read()
@@ -86,7 +86,7 @@ function C:Search(wanted, most)
 	local found, chats = {}, M.History:All()
 	for key, person in pairs(byKey) do
 		-- The live name of a Battle.net friend can be a token of the game, so the tag is searched.
-		if not chats[key] and not person.twin and (find(key, wanted, 3, true) or person.here and find(M.Identity.Lower(person.name), wanted, 1, true)) then
+		if (not chats[key] or chats[key].trashed) and not person.twin and (find(key, wanted, 3, true) or person.here and find(M.Identity.Lower(person.name), wanted, 1, true)) then
 			found[#found + 1] = { key = key, person = person }
 		end
 	end

@@ -1,3 +1,21 @@
+# TonalUI 1.2.0
+
+- Messages: choose several conversations at once and pin, archive, mark or delete them together. Click the picture of a conversation, or hold Ctrl and click it.
+- Messages: deleted conversations go to a trash and stay there for 30 days. There is an archive too, and Undo after each move. A new whisper brings a conversation back.
+- Messages: new whispers stand out in the list, a dot shows who is online, and pinned conversations have a pin.
+- Messages: 64 more emojis to choose or type, with more faces, hearts and hands, and swords, shield, crown, trophy, gold and beer.
+- Messages: a key that opens the conversation with whoever wrote last. Set it in the key bindings of the game under TonalUI. While Messages is off it says how to turn it on; the reply key of the game answers in the chat as before.
+- New class icons for all nine classes, on cards, nameplates, Messages, the friends and guild cards, and in the windows for talents, guild, groups, calendar, scoreboard and damage meter. They are the only set now, so the option "Look of class icons" is gone.
+- New emblems for Horde and Alliance. They also stand in the PvP dial of someone without a rank, and in the inspect window when a player is too far away to be drawn.
+- Changing between mouse and controller while one of our windows is open no longer leaves a ring behind, and outside of a fight the controller finds the window again.
+- Quest list: "Show on map" no longer gives an error when a fight began while the menu was open.
+- Party and raid: the line around your target lies on the edge of its card, no longer a little inside.
+- Less work for the game: the guild card reads large guilds less often, and the quest list no longer redraws for every coin.
+- The key that hides the minimap hides the coordinates and signs on it too, and nothing invisible takes clicks there.
+- What you take from the mail or bank during a fight is remembered for "Who has it" too.
+- "Hide errors in combat" also works after a reload during a fight.
+- The guild card no longer stays on "No one is online" when you open it right after login.
+
 # TonalUI 1.1.1
 
 - With a controller, an attacking pet no longer gives hunters and warlocks an error at every flash of its button. The fault is the game's.

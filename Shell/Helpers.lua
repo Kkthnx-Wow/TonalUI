@@ -129,6 +129,8 @@ T.Listen("Ready", function()
 	frame:SetScript("OnEvent", function(_, event, ...)
 		on[event](...)
 	end)
+	-- After a reload in a fight the event for its beginning is already over.
+	setQuiet(Get("auto.quiet") and InCombatLockdown())
 end)
 
 T.Listen("SettingChanged", function(key)

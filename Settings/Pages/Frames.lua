@@ -15,7 +15,6 @@ local function build(page, column)
 		"frame.power",
 		"frame.portrait",
 		"frame.class",
-		"class.style",
 		"frame.auras",
 		"frame.totems",
 		"frame.mana",

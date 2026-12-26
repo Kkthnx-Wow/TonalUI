@@ -249,3 +249,29 @@ test("nothing is written into the frames of the guild window", function()
 	end
 	for field in pairs(on) do if not own[field] then equal(off[field] ~= nil, true, tostring(field)) end end
 end)
+
+test("members and applicants have our class icons, and one the game hides keeps the game's", function()
+	local client = start()
+	local w = client:guild("ROSTER")
+	local function ours(row, class)
+		assert(row.Class.texture:find("Classes\\" .. class .. "-", 1, true), row.Class.texture)
+		equal((row.Class:GetTexCoord()), 0)
+		equal(select(2, row.Class:GetTexCoord()), 1, "the whole picture")
+	end
+	local row = client:guildRows(w.MemberList.ScrollBox, "member")[1]
+	ours(row, "MAGE")
+	-- Scrolled: the row is filled with someone else.
+	row.info = { classID = 1 }
+	row:RefreshExpandedColumns()
+	ours(row, "WARRIOR")
+	row.info = { classID = Fake.hide(8) }
+	row:RefreshExpandedColumns()
+	assert(row.Class.texture:find("UI-CharacterCreate-Classes", 1, true), row.Class.texture)
+	equal(select(2, row.Class:GetTexCoord()), 0.25, "where the game says")
+	client:guild("GUILD_APPLICANT_LIST")
+	local wants = client:guildRows(w.ApplicantList.ScrollBox, "applicant")[1]
+	ours(wants, "MAGE")
+	wants:UpdateMemberInfo({ classID = 1 })
+	ours(wants, "WARRIOR")
+	noErrors(client)
+end)

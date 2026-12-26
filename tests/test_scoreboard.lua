@@ -72,11 +72,14 @@ test("the table stays inside the window and twenty players fit", function()
 	equal(content.ScrollBar:GetRight() <= w:GetRight() - 8, true, "scroll bar")
 end)
 
-test("the classes get round corners, the signs of the ranks do not", function()
+test("the classes have our icons, after every fill", function()
 	local client = start()
 	local cells = client:scores(team(1)).Content.ScrollBox.rows[1].cells
 	equal(cells[1].icon.mask, nil)
-	equal(cells[2].icon.mask ~= nil, true)
+	assert(cells[2].icon.texture:find("Classes\\MAGE-", 1, true), cells[2].icon.texture)
+	cells[2]:Populate({ classToken = "ROGUE" })
+	assert(cells[2].icon.texture:find("Classes\\ROGUE-", 1, true), cells[2].icon.texture)
+	noErrors(client)
 end)
 
 test("the open tab has a pill, also after another was chosen", function()

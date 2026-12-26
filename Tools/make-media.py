@@ -24,7 +24,7 @@ chevron_right close collections_bookmark content_copy crown dark_mode delete dia
 history_edu home hourglass_top info keyboard keyboard_arrow_down keyboard_arrow_up light_mode location_on location_searching lock mail menu menu_book more_vert music_note
 notifications open_with paid palette person refresh remove search sentiment_dissatisfied sentiment_neutral sentiment_satisfied settings shield shopping_cart skull sort zoom_in zoom_out undo redo restart_alt star
 swords tune volume_up wifi
-sports_esports change_history circle square my_location beenhere location_off""".split()
+sports_esports change_history circle square my_location beenhere location_off push_pin keep_off archive unarchive restore_from_trash delete_forever""".split()
 
 # Radii in pixels. A file is exactly two corners wide, because the game shrinks the corners of one that is larger
 # than the place it is drawn in. Files have to be a power of two. Anything between uses the next larger one, scaled down.

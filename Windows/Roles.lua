@@ -36,6 +36,8 @@ local ROLES = {
 local CLASSES = {}
 for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
 	CLASSES["groupfinder-icon-class-" .. class:lower()] = class
+	-- The damage meter (GetClassAtlas in SharedConstants.lua).
+	CLASSES["classicon-" .. class:lower()] = class
 end
 
 -- How large a texture will be, in pixels. USUAL: the largest size in the rows, in units.
@@ -47,6 +49,24 @@ local function pixels(texture)
 		wide = USUAL
 	end
 	return wide * texture:GetEffectiveScale() / T.Size.Root:GetEffectiveScale()
+end
+
+-- Our icon of a class on a picture of the game, which crops its own from a sheet.
+function Roles.Class(texture, class)
+	texture:SetTexCoord(0, 1, 0, 1)
+	Media.Class(texture, class, pixels(texture))
+end
+
+-- By the number of the class, as lists of members have it. The sheet comes back for one that is hidden.
+local SHEET = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
+
+function Roles.ClassByID(texture, id)
+	local info = id and not issecretvalue(id) and C_CreatureInfo.GetClassInfo(id)
+	if info then
+		Roles.Class(texture, info.classFile)
+	else
+		texture:SetTexture(SHEET)
+	end
 end
 
 -- Swaps one picture, if it shows a role or a class. The game's shade for a listing that is gone
@@ -63,8 +83,7 @@ function Roles.Swap(texture)
 	if ROLES[atlas] then
 		Media.Role(texture, ROLES[atlas], pixels(texture))
 	elseif CLASSES[atlas] then
-		texture:SetTexCoord(0, 1, 0, 1)
-		Media.Class(texture, CLASSES[atlas], pixels(texture), "bold")
+		Roles.Class(texture, CLASSES[atlas])
 	end
 end
 

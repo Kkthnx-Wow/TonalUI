@@ -15,10 +15,12 @@ local C_Timer = C_Timer
 -- In dp. ROW, TALL: with one line and with two. MOST: how high the list gets before it scrolls. ALL: people it
 -- shows at most.
 local WIDTH, PAD, INSET, ROW, TALL, HEAD, GAP, RADIUS, MOST, ALL = 360, 8, 8, 32, 44, 28, 4, 12, 396, 100
--- In dp. FACE: the icon of the class or of the game. SIGN: the faction and the star.
-local FACE, SIGN, BESIDE = 24, 18, 8
--- Seconds: how often the card looks where the pointer is, and how many looks until it reads again.
-local LOOK, AGAIN = 0.2, 15
+-- In dp. FACE: the icon of the class or of the game. SIGN: the star. EMBLEM: the faction, larger because it has more in it.
+local FACE, SIGN, EMBLEM, BESIDE = 24, 18, 20, 8
+-- Seconds: how often the card looks where the pointer is, and how many looks until it reads again. Reading a
+-- large guild takes a while, so not more often than every 10 seconds. SOON: the first time, because what the game
+-- was asked for when the card opened comes a little later.
+local LOOK, SOON, AGAIN = 0.2, 15, 50
 
 local PeopleCard = {}
 Shell.PeopleCard = PeopleCard
@@ -130,7 +132,7 @@ local function drawFace(row, person)
 	if person.class then
 		row.class:SetSize(size, size)
 		row.class:SetPoint("LEFT", dp(INSET), 0)
-		Media.Class(row.class, person.class, size, T.Settings.Get("class.style"))
+		Media.Class(row.class, person.class, size)
 	else
 		Controls.SetIcon(row.face, person.here and "person" or person.playing and "sports_esports" or "chat")
 		row.face:SetPoint("CENTER", row, "LEFT", dp(INSET) + size / 2, 0)
@@ -141,7 +143,7 @@ local function placeRow(row, person, y, width)
 	local high = highOf(person)
 	-- The first line stands above the middle when there is a second.
 	local first = person.more and dp(9) or 0
-	local start, sign = dp(INSET) + T.dpEven(FACE) + dp(BESIDE), T.dpEven(SIGN)
+	local start, sign, emblem = dp(INSET) + T.dpEven(FACE) + dp(BESIDE), T.dpEven(SIGN), T.dpEven(EMBLEM)
 	row.person = person
 	drawFace(row, person)
 	row:SetSize(width, high)
@@ -166,11 +168,11 @@ local function placeRow(row, person, y, width)
 	row.star:SetPoint("LEFT", row, "LEFT", start + name + dp(4), first)
 	row.place:SetWidth(room - name)
 	row.place:SetPoint("RIGHT", -dp(INSET), first)
-	local shown = drawFaction(row.faction, person.more and person.faction, sign)
+	local shown = drawFaction(row.faction, person.more and person.faction, emblem)
 	row.faction:SetPoint("RIGHT", -dp(INSET), -dp(9))
 	row.more:SetShown(person.more ~= nil)
 	row.more:SetText(person.more or "")
-	local space = width - start - dp(INSET) - (shown and sign + dp(BESIDE) or 0)
+	local space = width - start - dp(INSET) - (shown and emblem + dp(BESIDE) or 0)
 	row.more:SetWidth(space)
 	-- A note that is cut off shows whole under the pointer.
 	row.tip = person.more and row.more:GetUnboundedStringWidth() > space and person.more or nil
@@ -287,13 +289,16 @@ local function look()
 	-- The gap between the two belongs to both.
 	local gap = dp(GAP)
 	if card:IsMouseOver(gap, -gap, 0, 0) then
-		-- Nothing moves under the pointer, or a click would reach someone else.
-		return
+		-- Nothing moves under the pointer, or a click would reach someone else. An empty card can fill:
+		-- the first time the game sends the members of a guild a little later.
+		if rows[1] and rows[1]:IsShown() then
+			return
+		end
 	elseif not owner:IsMouseOver(gap, -gap, 0, 0) then
 		return close()
 	end
 	looks = looks + 1
-	if looks % AGAIN == 0 then
+	if looks == SOON or looks % AGAIN == 0 then
 		arrange()
 	end
 end

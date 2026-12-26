@@ -384,7 +384,7 @@ Close the game completely first: there are new files.
 3. Every icon in a button, a switch and a tab stands in the middle, and none shows as three dots.
 4. Switches, color swatches and portraits have smooth round edges.
 5. Gold, silver and copper are our flat coins: in the bags, at a merchant, in the mail, in tooltips and in the status bar.
-6. Class icons are the new set (options, "Look of class icons": Bold).
+6. Class icons are the new set on cards, nameplates, in Messages, in the friends and guild cards and in the group finder.
 7. With guild names on, a friend's guild is smaller and grey below the name.
 8. Looking For Group: tank, healer, damage and newcomer have our round icons, on your own page, in the list and in its tooltip. The boxes to tick work.
 9. Target a warrior or rogue out of combat: the empty bar begins at the same place as the health bar.

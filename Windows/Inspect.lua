@@ -59,6 +59,15 @@ local function dressFrame(window)
 	T.SafeCall(C.Rail, window, PAGES, "UpdateTabs")
 end
 
+-- The game shows the sign of the faction where the model would be when the player is too far away.
+local function swapLogo()
+	local logo, unit = _G.InspectFaction, _G.InspectFrame.unit
+	local faction = logo:IsShown() and unit and UnitFactionGroup(unit)
+	if not issecretvalue(faction) and (faction == "Alliance" or faction == "Horde") then
+		T.Media.Faction(logo, faction, logo:GetHeight() * logo:GetEffectiveScale() / T.Size.Root:GetEffectiveScale())
+	end
+end
+
 local function dressGear(window)
 	local C = T.Character
 	-- Level and class below the name, as on the character window.
@@ -73,6 +82,9 @@ local function dressGear(window)
 	if doll.ViewButton then
 		Look.Button(doll.ViewButton, "nightLine", "onNight", 11)
 	end
+
+	swapLogo()
+	doll:HookScript("OnShow", swapLogo)
 
 	-- The model stands on the panel, before the faded picture of its race, with no frame around it.
 	local model = _G.InspectModelFrame

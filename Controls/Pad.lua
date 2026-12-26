@@ -26,6 +26,8 @@ local OUT = RING + 2
 
 -- The windows the game has now, in the order in which it got them.
 local held = {}
+-- All windows of ours that a controller can use.
+local windows = {}
 -- All menus and questions of ours.
 local popups = {}
 -- From just before a fight with a controller to its end.
@@ -205,7 +207,8 @@ local function onClose(frame)
 	local box = GetCurrentKeyBoardFocus()
 	if box and not issecretvalue(box) and isIn(box, frame) then
 		box:ClearFocus()
-	else
+	-- stepBack: a window that goes back a step first returns true.
+	elseif not (frame.stepBack and frame.stepBack()) then
 		frame:Hide()
 	end
 	return true
@@ -262,6 +265,7 @@ end
 function Steer.Add(frame, options)
 	frame.onHides = {}
 	frame.isPopup, frame.steerScroll = options and options.popup, options and options.scroll
+	windows[#windows + 1] = frame
 	if frame.isPopup then
 		popups[#popups + 1] = frame
 	end
@@ -270,6 +274,21 @@ function Steer.Add(frame, options)
 	frame:SetScript("OnHide", onHide)
 	frame:HookScript("OnShow", enterSoon)
 end
+
+-- The game forgets every window when the player changes between mouse and controller
+-- (FrameControlsManager.lua:152 and 300), and tells none of them.
+T.Listen("InterfaceSwitched", function()
+	held = {}
+	hideRing()
+	-- A frame later the game has its part done. Menus and questions follow the window they lie on.
+	C_Timer.After(0, function()
+		for _, frame in ipairs(windows) do
+			if not frame.isPopup then
+				Steer.Enter(frame)
+			end
+		end
+	end)
+end)
 
 function Steer.OnHide(frame, fn)
 	frame.onHides[#frame.onHides + 1] = fn

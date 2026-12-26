@@ -3,7 +3,8 @@
 	the battlefield. The game fills the table, again in every frame at the end, so each part of
 	a row is dressed once and only the strength of the row's color is set again.
 	During a match everything about the players is a hidden value, colors of the teams included.
-	Nothing here reads a text, a color or the data of a row.
+	Nothing here reads a text, a color or the data of a row, but for the class, which the game never
+	hides (PvpInfoDocumentation.lua, classToken).
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
@@ -18,8 +19,8 @@ local TOP, FOOT, HEADS, END = 36, 8, 40, 4
 local MIDDLE, CLOSE, SIGN = 18, 24, 16
 -- ROW: the corners of a line and of a heading. SPACE: between two lines.
 local ROW, SPACE, SMALL, BESIDE = 4, 1, 11, 4
--- The icon of a class. The game makes it as high as the line, so those below each other touch.
-local CLASS = 14
+-- The icon of a class, as high as the line. It has clear ground, so those below each other do not touch.
+local CLASS = 16
 -- The game's row picture fades to its middle. Ours is even, so it is weaker, and the names in
 -- the color of their team stay readable on it.
 local TINT = 0.4
@@ -63,6 +64,12 @@ local function dressRow(row)
 	tint:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT")
 end
 
+local function swapClass(cell, data)
+	if data and data.classToken then
+		T.Roles.Class(cell.icon, data.classToken)
+	end
+end
+
 -- Both windows take their cells from the same pools.
 local function dressCell(cell)
 	cells[cell] = true
@@ -75,10 +82,8 @@ local function dressCell(cell)
 	elseif not cell.GetIconAtlas then
 		-- The class. The sign of a rank has a shape of its own.
 		cell.icon:SetSize(CLASS, CLASS)
-		local mask = Media.ClipIcon(cell.icon, cell)
-		if mask then
-			mask:SetAllPoints(cell.icon)
-		end
+		swapClass(cell, cell.rowData)
+		hooksecurefunc(cell, "Populate", swapClass)
 	end
 end
 

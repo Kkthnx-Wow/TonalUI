@@ -59,7 +59,7 @@ local function drawShape()
 	card.square:SetShown(not round)
 	card.round:SetShown(round)
 	mask()
-	card.coords:SetShown(Get("map.coords"))
+	card.coords:SetShown(Get("map.coords") and Minimap:IsShown())
 	card.showDay()
 end
 
@@ -140,12 +140,13 @@ local function addMail()
 	corner:RegisterEvent("UPDATE_PENDING_MAIL")
 	corner:RegisterEvent("PLAYER_ENTERING_WORLD")
 	local function update(self)
-		self:SetShown(HasNewMail() and true or false)
+		self:SetShown(HasNewMail() and Minimap:IsShown() or false)
 		if card.day then
 			placeCorner(card.day)
 		end
 	end
 	corner:SetScript("OnEvent", update)
+	corner.update = update
 	update(corner)
 	card.mail = corner
 end
@@ -264,8 +265,13 @@ local function followMap()
 	for _, part in ipairs({ card.square, card.round }) do
 		part:SetAlpha(shown and 1 or 0)
 	end
-	card.tracking:SetAlpha(shown and 1 or 0)
+	-- Hidden and not only clear, or it would still take clicks.
+	card.tracking:SetShown(shown)
+	card.coords:SetShown(shown and Get("map.coords"))
 	card.showDay()
+	if card.mail then
+		card.mail:update()
+	end
 end
 
 -- The game pings inside a circle only, so the corners of the square are ours.

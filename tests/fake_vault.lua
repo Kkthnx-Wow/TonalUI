@@ -398,6 +398,7 @@ return function(_, client, env)
 			local b = press(box, "CalendarClassButton" .. i, 20, 20)
 			if i == 1 then put(b, "TOPLEFT") else put(b, "TOPLEFT", env["CalendarClassButton" .. i - 1], "BOTTOMLEFT", 0, -12) end
 			b:GetNormalTexture():SetTexture("Icon" .. (i % 5 + 1)); atlas(b, "SkillLineTab", "BACKGROUND", 36, 36)
+			b.class = ({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" })[i]
 			label(b, "CalendarClassButton" .. i .. "Count", tostring(i), WHITE, 12, "BOTTOMRIGHT", 2, 0)
 		end
 		local total = put(child(box, "Button", "CalendarClassTotalsButton", 20, 10), "TOPLEFT", env.CalendarClassButton9, "BOTTOMLEFT", 0, -12)

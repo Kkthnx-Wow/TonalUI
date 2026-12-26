@@ -610,11 +610,18 @@ test("the ticket button and the frame rate do not go away with the game's menu",
 end)
 
 test("the key that hides the map hides its card", function()
-	local _, client, env = start()
+	local T, client, env = start()
+	local card = env.TonalUIMinimap
+	T.Settings.Set("map.coords", true)
 	env.Minimap:Hide()
-	equal(env.TonalUIMinimap.square.alpha, 0)
+	equal(card.square.alpha, 0)
+	equal(card.coords:IsShown(), false)
+	equal(card.tracking:IsShown(), false, "nothing invisible takes clicks")
+	T.Settings.Set("map.shape", "circle")
+	equal(card.coords:IsShown(), false, "also after a change of the look")
 	env.Minimap:Show()
-	equal(env.TonalUIMinimap.square.alpha, 1)
+	equal(card.square.alpha, 1)
+	equal(card.coords:IsShown(), true); equal(card.tracking:IsShown(), true)
 	noErrors(client)
 end)
 

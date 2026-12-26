@@ -322,7 +322,7 @@ test("numbers stand at the groups that have members", function()
 	noErrors(client)
 end)
 
-test("your target has a line inside its card, also when that is hidden", function()
+test("your target has a line on the edge of its card, also when that is hidden", function()
 	local T, client = start()
 	local list = raid(5)
 	client:join("raid", list)
@@ -335,7 +335,7 @@ test("your target has a line inside its card, also when that is hidden", functio
 	client:event("PLAYER_TARGET_CHANGED")
 	equal(one.chosen.alpha, 1); equal(two.chosen.alpha, 0)
 	local l = one:rect()
-	near((one.chosen.parent:rect()) - l, T.dp(3), 0.01)
+	near((one.chosen.parent:rect()) - l, 0, 0.01)
 	client.combat = false
 	client:settle()
 	T.Settings.Set("group.target", false)
@@ -443,7 +443,7 @@ test("mana lies neither on the health bar nor on the line for your target", func
 				local _, b, _, t = with.Power:rect()
 				local free = select(2, with.Health:rect()) - t
 				assert(free >= (scale < 1 and 1 or 2), "only " .. free .. " free below the health bar" .. words)
-				local line = select(2, with.chosen.parent:rect()) + T.dp(2)
+				local line = select(2, with.chosen.parent:rect()) + T.dp(4)
 				assert(b >= line, "on the line for your target by " .. line - b .. words)
 				assert(select(4, with.Health:rect()) <= select(2, with.nameText:rect()) + 1, "on the name" .. words)
 				local function down(one) return select(4, one:rect()) - select(4, one.Health:rect()) end

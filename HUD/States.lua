@@ -68,9 +68,9 @@ local function addMarker(self, on, edge, size, left)
 	self.RaidTargetIndicator = marker
 end
 
--- out: how far past the edge of its card, or inside it with less than 0. In dp.
+-- out: how far past the edge of its card, in dp.
 local function arrangeLine(place)
-	local out = place.out < 0 and -dp(-place.out) or dp(place.out)
+	local out = dp(place.out)
 	place:SetPoint("TOPLEFT", place.card, "TOPLEFT", -out, out)
 	place:SetPoint("BOTTOMRIGHT", place.card, "BOTTOMRIGHT", out, -out)
 end
@@ -161,13 +161,14 @@ local function addPercent(self)
 	end
 end
 
--- Your target, inside the card as on that of a boss, where it stays in sight beside threat and debuffs.
+-- Your target, on the edge of the card. The lines for threat and debuffs reach past the card and take the
+-- outer pixel of this one, so it is thicker than they are and both stay in sight.
 -- Whether it is the target can be hidden, so the answer goes to the line as it is.
-local INSIDE, LINE = 3, 2
+local LINE = 4
 
 -- What the line takes from the edge of a card, in pixels.
 function HUD.ChosenRoom()
-	return dp(INSIDE) + dp(LINE)
+	return dp(LINE)
 end
 
 local function updateChosen(self)
@@ -179,7 +180,7 @@ local function updateChosen(self)
 end
 
 local function addChosen(self, radius)
-	self.chosen = Controls.Outline(newLine(self, -INSIDE, 1), "onSurface", radius - INSIDE, LINE, 2)
+	self.chosen = Controls.Outline(newLine(self, 0, 1), "onSurface", radius, LINE, 2)
 	self.chosen:SetAlpha(0)
 	self:RegisterEvent("PLAYER_TARGET_CHANGED", updateChosen, true)
 end

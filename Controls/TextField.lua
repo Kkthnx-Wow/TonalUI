@@ -173,12 +173,16 @@ local function placeSearch(self)
 	self.box:SetPoint("BOTTOMRIGHT", -dp(56), 0)
 	self.words:ClearAllPoints()
 	self.words:SetPoint("LEFT", dp(56), 0)
-	self.words:SetPoint("RIGHT", -dp(16), 0)
+	self.words:SetPoint("RIGHT", -dp(self.trailing and 56 or 16), 0)
 	self.clear:SetPoint("RIGHT", -dp(8), 0)
+	if self.trailing then
+		self.trailing:SetPoint("RIGHT", -dp(8), 0)
+	end
 end
 
--- onType(text) runs on every change.
-function Controls.Search(parent, words, onType)
+-- onType(text) runs on every change. trailing: an icon at the end while nothing is typed, with
+-- icon, tip and onClick.
+function Controls.Search(parent, words, onType, trailing)
 	local bar = CreateFrame("Frame", nil, parent)
 	Controls.Shape(bar, "surfaceContainerHigh", 28)
 	bar.glyph = Controls.Glyph(bar, "search", 24, "onSurface")
@@ -194,10 +198,17 @@ function Controls.Search(parent, words, onType)
 	end, T.L["Clear"])
 	bar.clear:SetFrameLevel(bar.box:GetFrameLevel() + 2)
 	bar.clear:Hide()
+	if trailing then
+		bar.trailing = Controls.IconButton(bar, trailing.icon, trailing.onClick, trailing.tip)
+		bar.trailing:SetFrameLevel(bar.box:GetFrameLevel() + 2)
+	end
 	bar.box:SetScript("OnTextChanged", function(self)
 		local text = self:GetText()
 		bar.words:SetShown(text == "")
 		bar.clear:SetShown(text ~= "")
+		if bar.trailing then
+			bar.trailing:SetShown(text == "")
+		end
 		onType(text)
 	end)
 	bar.box:SetScript("OnEnterPressed", bar.box.ClearFocus)

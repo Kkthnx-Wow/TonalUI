@@ -9,6 +9,7 @@
 -- window=friends, raid, guild, noguild, book, talents, professions, craft, map, mapquest, gossip, quest, reward, merchant, buyback, trade, mail, letter or send opens that window of the game.
 -- padbags=open, fight or look opens the game's bags with a controller, with our sections, during a fight, or with our look only. room=0.711 adds the places of the controller buttons.
 -- inventory=1 opens the inventory, with tokens=1, find=silk (or anything else to find nothing) and inventory.columns=14.
+-- With character=pvp or inspect=pvp also rank=0 for someone without a rank, with inspect=gear also far=1 for a player too far away.
 -- With character=gear also pane=sets or titles, and open=flyout or naming, and mood=1 to 3 with or without pane=pet.
 -- about egg=1, warp or end shows the surprise behind the version.
 -- steer=right,down,a uses the controller in a window of ours after it opened.
@@ -461,6 +462,27 @@ elseif page == "hud" then
 				if c.box and c.clear then c.box:SetText(set.write) end
 			end
 		end
+		-- messages=list, select, archive, trash, ask or undo: the list with more people in it.
+		if set.messages:find("^[lsatu]") then
+			local H, S = T.Messages.History, T.Messages.Select
+			for i, who in ipairs({ "Wren Holt", "Corin Vex", "Dara Finch", "Ilo Marsh", "Kess Vale", "Ash Marlowe" }) do
+				client.serverTime = client.serverTime + 60
+				client:whisper(who, ({ "Good luck.", "thanks for the group :)", "Well if you feel up to it later you're welcome to join us", "have you seen the drake?", "brb", "lmao that is definitely going to be him" })[i], { guid = i ~= 4 and "Player-" .. ({ "MAGE", "ROGUE", "PRIEST", "x", "DRUID", "PALADIN" })[i] .. "-" .. i or nil })
+				if i % 3 == 0 then H:MarkRead("c:" .. who:lower()) end
+			end
+			client.battleTags[1] = "Seri#1"
+			client:bnWhisper(1, "are you on?")
+			H:SetPinned("c:dara finch", true)
+			if set.messages == "select" or set.messages == "ask" then
+				for _, key in ipairs({ "c:dara finch", "c:ash marlowe", "c:kess vale" }) do S.Toggle(key) end
+				if set.messages == "ask" then S.bar.actions.trash:Click() end
+			elseif set.messages == "archive" or set.messages == "trash" then
+				for _, key in ipairs({ "c:ash marlowe", "c:kess vale" }) do H:Move(key, set.messages == "trash" and "trash" or "archived") end
+				S.Open(set.messages == "trash" and "trash" or "archived")
+			elseif set.messages == "undo" then
+				S.Act("archive", { "c:ash marlowe" })
+			end
+		end
 		if set.messages == "menu" then
 			for _, c in ipairs(client.env.TonalUIMessages.children) do
 				if c.icon == "more_vert" or c.glyph and c.glyph.icon == "more_vert" then c:Click() end
@@ -489,7 +511,8 @@ elseif page == "hud" then
 		for i = 1, 18 do
 			if i % 6 ~= 4 then gear[i] = { "Icon" .. i % 7 + 1, unpack(colors[i % 4 + 1]) } end
 		end
-		client:inspect(({ gear = 1, pvp = 2, guild = 3 })[set.inspect] or 1, { guild = "Ironforge Guard", gear = gear })
+		client:inspect(({ gear = 1, pvp = 2, guild = 3 })[set.inspect] or 1, { guild = "Ironforge Guard", gear = gear, far = set.far ~= nil })
+		if set.rank then client.env.InspectPVPFrame.MainInfoFrame.RankProgressBarDisplay:UpdateFactionBadge(tonumber(set.rank)) end
 	end
 	if set.window then require("render_windows")(Fake, client, set.window) end
 	if set.menu == "game" then client:gameMenu(true) end
@@ -522,6 +545,7 @@ elseif page == "hud" then
 		client:sets({ { name = "Tank", selected = true, worn = true }, { name = "Healing", over = true }, { name = "Missing one", lost = true } })
 		client:titles({ "No Title", "Scout Tester", "Tester the Explorer" })
 		client:character(pages[set.character])
+		if set.rank then client.env.PVPRankFrame.MainInfoFrame.RankProgressBarDisplay:UpdateFactionBadge(tonumber(set.rank)) end
 		if set.mood then client.mood = tonumber(set.mood); client:petPage(set.pane == "pet") end
 		if set.pane then client:pane(set.pane == "sets" and 2 or 3) end
 		if set.fold then client:collapse(true) end
@@ -698,10 +722,9 @@ for _, item in ipairs(items) do
 			text = ("<img src='classes/%s.png' style='width:100%%;height:100%%'>"):format(class)
 			rgb = "transparent"
 		end
-		local faction = w.texture:match("Factions\\(%a+)%-%d+")
+		local faction = w.texture:match("Factions\\(%a+%-%d+)")
 		if faction then
-			local drawing = assert(io.open("Tools/faction-icons/" .. faction:lower() .. ".svg")):read("*a")
-			text = "<img src='data:image/svg+xml,"  .. drawing:gsub("[^%w]", function(c) return ("%%%02X"):format(c:byte()) end) .. "' style='display:block;width:100%;height:100%'>"
+			text = ("<img src='factions/%s.png' style='display:block;width:100%%;height:100%%'>"):format(faction)
 			rgb = "transparent"
 		end
 		-- As PNG in a folder beside the page, like the classes.

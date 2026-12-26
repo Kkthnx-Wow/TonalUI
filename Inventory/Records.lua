@@ -4,8 +4,9 @@
 	mail only while they are open, so this is written down in TonalUIDB.inventory.people.
 
 	One line per kind of item, "item:...;count": two stacks of the same thing become one. Bags
-	are read a moment after they change and never in a fight, where each arrow would count as a
-	change. Works with the game's own bags too, and needs nothing of the inventory window.
+	and worn gear are read a moment after they change and never in a fight, where each arrow would
+	count as a change. Bank and mail are read in a fight too, because they may close before it ends.
+	Works with the game's own bags too, and needs nothing of the inventory window.
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
@@ -34,6 +35,7 @@ local PAUSE = 1
 local MOST, HEARTHSTONE = 6, 6948
 
 local Get = T.Settings.Get
+local AWAY = { bank = true, mail = true } -- only known while they are open
 local due, waiting = {}, false -- place -> true when it has to be read again
 local atBank, atMail = false, false
 local visited = {}             -- bank and mail: read since they were opened
@@ -119,13 +121,18 @@ local function read(place, closing)
 	return true
 end
 
--- Reads what is due. Not in a fight: then the end of it does.
+-- Bags and worn gear wait for the end of a fight.
+local function mayRead(place)
+	return AWAY[place] or not InCombatLockdown()
+end
+
+-- Reads what is due.
 function Records.Flush(closing)
 	waiting = false
-	if InCombatLockdown() or not Get("records.on") then return end
+	if not Get("records.on") then return end
 	local any = false
 	for _, place in ipairs(Records.PLACES) do
-		if due[place] then
+		if due[place] and mayRead(place) then
 			due[place] = nil
 			any = read(place, closing == true) or any
 		end
@@ -135,7 +142,7 @@ end
 
 local function later(place)
 	due[place] = true
-	if not waiting and not InCombatLockdown() then
+	if not waiting and mayRead(place) then
 		waiting = true
 		C_Timer.After(PAUSE, function() Records.Flush() end)
 	end
@@ -145,7 +152,7 @@ end
 -- closing nothing in it proves nothing.
 local function changed(place)
 	later(place)
-	if not visited[place] or InCombatLockdown() or not Get("records.on") then return end
+	if not visited[place] or not Get("records.on") then return end
 	local list = { at = {}, links = {}, counts = {} }
 	if readers[place](list) and #list.links == 0 and read(place) then
 		due[place] = nil

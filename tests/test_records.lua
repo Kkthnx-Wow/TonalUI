@@ -167,3 +167,26 @@ test("the window shows everyone's things, one character's, and what the search f
 	equal(parts.frame:IsShown(), false)
 	equal(client.errors[1], nil)
 end)
+
+test("what is taken out of the mail in a fight is written down, bags wait for its end", function()
+	local client, T, _, Records = login()
+	local me = T.Settings.Me()
+	client.combat = true
+	client.letters = { { { 2589, 5 } } }
+	client:event("MAIL_SHOW")
+	client:event("MAIL_INBOX_UPDATE")
+	client:settle()
+	equal(has(Records, me, "mail"), "2589x5")
+	client:loot(0, 3, 2169, 1)
+	client.letters = { {} }
+	client:event("MAIL_INBOX_UPDATE")
+	client:event("MAIL_CLOSED")
+	client:settle()
+	equal(has(Records, me, "mail"), "")
+	equal(has(Records, me, "bags"), "2589x32")
+	client.combat = false
+	client:event("PLAYER_REGEN_ENABLED")
+	client:settle()
+	equal(has(Records, me, "bags"), "2169x1 2589x32")
+	equal(client.errors[1], nil)
+end)

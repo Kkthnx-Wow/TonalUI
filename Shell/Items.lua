@@ -306,9 +306,24 @@ add({
 	press = "QuickJoinToastButton",
 })
 
+-- Reading a large guild takes a while, and the pointer often only passes over the item. An empty list is not
+-- kept: the members come a moment after they were asked for.
+local KEEP = 10
+local members, membersAt
+
+local function guildMembers()
+	if members and IsInGuild() and GetTime() - membersAt < KEEP then
+		T.People.MarkGrouped(members)
+		return members
+	end
+	local list = T.People.Guild()
+	members, membersAt = #list > 0 and list or nil, GetTime()
+	return list
+end
+
 local function guild()
 	local name, motd = GetGuildInfo("player"), C_GuildInfo.GetMOTD and C_GuildInfo.GetMOTD()
-	local list = T.People.Guild()
+	local list = guildMembers()
 	return {
 		title = name and not issecretvalue(name) and name or L["Guild"],
 		count = max(#list, T.People.CountGuild()),

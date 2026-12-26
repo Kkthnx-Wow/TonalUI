@@ -17,4 +17,4 @@ Noto Color Emoji (Media/Emoji/*.tga)
   3f09871afd5de7289104b2feb6192f5c196af32a (2026-12-14). The repository's license is the SIL Open
   Font License 1.1, see NotoEmoji-OFL.txt; its README names the Apache License 2.0 for the image
   files, see Apache-2.0.txt. Both are met here.
-  Changed: 32 of the pictures, scaled from 72 to 64 pixels and saved as TGA.
+  Changed: 96 of the pictures, scaled from 72 to 64 pixels and saved as TGA.

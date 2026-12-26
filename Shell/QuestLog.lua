@@ -75,8 +75,9 @@ local function read(id, index, info, zone, focus)
 		focused = id == focus,
 	}
 	quest.goals = quest.ready and {} or goals(id)
-	local money = not quest.ready and C_QuestLog.GetRequiredMoney(id) or 0
-	if money > GetMoney() then
+	local money = C_QuestLog.GetRequiredMoney(id)
+	QuestLog.wantsMoney = QuestLog.wantsMoney or money > 0
+	if not quest.ready and money > GetMoney() then
 		quest.goals[#quest.goals + 1] = { text = GetMoneyString(money), have = 0, need = 1, done = false }
 	end
 	quest.note, quest.item = note(quest), item(quest)
@@ -87,6 +88,8 @@ end
 -- color, zone, ready, failed, auto, focused, note, item and goals. One that is only offered, by an item or a
 -- place, has offer in place of most of that.
 function QuestLog.Read()
+	-- Whether a quest in the list waits for money. If none does, money that comes and goes changes nothing here.
+	QuestLog.wantsMoney = false
 	local zones, infos, zone = {}, {}, nil
 	local entries, total = C_QuestLog.GetNumQuestLogEntries()
 	for i = 1, entries do

@@ -238,6 +238,14 @@ return function(client, env)
 		end
 		select(best)
 	end
+	-- The player takes the mouse, or the controller again. The game forgets its windows without a word (FM:152, 300).
+	function client:steerSwitch(on)
+		env.InputUtil.IsGamepadUIEnabled = function() return on end
+		shown, popups, returns, focused, ui = {}, {}, {}, nil, false
+		panels, active, current = {}, nil, nil
+		self:event("INPUT_DEVICE_INTERFACE_TRANSITION", on and 1 or 0, on and 0 or 1)
+		self:settle()
+	end
 	-- LT and RT: the window before or after this one (FM:309-331).
 	function client:padPage(by) return focus(at(shown, focused) + by) end
 	function client:padAt() return current end

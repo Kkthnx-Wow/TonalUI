@@ -19,9 +19,9 @@ test("a player has a class icon at the portrait, a creature has none", function(
 	local T, client = start()
 	local you, other = T.HUD.Frames.player, T.HUD.Frames.target
 	equal(you.classBadge:IsVisible(), true)
-	assert(you.classBadge.glyph.texture:find("MAGE-BOLD-32", 1, true), you.classBadge.glyph.texture)
+	assert(you.classBadge.glyph.texture:find("MAGE-32", 1, true), you.classBadge.glyph.texture)
 	client:target(person())
-	assert(other.classBadge.glyph.texture:find("PALADIN-BOLD", 1, true))
+	assert(other.classBadge.glyph.texture:find("PALADIN-32", 1, true))
 	client:target(person({ player = false, reaction = 2 }))
 	equal(other.classBadge:IsShown(), false)
 	noErrors(client)
@@ -57,21 +57,10 @@ test("every class has its pictures", function()
 	end
 end)
 
-test("the white class icons are tinted in the class color", function()
-	local T, client = start({ ["class.style"] = "white" })
-	local glyph = T.HUD.Frames.player.classBadge.glyph
-	assert(glyph.texture:find("MAGE-WHITE-32", 1, true), glyph.texture)
-	local mage = client.env.RAID_CLASS_COLORS.MAGE
-	equal(glyph.painted[1], mage.r)
-	T.Settings.Set("class.style", "color")
-	assert(glyph.texture:find("MAGE-32", 1, true), glyph.texture)
-	noErrors(client)
-end)
-
-test("every class has its white pictures", function()
-	for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
-		for _, size in ipairs({ 32, 64, 128 }) do
-			assert(io.open(("Media/Classes/%s-WHITE-%d.tga"):format(class, size), "rb"), class):close()
+test("both factions have their emblems", function()
+	for _, faction in ipairs({ "Alliance", "Horde" }) do
+		for _, size in ipairs({ 16, 32, 64, 128, 256 }) do
+			assert(io.open(("Media/Factions/%s-%d.tga"):format(faction, size), "rb"), faction):close()
 		end
 	end
 end)

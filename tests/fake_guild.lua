@@ -255,6 +255,9 @@ return function(_, client, env, options)
 	function make.member(box)
 		local b = row(box, 20, { "Level", "Zone", "Rank", "Note", "GuildInfo" })
 		b.NameFrame, b.Class = child(b), atlas(b, "classes")
+		b.expanded, b.info = true, { classID = 8 }
+		function b:GetMemberInfo() return self.info end
+		function b:RefreshExpandedColumns() self.Class:SetTexCoord(0, 0.25, 0, 0.25) end
 		b.NameFrame.Name = words(b.NameFrame, "Someone", { 0.78, 0.61, 0.43 })
 		b.CancelInvitationButton = M.round(b)
 		local head = client.windowButton(b, nil, 200, 20)
@@ -267,6 +270,8 @@ return function(_, client, env, options)
 		local b = row(box, 20, { "Level", "Name", "ItemLevel", "Note", "RequestStatus" })
 		b.CancelInvitationButton, b.InviteButton = M.round(b), M.stretch(b, "Invite")
 		b.RoleIcon1 = atlas(b, "UI-LFG-RoleIcon-Healer-Micro-GroupFinder")
+		b.Class, b.Info = atlas(b, "classes"), { classID = 8 }
+		function b:UpdateMemberInfo(info) self.Info = info; self.Class:SetTexCoord(0, 0.25, 0, 0.25) end
 		return b
 	end
 	function make.perk(box)

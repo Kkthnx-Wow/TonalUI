@@ -557,7 +557,9 @@ local function dressClasses(box)
 		local button = _G["CalendarClassButton" .. i]
 		local icon = button:GetNormalTexture()
 		Look.Hide(button, icon)
-		Media.ClipIcon(icon, button)
+		if button.class then
+			T.Roles.Class(icon, button.class)
+		end
 		i = i + 1
 	end
 	-- Clear of the event window, with a rail behind them.

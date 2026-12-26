@@ -214,3 +214,33 @@ test("the picture also comes with only one of the two windows in our look", func
 	equal(shown(env.InspectModelFrame), "tauren")
 	noErrors(client)
 end)
+
+test("without a rank our emblem stands in the dial, and a rank keeps the game's badge", function()
+	local client, _, env = start()
+	client:inspect(2)
+	local dial = env.InspectPVPFrame.MainInfoFrame.RankProgressBarDisplay
+	for _ = 1, 2 do
+		dial:UpdateFactionBadge(0)
+		assert(dial.FactionBadge.texture:find("Factions\\Horde-", 1, true), dial.FactionBadge.texture)
+		equal(dial.FactionBadge:GetWidth(), dial.FactionBadge:GetHeight())
+		dial:UpdateFactionBadge(7)
+		equal(dial.FactionBadge.texture, "UI-Character-Info-Honor-Icon-7")
+	end
+	local own = env.PVPRankFrame.MainInfoFrame.RankProgressBarDisplay
+	own:UpdateFactionBadge(0)
+	assert(own.FactionBadge.texture:find("Factions\\Horde-", 1, true), own.FactionBadge.texture)
+	own.FactionBadge.GetAtlas = function() return Fake.hide("UI-Character-Info-Honor-Icon-Horde") end
+	own:UpdateFactionBadge(3)
+	equal(own.FactionBadge.texture, "UI-Character-Info-Honor-Icon-3")
+	noErrors(client)
+end)
+
+test("a player too far away has our emblem in place of the model", function()
+	local client, _, env = start()
+	client:inspect(1, { far = true })
+	equal(env.InspectFaction:IsShown(), true)
+	assert(env.InspectFaction.texture:find("Factions\\Horde-", 1, true), env.InspectFaction.texture)
+	client:inspect(1)
+	equal(env.InspectFaction:IsShown(), false)
+	noErrors(client)
+end)

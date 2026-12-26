@@ -162,7 +162,7 @@ local function updateClass(self)
 	local class = Get("plate.class") and Values.Class(self.unit)
 	card.class:SetShown(class and true or false)
 	if class then
-		Media.Class(card.class, class, T.dpEven(SIDE), Get("class.style"))
+		Media.Class(card.class, class, T.dpEven(SIDE))
 	end
 end
 

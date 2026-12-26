@@ -12,14 +12,30 @@ local find, gsub, match, sub, char = string.find, string.gsub, string.match, str
 -- further shortcuts that are read too. Code points also read the emoji itself, as the
 -- Battle.net app sends them.
 E.LIST = {
-	{ "1f60a", ":)" }, { "1f603", ":D" }, { "1f602", ":joy:" }, { "1f923", ":rofl:" },
+	{ "1f60a", ":)" }, { "1f603", ":D" }, { "1f602", ":joy:", ":lol:" }, { "1f923", ":rofl:" },
 	{ "1f609", ";)" }, { "1f61b", ":P", ":p" }, { "1f60d", ":heart_eyes:" }, { "1f60e", ":cool:" },
 	{ "1f605", ":sweat:" }, { "1f62e", ":O", ":o" }, { "1f914", ":thinking:" }, { "1f634", ":zzz:" },
 	{ "1f641", ":(" }, { "1f622", ":'(" }, { "1f62d", ":sob:" }, { "1f620", ">:(" },
 	{ "1f973", ":party:" }, { "1f480", ":skull:" }, { "1f440", ":eyes:" }, { "1f4af", ":100:" },
 	{ "1f44d", ":thumbsup:", "(y)" }, { "1f44e", ":thumbsdown:" }, { "1f44f", ":clap:" }, { "1f64f", ":pray:" },
-	{ "1f4aa", ":muscle:" }, { "1f44b", ":wave:" }, { "2764", "<3" }, { "1f525", ":fire:" },
+	{ "1f4aa", ":muscle:" }, { "1f44b", ":wave:" }, { "2764", "<3", ":heart:" }, { "1f525", ":fire:" },
 	{ "2b50", ":star:" }, { "2728", ":sparkles:" }, { "1f389", ":tada:" }, { "2705", ":check:" },
+	{ "1f604", ":smile:" }, { "1f601", ":grin:" }, { "1f606", ":laughing:" }, { "1f607", ":innocent:" },
+	{ "1f61c", ";P", ":crazy:" }, { "1f618", ":*", ":kiss:" }, { "1f970", ":love:" }, { "1f929", ":starstruck:" },
+	{ "1f917", ":hug:" }, { "1f610", ":neutral:" }, { "1f611", ":expressionless:" }, { "1f60f", ":smirk:" },
+	{ "1f644", ":rolleyes:" }, { "1f62c", ":grimace:" }, { "1f615", ":/", ":confused:" }, { "1f97a", ":pleading:" },
+	{ "1f625", ":sad:" }, { "1f631", ":scream:" }, { "1f633", ":flushed:" }, { "1f62b", ":tired:" },
+	{ "1f624", ":huff:" }, { "1f621", ":rage:" }, { "1f608", ">:)", ":devil:" }, { "1f922", ":sick:" },
+	{ "1f92f", ":mindblown:" }, { "1f974", ":drunk:" }, { "1f971", ":yawn:" }, { "1f910", ":zip:" },
+	{ "1f92b", ":shh:" }, { "1f913", ":nerd:" }, { "1f921", ":clown:" }, { "1f47b", ":ghost:" },
+	{ "1f4a9", ":poop:" }, { "1f926", ":facepalm:" }, { "1f937", ":shrug:" }, { "1f44c", ":ok:" },
+	{ "1f91d", ":deal:" }, { "1f91e", ":luck:" }, { "1f918", ":rock:" }, { "270c", ":peace:" },
+	{ "1f44a", ":punch:" }, { "1f64c", ":hooray:" }, { "1f494", "</3", ":broken:" }, { "1f495", ":hearts:" },
+	{ "2694", ":swords:" }, { "1f6e1", ":shield:" }, { "1f3f9", ":bow:" }, { "1f409", ":dragon:" },
+	{ "1f43a", ":wolf:" }, { "1f451", ":crown:" }, { "1f3c6", ":trophy:" }, { "1f48e", ":gem:" },
+	{ "1f4b0", ":gold:" }, { "1f37a", ":beer:" }, { "1f37b", ":cheers:" }, { "1f356", ":meat:" },
+	{ "2615", ":coffee:" }, { "1f355", ":pizza:" }, { "1f381", ":gift:" }, { "1f382", ":cake:" },
+	{ "1f3b2", ":dice:" }, { "274c", ":no:" }, { "2753", ":question:" }, { "26a1", ":zap:" },
 }
 
 E.PATH = "Interface\\AddOns\\TonalUI\\Media\\Emoji\\"

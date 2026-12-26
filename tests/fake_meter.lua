@@ -17,6 +17,7 @@ return function(_, client, env)
 		bar:SetStatusBarTexture("GameBar")
 		bar.Background, bar.BackgroundEdge = atlas(bar, "GameShadow", "BACKGROUND"), atlas(bar, "GameEdge", "OVERLAY")
 		bar.Name, bar.Value = words(bar), words(bar)
+		function row:UpdateIcon() if self.classFilename then row.Icon.Icon:SetAtlas("classicon-" .. self.classFilename) end end
 		function row:UpdateBackground() bar.Background:SetAlpha(1); bar.BackgroundEdge:SetAlpha(1) end
 		function row:UpdateStyle()
 			for _, part in ipairs({ bar, bar.Name, bar.Value }) do part:ClearAllPoints() end
@@ -45,6 +46,7 @@ return function(_, client, env)
 			makers[i] = { new = entry, fill = function(row)
 				row.StatusBar.Name:SetText(i .. ". " .. data[1]); row.StatusBar.Value:SetText(data[2])
 				row.StatusBar:SetMinMaxValues(0, 1); row.StatusBar:SetValue(data[3])
+				row.classFilename = data[5]; row:UpdateIcon()
 				row:SetStyle(style or Style.Default)
 				local c = data[4]
 				row:SetStatusBarColor({ GetRGB = function() return c[1], c[2], c[3] end })
