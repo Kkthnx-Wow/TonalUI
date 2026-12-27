@@ -1,5 +1,10 @@
 # Unreleased
 
+- Contrast: standard, medium or high, under Appearance. Text, signs and lines stand out more from the cards.
+- Flight time: while you fly, a card shows where to and how long it still takes. The flight map tells the time of each route you have flown before. The first flight on a route measures it, for all your characters. Turn it off under Helpers.
+- Helpers can accept quests and hand them in. They leave out quests far below your level, daily and repeatable ones, quests that turn on PvP or that a player shares, and those with a reward to choose or money to pay. Hold Shift to read one first. Off until you turn them on.
+- Helpers can accept a summons after 5 seconds, and a resurrection from your group once the fight of whoever offers it is over. One that brings resurrection sickness waits for you. Off until you turn them on.
+- Speech bubbles in dungeons and raids: two pictures in our look to put in the game's folder yourself, as addons may not change them there. They are not in the addon's download but in the folder `Extras` on GitHub, and the README says where they go.
 - The light theme is gone. With "Dark theme" off, everything is stone grey with light text, closer to the game's own windows.
 - Bags: empty slots of a special bag show the game's own picture for it, tinted in a color of its own: ammunition, soul shards, herbs, enchanting, mining, leather, reagents, keys and more. You see it in our inventory, the game's bags and the bank. In "One grid" a strip in that color runs under the slots, full or empty.
 - Inventory: right-click a bag at the bottom to leave it out of the clean-up or of selling junk. Before, a bag you had once set to be ignored could not be set back while our inventory was on. If every bag is left out, the button says so.

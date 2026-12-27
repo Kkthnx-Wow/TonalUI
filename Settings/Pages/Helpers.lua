@@ -11,9 +11,13 @@ T.Pages.Register({
 	order = 70,
 	icon = "handshake",
 	title = L["Helpers"],
-	desc = L["Repairs, gray items and invitations"],
+	desc = L["Merchants, quests, flights and invitations"],
 	build = function(page, column)
 		Layout.Options(page, column, L["At a merchant"], { "auto.repair", "auto.junk" })
-		Layout.Options(page, column, L["With others and in combat"], { "auto.invite", "auto.quiet" })
+		Layout.Options(page, column, L["With others and in combat"], { "auto.invite", "auto.summon", "auto.revive", "auto.quiet" })
+		Layout.Options(page, column, L["Quests"], { "auto.accept", "auto.finish" })
+		Layout.Options(page, column, L["On the way"], { "flight.on" })
+		Layout.Reload(page, column)
 	end,
+	refresh = Layout.RefreshReload,
 })

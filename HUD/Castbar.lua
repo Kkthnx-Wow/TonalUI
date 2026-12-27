@@ -309,6 +309,9 @@ local function default()
 	return min(low, (bars + CARDS) / 2)
 end
 
+-- For what stands above it: Shell/Flight.lua.
+HUD.CastPlace = default
+
 -- The ground, the icon and a frame above the bar, which it returns.
 local function addGround(holder, bar, radius)
 	local card = CreateFrame("Frame", nil, bar)

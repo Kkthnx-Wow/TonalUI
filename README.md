@@ -48,6 +48,10 @@ The game's controller buttons, hints and wheels get the same look, and the chat,
 
 TonalUI covers the same ground as other full interfaces, so turn those off first. If you'd rather keep another addon for one part, say your bags or nameplates, turn that part off in TonalUI.
 
+### Speech bubbles in dungeons and raids
+
+Addons may not change speech bubbles there, so they keep the game's look. If you want ours, get the folder `Extras` from this repository, as the addon's download does not have it. Copy the `Interface` folder in it into `_forever_`, where the game already has one, and restart the game. You then have `_forever_/Interface/Tooltips/ChatBubble.blp` and `ChatBubbleVertical.blp`. Delete both to go back.
+
 ## Commands
 
 | Command | What it does |
@@ -60,7 +64,7 @@ TonalUI covers the same ground as other full interfaces, so turn those off first
 | `/tonal inventory` | Tells whether the one-window inventory is on, `on` and `off` change it |
 | `/tonal messages` | Opens your whispers as conversations, once that's turned on |
 
-The conversations window and the one-window inventory are off until you turn them on. The same goes for the helpers that sell gray items, repair your gear and accept invitations from friends.
+The conversations window and the one-window inventory are off until you turn them on. The same goes for the helpers that sell gray items, repair your gear, accept and hand in quests, and accept invitations, summons and resurrections.
 
 ## Languages
 

@@ -28,7 +28,7 @@ test("every role matches Google's library", function()
 				if off > 2 then
 					error(("%s %s %s: %s, expected %s"):format(want.seed, want.dark and "dark" or "light", role, T.Color.ToHex(unpack(color)), want[role]))
 				end
-			elseif role ~= "scrim" and role ~= "shadow" and role ~= "danger" and role ~= "onScrim" and not role:find("^picture") and not role:find("[nN]ight") and not role:find("^bag") then
+			elseif role ~= "checkOnHandle" and role ~= "errorUnderPointer" and role ~= "errorOnPill" and role ~= "linkOnContainer" and role ~= "dangerLine" and role ~= "track" and role ~= "scrim" and role ~= "shadow" and role ~= "danger" and role ~= "onScrim" and not role:find("^picture") and not role:find("[nN]ight") and not role:find("^bag") then
 				error("no reference for " .. role)
 			end
 		end
@@ -267,4 +267,88 @@ test("bound objects can be freed", function()
 	end
 	collectgarbage(); collectgarbage()
 	equal(next(watch), nil)
+end)
+
+local LEVELS = { "medium", "high" }
+
+test("more contrast: tones by Material's formulas", function()
+	local T = start()
+	-- Worked out by hand from contrast.ts: Y of tone 29 is 5.84, so 7:1 needs a Y of 70.9.
+	near(T.Color.ToneOn(29, 7), 87.8, 0.3)
+	near(T.Color.ToneOn(90, 7), 30.5, 0.3)
+	equal(T.Color.ToneOn(34, 21), 100)
+	near(T.Color.ToneRatio(0, 100), 21, 0.001)
+	local _, _, blue = T.Color.FromHex("#0070DD")
+	for level, raised in pairs({ medium = { 16, 21, 29 }, high = { 20, 25, 34 } }) do
+		local colors = T.Theme.Build(0, 0.44, blue, true, level)
+		for i, role in ipairs({ "surfaceContainer", "surfaceContainerHigh", "surfaceBright" }) do
+			near(select(3, T.Color.ToHCT(unpack(colors[role]))), raised[i], 0.6, level .. " " .. role)
+		end
+	end
+end)
+
+test("more contrast: every text reaches it with every seed, or is white or black", function()
+	local T = start()
+	local grounds = { onSurface = "surfaceContainerHighest", onSurfaceVariant = "surfaceContainerHighest", primary = "surfaceContainerHighest", danger = "surfaceContainerHighest", error = "surfaceContainerHighest", dangerLine = "surfaceContainerHighest", linkOnContainer = "primaryContainer", onPrimary = "primary", onSecondary = "secondary",
+		onPrimaryContainer = "primaryContainer", onSecondaryContainer = "secondaryContainer", onErrorContainer = "errorContainer", onError = "error", checkOnHandle = "onPrimary", errorUnderPointer = "surfaceContainerHigh", errorOnPill = "secondaryContainer", inverseOnSurface = "inverseSurface",
+		onNight = "nightRaised", onNightVariant = "nightRaised", nightPrimary = "nightRaised", nightDanger = "nightRaised", onNightError = "nightError" }
+	local wanted = { onSurface = { 11, 21 }, onPrimary = { 11, 21 }, onSecondary = { 11, 21 }, onError = { 11, 21 }, inverseOnSurface = { 11, 21 }, onNight = { 11, 21 }, onNightError = { 11, 21 },
+		primary = { 7, 7 }, nightPrimary = { 7, 7 }, danger = { 4.5, 4.5 }, error = { 4.5, 4.5 }, dangerLine = { 3, 3 }, linkOnContainer = { 4.5, 7 }, checkOnHandle = { 4.5, 7 }, errorOnPill = { 4.5, 7 }, errorUnderPointer = { 7, 7 }, nightDanger = { 4.5, 4.5 } }
+	for _, seed in ipairs(seeds(T)) do
+		for _, dark in ipairs({ true, false }) do
+			for i, level in ipairs(LEVELS) do
+				local colors = T.Theme.Build(seed[1], seed[2], seed[3], dark, level)
+				for role, ground in pairs(grounds) do
+					local r, g, b = unpack(colors[role])
+					local seen = T.Color.Contrast(r, g, b, unpack(colors[ground]))
+					local tone = select(3, T.Color.ToHCT(r, g, b))
+					local want = (wanted[role] or { 7, 11 })[i]
+					assert(seen >= want - 0.1 or tone > 99.5 or tone < 0.5, ("%s %s on %s: %.2f"):format(level, role, ground, seen))
+				end
+			end
+		end
+	end
+end)
+
+test("more contrast: a color stays apart from its container, and containers keep clear of the middle", function()
+	local T = start()
+	for _, seed in ipairs(seeds(T)) do
+		for _, dark in ipairs({ true, false }) do
+			for _, level in ipairs(LEVELS) do
+				local colors = T.Theme.Build(seed[1], seed[2], seed[3], dark, level)
+				for _, role in ipairs({ "primary", "secondary", "tertiary", "error" }) do
+					local main = select(3, T.Color.ToHCT(unpack(colors[role])))
+					local container = select(3, T.Color.ToHCT(unpack(colors[role .. "Container"])))
+					assert(main - container >= 9.5, role .. " " .. level)
+					assert(container < 50 or container > 59.5, role .. " container " .. container)
+				end
+			end
+		end
+	end
+end)
+
+test("more contrast: an error stays red, and the empty part of a bar stays apart from the full one", function()
+	local T = start()
+	for _, seed in ipairs(seeds(T)) do
+		for _, dark in ipairs({ true, false }) do
+			for _, level in ipairs(LEVELS) do
+				local colors = T.Theme.Build(seed[1], seed[2], seed[3], dark, level)
+				local tone = select(3, T.Color.ToHCT(unpack(colors.error))); assert(tone < 86, "a pale error " .. tone)
+				assert(select(3, T.Color.ToHCT(unpack(colors.dangerLine))) < 76, "a pale line")
+				local r, g, b = unpack(colors.primary)
+				assert(T.Color.Contrast(r, g, b, unpack(colors.track)) >= 3, "bar")
+			end
+		end
+	end
+end)
+
+test("more contrast is a setting, and standard changes nothing", function()
+	local T = start()
+	local before = T.Color.ToHex(T.Theme.Color("onSurfaceVariant"))
+	T.Settings.Set("theme.contrast", "high")
+	assert(before ~= T.Color.ToHex(T.Theme.Color("onSurfaceVariant")))
+	T.Settings.Set("theme.contrast", "no such")
+	equal(T.Settings.Get("theme.contrast"), "high")
+	T.Settings.Set("theme.contrast", "standard")
+	equal(T.Color.ToHex(T.Theme.Color("onSurfaceVariant")), before)
 end)

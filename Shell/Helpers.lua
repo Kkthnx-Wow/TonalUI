@@ -1,13 +1,13 @@
 --[[-----------------------------------------------------------------------------
 	What TonalUI does by itself when the player turned it on: repairs, selling gray items,
-	accepting an invitation, and keeping errors off the screen in combat.
+	accepting invitations, summons and resurrections, and keeping errors off the screen in combat.
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
 
 local L = T.L
 local Get = T.Settings.Get
-local issecretvalue, print, pairs = issecretvalue, print, pairs
+local issecretvalue, print, pairs, ipairs = issecretvalue, print, pairs, ipairs
 
 local function say(words)
 	print("TonalUI: " .. words)
@@ -109,12 +109,20 @@ local function isKnown(guid)
 end
 
 -- Through the button of the game's question: when that closes in another way, it declines.
-local function accept()
-	local popup = StaticPopup_FindVisible("PARTY_INVITE")
+-- True when the question is gone or answered.
+local function press(which)
+	local popup = StaticPopup_FindVisible(which)
 	local button = popup and popup:GetButton1()
-	if button and button:IsEnabled() then
+	if button and not button:IsEnabled() then
+		return false
+	elseif button then
 		button:Click()
 	end
+	return true
+end
+
+local function accept()
+	press("PARTY_INVITE")
 end
 
 -- An invitation that asks for a role is the player's to answer. Someone who invites again after
@@ -130,6 +138,83 @@ local function onInvite(_, tank, healer, damage, _, _, guid)
 	lastInviter = guid
 	-- The question opens on the same event.
 	C_Timer.After(0, accept)
+end
+
+-- ---------------------------------------------------------------------------
+-- Summons and resurrections
+-- ---------------------------------------------------------------------------
+
+-- Seconds in which the player can still say no to a summons.
+local THINK = 5
+-- The questions about a resurrection (Blizzard_Game/Mainline/EventImplementation.lua:743). The third one,
+-- RESURRECT, warns of the sickness that comes with it, so it stays with the player.
+local REVIVE = { "RESURRECT_NO_SICKNESS", "RESURRECT_NO_TIMER" }
+
+-- One timer for each, that tries again every second while its question is open.
+local summons, revival
+
+local function stop(timer)
+	if timer then
+		timer:Cancel()
+	end
+end
+
+-- The game keeps the button off in combat and where the player may not teleport.
+local function trySummon()
+	if not Get("auto.summon") or press("CONFIRM_SUMMON") then
+		stop(summons)
+		summons = nil
+	end
+end
+
+local function onSummon()
+	stop(summons)
+	summons = nil
+	if not Get("auto.summon") then
+		return
+	end
+	say(L["Accepting the summons in %d seconds"]:format(THINK))
+	summons = C_Timer.NewTimer(THINK, function()
+		summons = C_Timer.NewTicker(1, function()
+			T.SafeCall(trySummon)
+		end)
+		T.SafeCall(trySummon)
+	end)
+end
+
+local function isOurs(name)
+	local party, raid = UnitInParty(name), UnitInRaid(name)
+	return not issecretvalue(party) and not issecretvalue(raid) and (party or raid)
+end
+
+-- In a fight the right moment to stand up is the player's to choose.
+local function isCalm(name)
+	if not isOurs(name) then
+		return false
+	end
+	local fighting = UnitAffectingCombat(name)
+	return not issecretvalue(fighting) and not fighting
+end
+
+local function tryRevive(name)
+	local open
+	for _, which in ipairs(REVIVE) do
+		open = open or StaticPopup_FindVisible(which) and which
+	end
+	if not open or not Get("auto.revive") or isCalm(name) and press(open) then
+		stop(revival)
+		revival = nil
+	end
+end
+
+local function onRevive(name)
+	stop(revival)
+	revival = nil
+	if Get("auto.revive") and not issecretvalue(name) and isOurs(name) then
+		revival = C_Timer.NewTicker(1, function()
+			T.SafeCall(tryRevive, name)
+		end)
+	end
 end
 
 -- ---------------------------------------------------------------------------
@@ -166,6 +251,12 @@ local on = {
 		end
 	end,
 	PARTY_INVITE_REQUEST = onInvite,
+	CONFIRM_SUMMON = onSummon,
+	CANCEL_SUMMON = function()
+		stop(summons)
+		summons = nil
+	end,
+	RESURRECT_REQUEST = onRevive,
 	PLAYER_REGEN_DISABLED = function()
 		setQuiet(Get("auto.quiet"))
 	end,

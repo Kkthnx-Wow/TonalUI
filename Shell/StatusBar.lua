@@ -135,16 +135,16 @@ local function measureText(item)
 	label:SetText(item.text or "")
 end
 
--- On the pill behind the open panel red words could not be read, so there only the icon warns.
+-- The pill behind the open panel is light with more contrast. Red words could not be read there, so only the icon warns.
 local function paint(item)
 	local role = item.role
-	local onPill = role == "danger" and item.atEnd and bar.open
+	local onPill = item.atEnd and bar.open
 	local words = onPill and "onSecondaryContainer" or role
 	if words ~= item.label.role then
 		Controls.Paint(item.label, words)
 	end
 	if item.glyph then
-		local sign = onPill and "error" or role == "onSurface" and "onSurfaceVariant" or role
+		local sign = onPill and (role == "danger" and "errorOnPill" or words) or role == "onSurface" and "onSurfaceVariant" or role
 		if sign ~= item.glyph.role then
 			Controls.Paint(item.glyph, sign)
 		end
@@ -365,6 +365,7 @@ local function addToggle()
 		for _, item in ipairs(items) do
 			paint(item)
 		end
+		Controls.Paint(bar.arrow, now and "onSecondaryContainer" or "onSurfaceVariant")
 		Controls.SetIcon(bar.arrow, now and "keyboard_arrow_up" or "keyboard_arrow_down")
 		show()
 	end

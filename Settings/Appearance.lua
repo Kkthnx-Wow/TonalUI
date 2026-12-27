@@ -32,6 +32,16 @@ add({
 	desc = L["For the settings, cards and bars. Turned off, they are stone grey. The game's windows, chat and quests are always dark"],
 })
 add({
+	key = "theme.contrast",
+	type = "choice",
+	values = { "standard", "medium", "high" },
+	labels = { L["Standard"], L["Medium"], L["High"] },
+	default = "standard",
+	page = "appearance",
+	name = L["Contrast"],
+	desc = L["Makes text, signs and lines stand out more from the cards"],
+})
+add({
 	key = "motion.reduce",
 	type = "toggle",
 	default = false,

@@ -216,6 +216,15 @@ elseif page == "hud" then
 	T.HUD.Frames.player.Castbar.Icon.painted = { 0.35, 0.55, 0.85 }
 	T.HUD.Frames.target.Castbar.Icon.painted, T.HUD.Frames.focus.Castbar.Icon.painted = { 0.45, 0.25, 0.6 }, { 0.4, 0.6, 0.35 }
 	client:event("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 4)
+	-- flight=40: 40 seconds into a flight of 195. flight=new: nobody has flown it before.
+	if set.flight then
+		client.places = { { "Stormwind, Elwynn", "CURRENT" }, { "Nethergarde Keep, Blasted Lands", "REACHABLE" } }
+		if set.flight ~= "new" then T.Settings.Flights()["Stormwind, Elwynn > Nethergarde Keep, Blasted Lands"] = 195 end
+		client:event("TAXIMAP_OPENED", 0)
+		client.env.TakeTaxiNode(2)
+		client.flying = true
+		for _ = 1, (tonumber(set.flight) or 40) * 2 do client:update(0.5) end
+	end
 	-- notify=1: three cards, a loot toast below them, and the list when quick settings opens.
 	if set.notify then
 		client:event("CHAT_MSG_WHISPER", "Are you coming to the raid tonight? We start at eight and need a healer.", "Aelwyn")

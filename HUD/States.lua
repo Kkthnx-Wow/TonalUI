@@ -88,9 +88,9 @@ end
 -- shows. So the stronger sign is the one that is seen.
 local function addThreat(self, radius, covers)
 	if covers then
-		self.threat = Controls.Outline(newLine(self, HUD.PAST, 2), "danger", radius + HUD.PAST, HUD.EDGE, 2)
+		self.threat = Controls.Outline(newLine(self, HUD.PAST, 2), "dangerLine", radius + HUD.PAST, HUD.EDGE, 2)
 	else
-		self.threat = Controls.Outline(self, "danger", radius, 2, 2)
+		self.threat = Controls.Outline(self, "dangerLine", radius, 2, 2)
 	end
 	self.threat:Hide()
 	self:RegisterEvent("UNIT_THREAT_SITUATION_UPDATE", updateThreat)

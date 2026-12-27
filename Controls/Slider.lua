@@ -88,7 +88,7 @@ local function setUsable(self, usable)
 	local content = usable and 1 or Controls.DisabledContent
 	for i = 1, 2 do
 		Controls.Paint(self.left.shapes[i], usable and "primary" or "onSurface", content)
-		Controls.Paint(self.right.shapes[i], usable and "secondaryContainer" or "onSurface", usable and 1 or Controls.DisabledContainer)
+		Controls.Paint(self.right.shapes[i], usable and "track" or "onSurface", usable and 1 or Controls.DisabledContainer)
 	end
 	Controls.Paint(self.handleShape, usable and "primary" or "onSurface", content)
 	Controls.Paint(self.stop, usable and "primary" or "onSurface", content)
@@ -141,7 +141,7 @@ function Controls.Slider(parent, options)
 	-- Each side shows its part of one full-length bar, so the outer ends stay round.
 	for _, side in ipairs({ "left", "right" }) do
 		local far, near = side == "left" and "LEFT" or "RIGHT", side == "left" and "RIGHT" or "LEFT"
-		local role = side == "left" and "primary" or "secondaryContainer"
+		local role = side == "left" and "primary" or "track"
 		local part = CreateFrame("Frame", nil, slider)
 		part:SetPoint(far)
 		for name, edge in pairs({ outer = far, inner = near }) do

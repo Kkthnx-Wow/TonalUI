@@ -429,8 +429,8 @@ local function newBubble()
 	return bubble
 end
 
-local function linkColor()
-	local r, g, b = Theme.Color("primary")
+local function linkColor(role)
+	local r, g, b = Theme.Color(role)
 	return ("ff%02x%02x%02x"):format(floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
 end
 
@@ -521,7 +521,7 @@ function fillView(bottom)
 	local messages = chat and chat.messages or {}
 	local built = M.Rows.Build(messages, newFrom, firstShown(messages))
 	earlier:Hide()
-	local y, now, color = 0, GetServerTime(), linkColor()
+	local y, now, color, own = 0, GetServerTime(), linkColor("primary"), linkColor("linkOnContainer")
 	local newLine
 	local previous
 	local look = ("%d %d %d %s"):format(widest, dp(100), round, color)
@@ -566,7 +566,7 @@ function fillView(bottom)
 			drawn[msg] = bubble
 			if bubble.look ~= look then
 				bubble.look = look
-				drawBubble(bubble, msg, widest, color)
+				drawBubble(bubble, msg, widest, msg.o and own or color)
 			end
 			bubble:ClearAllPoints()
 			-- The pane's right edge is GUTTER from the card; the bubbles end PAD from it.

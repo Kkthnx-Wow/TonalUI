@@ -125,7 +125,7 @@ local function updateEdge(self, _, _, asked, alarm)
 			card.edge.line = line
 			Media.Ring(card.edge, dp(RADIUS), dp(line))
 		end
-		Controls.Paint(card.edge, alarm and "danger" or target and "primary" or "tertiary")
+		Controls.Paint(card.edge, alarm and "dangerLine" or target and "primary" or "tertiary")
 		Controls.Paint(card.markShape, target and "nightPrimary" or "onNightVariant")
 	end
 	card.edge:SetShown(shown)

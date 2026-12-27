@@ -885,7 +885,7 @@ local function makeBottom()
 		self:SetWidth(ceil(self:GetStringWidth()) + 1)
 		self:SetText(text)
 	end)
-	-- The shared linear progress indicator: primary on secondaryContainer.
+	-- The shared linear progress indicator: primary on secondaryContainer (track).
 	capacity = T.Bar.New(frame, THICK)
 	-- The stop at the end of the track (linear progress indicator), so the room left can be seen.
 	local stop = CreateFrame("Frame", nil, capacity)
@@ -894,7 +894,7 @@ local function makeBottom()
 	Size.Bind(stop, function(self) self:SetSize(2 * dp(THICK / 2), 2 * dp(THICK / 2)) end)
 	Theme.Bind(capacity, function(self)
 		self:SetLook(Theme.Color("primary"))
-		self.trackShape:SetVertexColor(Theme.Color("secondaryContainer"))
+		self.trackShape:SetVertexColor(Theme.Color("track"))
 		self.trackShape:SetAlpha(1)
 	end)
 end

@@ -88,7 +88,7 @@ test("threat: nothing alone, red for who is hit, and for a tank who lost it", fu
 	client.group = "party"
 	local function look() client:event("UNIT_THREAT_LIST_UPDATE", "nameplate1"); return card.edge:IsShown() end
 	equal(look(), true)
-	equal(color(card.edge), role(T, "danger"))
+	equal(color(card.edge), role(T, "dangerLine"))
 	client.role = "TANK"
 	equal(look(), false)
 	u.held = nil

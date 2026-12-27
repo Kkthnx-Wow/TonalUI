@@ -475,3 +475,17 @@ Needs a LayerWeaver newer than 1.0.0. Do `/reload` first.
 6. Change our color in the settings while the window is open: its texts and signs change at once.
 7. The minimap button in our tray has the sign of layers and opens the window.
 8. Turn off LayerWeaver under Windows and reload: it has its own look again.
+
+## Contrast, flights, quests and summons
+
+Do `/reload` first.
+
+1. Under Appearance set Contrast to medium, then high, in the dark and in the grey theme. Read the settings, the cards, the bags, chat and quick settings: no text or sign disappears.
+2. Fly somewhere. The card above the castbar names the place and counts up. Fly the same way again: it counts down, and the bar fills. Point at the place on the flight map before: its tooltip has a line with the time.
+3. Take a flight over several stops: the card stays until you land. Ask to land early: the card says so, and the time is not kept. A `/reload` in the air ends the card until the next flight.
+4. With a controller, fly once from the flight map: same card.
+5. Under Helpers turn on Accept quests and Hand in quests. Take a new quest, one from someone with several, and hand one in. With Shift held nothing happens by itself. A quest with a choice of rewards, a repeatable one and one that costs money wait for you.
+6. Let someone in your group share a quest: it waits for you. Accept an escort quest with the helper on: the escort may start at once.
+7. Turn on Accept summons: after 5 seconds you are summoned. Click Decline before that: you are not. In a fight it waits for the end.
+8. With both pictures from `Extras` in `_forever_/Interface/Tooltips` and the game restarted: say something in a dungeon. The bubble is dark and round, its tail touches it, and no old metal edge is left at the sides.
+9. Turn on Accept resurrections and let someone of your group raise you after a fight. There must be no "blocked" message.

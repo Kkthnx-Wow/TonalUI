@@ -684,6 +684,7 @@ function Fake.new(options)
 	require("fake_gamesettings")(Fake, client, env, options)
 	require("fake_binding")(Fake, client, env, options)
 	require("fake_helpers")(Fake, client, env, options)
+	require("fake_travel")(Fake, client, env, options)
 	if options.gamepad then require("fake_gamepad")(Fake, client, env, options) end
 	if options.gamepad then require("fake_hints")(Fake, client, env, options) end
 	if options.gamepad then require("fake_chatpad")(Fake, client, env, options) end

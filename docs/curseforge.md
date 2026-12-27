@@ -26,7 +26,7 @@ A card is outlined in the color of a debuff *you* can remove, so you see at a gl
 
 ### Bars, map and status bar
 
-There are up to eight action bars, each with its own size, shape and rule for when it shows. `/tonal bind` sets keys by pointing at a button. A status bar along the top holds the time, place, gold, durability, free bag slots, latency and more. Its right end opens quick settings and your notifications. The buttons other addons put around the minimap move onto one small card.
+There are up to eight action bars, each with its own size, shape and rule for when it shows. `/tonal bind` sets keys by pointing at a button. A status bar along the top holds the time, place, gold, durability, free bag slots, latency and more. Its right end opens quick settings and your notifications. The buttons other addons put around the minimap move onto one small card. While you fly, a card shows how long it still takes, once you have flown that route before.
 
 ![Quick settings and notifications](docs/images/quick-settings.jpg)
 
@@ -42,7 +42,7 @@ A short setup asks for color, size, chat and which parts you want when you log i
 
 TonalUI covers the same ground as other full interfaces, so turn those off first. If you'd rather keep another addon for one part, say your bags or nameplates, turn that part off in TonalUI.
 
-The conversations window for whispers and the one-window inventory are off until you turn them on. The same goes for the helpers that sell gray items, repair your gear and accept invitations from friends.
+The conversations window for whispers and the one-window inventory are off until you turn them on. The same goes for the helpers that sell gray items, repair your gear, accept and hand in quests, and accept invitations, summons and resurrections.
 
 ## Languages
 

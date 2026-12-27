@@ -34,6 +34,7 @@ local function build(page, column)
 	column:Add(Layout.Header(column, L["Display"]), 16)
 	local display = column:Add(Layout.Card(column, 0, 4, 0))
 	Layout.Option(page, display, "theme.dark")
+	Layout.Option(page, display, "theme.contrast")
 	Layout.Option(page, display, "motion.reduce")
 	Layout.Option(page, display, "size.scale")
 end

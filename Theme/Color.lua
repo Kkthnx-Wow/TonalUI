@@ -189,6 +189,48 @@ function Color.ToHex(r, g, b)
 	return format("#%02X%02X%02X", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
 end
 
+-- ---------------------------------------------------------------------------
+-- Contrast between tones (contrast.ts and foregroundTone in dynamic_color.ts)
+-- ---------------------------------------------------------------------------
+
+-- How far a ratio may miss, and what is added to a tone because colors are rounded for the screen.
+local MISS, SAFE = 0.04, 0.4
+
+local function ratioOfYs(one, two)
+	return (max(one, two) + 5) / (min(one, two) + 5)
+end
+
+function Color.ToneRatio(one, two)
+	return ratioOfYs(yOfTone(one), yOfTone(two))
+end
+
+-- The nearest lighter or darker tone with this contrast to the ground. White or black when there is none.
+local function lighter(ground, ratio)
+	local y = yOfTone(ground)
+	local tone = toneOfY(ratio * (y + 5) - 5) + SAFE
+	return tone > 100 and 100 or tone
+end
+
+local function darker(ground, ratio)
+	local y = yOfTone(ground)
+	local want = (y + 5) / ratio - 5
+	if want < 0 and ratio - ratioOfYs(y, want) > MISS then
+		return 0
+	end
+	return max(0, toneOfY(want) - SAFE)
+end
+
+-- The tone of something on a ground that has to reach this contrast, or comes as near to it as can be.
+function Color.ToneOn(ground, ratio)
+	local light, dark = lighter(ground, ratio), darker(ground, ratio)
+	local lightRatio, darkRatio = Color.ToneRatio(light, ground), Color.ToneRatio(dark, ground)
+	if floor(ground + 0.5) < 60 then
+		local same = abs(lightRatio - darkRatio) < 0.1 and lightRatio < ratio and darkRatio < ratio
+		return (lightRatio >= ratio or lightRatio >= darkRatio or same) and light or dark
+	end
+	return (darkRatio >= ratio or darkRatio >= lightRatio) and dark or light
+end
+
 -- WCAG contrast, 1 to 21.
 function Color.Contrast(r1, g1, b1, r2, g2, b2)
 	local one = (0.2126 * toLinear(r1) + 0.7152 * toLinear(g1) + 0.0722 * toLinear(b1)) / 100

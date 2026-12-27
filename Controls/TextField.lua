@@ -43,9 +43,9 @@ local function settle(self)
 	self.thin:SetShown(not focused)
 	self.thick:SetShown(focused)
 	local over, off = self.over, self.off
-	local label = self.problem and (over and not focused and "onErrorContainer" or "error") or focused and "primary"
+	local label = self.problem and (over and not focused and "errorUnderPointer" or "error") or focused and "primary"
 		or (over or off) and "onSurface" or "onSurfaceVariant"
-	Controls.Paint(self.thin, off and "onSurface" or self.problem and (over and "onErrorContainer" or "error") or over and "onSurface" or "outline",
+	Controls.Paint(self.thin, off and "onSurface" or self.problem and (over and "errorUnderPointer" or "error") or over and "onSurface" or "outline",
 		off and Controls.DisabledContainer or 1)
 	Controls.Paint(self.thick, self.problem and "error" or "primary")
 	Controls.Paint(self.small, label)

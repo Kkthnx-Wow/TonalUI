@@ -157,6 +157,8 @@ Chat\Setup.lua
 Shell\Notify.lua
 Shell\Toasts.lua
 Shell\Helpers.lua
+Shell\Questing.lua
+Shell\Flight.lua
 Windows\Look.lua
 Windows\Hints.lua
 Windows\QuestTexts.lua

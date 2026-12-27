@@ -122,6 +122,14 @@ function Settings.Me()
 	return character
 end
 
+-- How long each flight takes in seconds, by "from > to". The same for all characters.
+function Settings.Flights()
+	if type(db.flights) ~= "table" then
+		db.flights = {}
+	end
+	return db.flights
+end
+
 -- The money in copper of every character, and the name of this one.
 function Settings.Purse()
 	if type(db.money) ~= "table" then
