@@ -444,3 +444,16 @@ Needs Questie. Do `/reload` first.
 4. With a quest item: use it from the tracker in and out of a fight. No "blocked" message.
 5. In a fight, get progress on a quest: the numbers change and keep their color.
 6. Hold Ctrl and drag the tracker, then change its text sizes in Questie's options.
+
+## LayerWeaver
+
+Needs a LayerWeaver newer than 1.0.0. Do `/reload` first.
+
+1. Open it with `/lw`: a dark card with the sign of two layers, a rail with two tabs, pills for the buttons. Nothing of the game's metal frame is left, no text is cut.
+2. Your own layer lies on a colored strip, layers of this zone have two arrows on the right.
+3. Press Swap Layer: the arrows on it become an hourglass, on the small bar as well. In the host's group both show a door with an arrow.
+4. Open the options: point at a row, it lights up as a whole. Click a few.
+5. Drag the window and the small bar, `/reload`: both are where you left them.
+6. Change our color in the settings while the window is open: its texts and signs change at once.
+7. The minimap button in our tray has the sign of layers and opens the window.
+8. Turn off LayerWeaver under Windows and reload: it has its own look again.

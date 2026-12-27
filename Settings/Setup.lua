@@ -100,7 +100,7 @@ local PARTS = {
 	{ L["Your character"], { "character.on", "bags.on", "bank.on", "spells.on", "professions.on", "collections.on", "legacy.on", "worldmap.on" } },
 	{ L["Other players"], { "friends.on", "guild.on", "vault.on", "finder.on", "inspect.on", "manager.on", "scoreboard.on", "recruit.on" } },
 	{ L["In towns"], { "talk.on", "merchant.on", "mail.on", "trainer.on", "auction.on" } },
-	{ L["Menus and small windows"], { "gamemenu.on", "menus.on", "popups.on", "films.on", "dialogs.on", "tools.on", "binding.on", "chatsettings.on", "help.on", "editmode.on", "settings.on" } },
+	{ L["Menus and small windows"], { "gamemenu.on", "menus.on", "popups.on", "films.on", "dialogs.on", "tools.on", "binding.on", "chatsettings.on", "help.on", "editmode.on", "settings.on", "layerweaver.on" } },
 }
 
 T.Pages.Register({

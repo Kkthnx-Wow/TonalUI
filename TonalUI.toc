@@ -202,6 +202,7 @@ Windows\Films.lua
 Windows\Recruit.lua
 Windows\Cooldowns.lua
 Windows\Help.lua
+Windows\LayerWeaver.lua
 HUD\Conflicts.lua
 Settings\Open.lua
 Inventory\Store.lua

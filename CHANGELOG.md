@@ -1,3 +1,7 @@
+# Unreleased
+
+- LayerWeaver wears our look: its window with layers and options, the small bar and the minimap button, with signs of ours. Needs a LayerWeaver newer than 1.0.0. Turn it off under Windows.
+
 # TonalUI 1.2.0
 
 - Messages: choose several conversations at once and pin, archive, mark or delete them together. Click the picture of a conversation, or hold Ctrl and click it.

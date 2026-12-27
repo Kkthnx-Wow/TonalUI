@@ -429,6 +429,7 @@ toggle("windows", "films.on", L["Films"], L["The question before a film ends"], 
 toggle("windows", "recruit.on", L["Recruit a friend"], L["Its rewards, and the link for a friend"], "reload")
 toggle("windows", "cooldowns.on", L["Cooldowns and countdowns"], L["The game's own display of cooldowns, its settings and the bar before a match"], "reload")
 toggle("windows", "help.on", L["Help window"], L["The game's support window and its notes"], "reload")
+toggle("windows", "layerweaver.on", L["LayerWeaver"], L["The window, small bar and minimap button of the addon LayerWeaver"], "reload")
 toggle("windows", "editmode.on", L["Edit Mode"], L["The game's window for placing its parts, and the boxes over them"], "reload")
 toggle("windows", "settings.on", L["Game settings"], L["The game's own window for its options and keys"], "reload")
 

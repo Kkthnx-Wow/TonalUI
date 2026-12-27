@@ -143,6 +143,7 @@ return function(Fake, client, env, options)
 		function b:SetFillPercent(p) self.Fill:SetShown(p > 0); self.Fill:SetWidth(p * self.FillArea:GetWidth()) end
 		return b
 	end
+	client.statBar = bar
 	local function side(parent)
 		local p = child(parent)
 		at(p, "TOPLEFT", env.CharacterFrame.RightPaneHost, "TOPLEFT", 16, -14); at(p, "BOTTOMRIGHT", env.CharacterFrame.RightPaneHost, "BOTTOMRIGHT", -12, 14)

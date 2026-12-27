@@ -94,6 +94,7 @@ if set.card == "0" then
 	local get = T.Settings.Get
 	T.Settings.Get = function(key) if key == "tracker.card" then return false end return get(key) end
 end
+if set.window and set.window:find("^layerweaver") then client.weaver = require("fake_layerweaver").add(client) end
 client:event("PLAYER_LOGIN")
 if set.names then T.Settings.Set("bars.names", true) end
 client:event("PLAYER_ENTERING_WORLD")
