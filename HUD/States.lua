@@ -108,7 +108,7 @@ local function paintPercent(chip)
 	local loud = chip.step ~= nil and chip.step > 0
 	chip.full:SetShown(loud)
 	if loud then
-		chip.full:SetVertexColor(Values.ThreatColor(chip.step))
+		chip.full:SetVertexColor(Values.ThreatColor(chip.step, true))
 	end
 	chip.label:SetTextColor(Theme.Color(loud and "surface" or "onSurface"))
 end

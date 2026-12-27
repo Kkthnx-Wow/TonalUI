@@ -413,10 +413,10 @@ add({
 	press = "MainMenuBarBackpackButton",
 })
 
--- Free and all slots. Bags for one kind of thing, such as ammunition, do not count.
+-- Free and all slots. Bags for one kind of thing, such as ammunition or reagents, do not count.
 local function slots()
 	local free, all = 0, 0
-	for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
+	for bag = 0, NUM_BAG_SLOTS do
 		local empty, kind = C_Container.GetContainerNumFreeSlots(bag)
 		if empty and (not kind or kind == 0) then
 			free, all = free + empty, all + C_Container.GetContainerNumSlots(bag)

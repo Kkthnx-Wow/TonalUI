@@ -545,6 +545,7 @@ local function dressRaid(page)
 	Social.Words(assist.AllText, "onNight")
 	for _, frame in ipairs({ page.TankFrame, page.HealerFrame, page.DamagerFrame }) do
 		Social.Words(frame.Count, "onNight")
+		T.Roles.Swap(frame.Icon)
 	end
 	Social.Button(page.RaidInfoButton)
 	Social.Button(page.ConvertToRaidButton, true)

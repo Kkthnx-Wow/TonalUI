@@ -297,9 +297,9 @@ test("items change with the game's events", function()
 	client:event("UPDATE_PENDING_MAIL")
 	equal(at.mail:IsVisible(), true)
 	has(point(client, env, "mail"), "Torvald")
-	s.bags = { [0] = { 2, 16 }, [1] = { 14, 14, 1 } }
+	s.bags = { [0] = { 2, 16 }, [1] = { 14, 14, 1 }, [5] = { 6, 6, 0 } }
 	client:event("BAG_UPDATE_DELAYED")
-	equal(at.bags.label.text, "2", "a quiver does not count")
+	equal(at.bags.label.text, "2", "a quiver and a bag for reagents do not count")
 	equal(at.bags.label.role, "danger")
 	s.worn[5] = { 5, 60 }
 	client:event("UPDATE_INVENTORY_DURABILITY")
@@ -755,6 +755,32 @@ local function inside(env) return env.TonalUIQuick.children[1] end
 local function tile(client, words)
 	return client:button(words)
 end
+
+test("a warning on the pill behind the open panel is read in its own color, and only its icon is red", function()
+	local _, client, env = start()
+	local armor = items(env).armor
+	client.shell.worn[5] = { 5, 60 }
+	client:event("UPDATE_INVENTORY_DURABILITY")
+	equal(armor.label.role, "danger")
+	client:click(env.TonalUIQuickToggle)
+	equal(armor.label.role, "onSecondaryContainer")
+	equal(armor.atEnd, true)
+	equal(armor.glyph.role, "error")
+	client:event("UPDATE_INVENTORY_DURABILITY")
+	equal(armor.label.role, "onSecondaryContainer")
+	client:click(env.TonalUIQuickToggle)
+	equal(armor.label.role, "danger")
+	equal(armor.glyph.role, "danger")
+	equal(client.errors[1], nil)
+end)
+
+test("quick settings open while parts of the status bar are off", function()
+	local _, client, env = start({ set = { ["status.armor"] = false } })
+	client:click(env.TonalUIQuickToggle)
+	equal(env.TonalUIQuick:IsVisible(), true)
+	client:settle()
+	equal(client.errors[1], nil)
+end)
 
 test("quick settings open and close with a click, in combat too", function()
 	for _, combat in ipairs({ false, true }) do

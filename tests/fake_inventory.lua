@@ -204,7 +204,7 @@ return function(client)
 		client:event("INVENTORY_SEARCH_UPDATE")
 	end
 	-- Bags 1-4 sit in inventory slots 31-34 on this client (bag + 30, ContainerIDToInventoryID).
-	env.NUM_BAG_SLOTS = 4
+	env.NUM_BAG_SLOTS, env.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5
 	env.C_Container.ContainerIDToInventoryID = function(bag) return bag + 30 end
 	client.bagIcons = { [31] = 133639 }
 	local oldTexture = env.GetInventoryItemTexture
@@ -217,6 +217,7 @@ return function(client)
 	env.PutItemInBag = function(id) client.bagged = id; client.cursor = nil end
 	env.PickupBagFromSlot = function(id) client.cursor = "bag" .. id end
 	env.SEARCH, env.BAG_CLEANUP_BAGS, env.EQUIP_CONTAINER, env.BACKPACK_TOOLTIP = "Search", "Clean Up Bags", "Equip Container", "Backpack"
+	env.EQUIP_CONTAINER_REAGENT = "Equip Reagent Bag"
 	env.SOUNDKIT = env.SOUNDKIT or {}
 	env.SOUNDKIT.UI_BAG_SORTING_01 = 43937
 	env.SOUNDKIT.IG_BACKPACK_OPEN, env.SOUNDKIT.IG_BACKPACK_CLOSE = 862, 863

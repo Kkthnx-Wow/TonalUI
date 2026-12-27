@@ -374,7 +374,7 @@ local function base(self, radius, style, thick)
 	self.nameText = Controls.Label(self, style, "onSurface")
 	self.nameText:SetWordWrap(false)
 
-	local health = T.Bar.New(self, thick, "danger")
+	local health = T.Bar.New(self, thick, "nightDanger")
 	health.colorTapping, health.colorReaction = true, true
 	health.UpdateColor, health.PostUpdate = colorHealth, updateHealth
 	self.Health = health

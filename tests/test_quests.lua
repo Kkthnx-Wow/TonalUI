@@ -191,6 +191,25 @@ test("a long log ends above the lower edge and says how many are left", function
 	noErrors(client)
 end)
 
+test("no heading stands without a quest below it", function()
+	local quests = {}
+	for i = 1, 12 do quests[i] = { i, "Quest " .. i, level = i, zone = "Zone " .. math.ceil(i / 3), goals = { { "1/9 Thing", 1, 9 }, { "2/9 Other", 2, 9 } } } end
+	local cut = 0
+	for high = 200, 500, 10 do
+		local _, client = start({ height = 768, set = { ["tracker.height"] = high } })
+		list(client, quests)
+		for zone = 1, 4 do
+			local head
+			for _, w in ipairs(client.widgets) do if w.key == "Zone " .. zone and w.arrow and w:IsVisible() then head = w end end
+			local some = row(client, zone * 3 - 2) or row(client, zone * 3 - 1) or row(client, zone * 3)
+			equal(head ~= nil, some ~= nil, high .. ": Zone " .. zone)
+			if not head then cut = cut + 1 end
+		end
+		noErrors(client)
+	end
+	assert(cut > 0, "some do not fit")
+end)
+
 test("the game's quests are put away, and a dungeon part stands above ours", function()
 	local T, client, env = start()
 	list(client, some())

@@ -5,7 +5,13 @@
 - Inventory: right-click a bag at the bottom to leave it out of the clean-up or of selling junk. Before, a bag you had once set to be ignored could not be set back while our inventory was on. If every bag is left out, the button says so.
 - Inventory: after a clean-up, items no longer vanish from view while the pointer is on the slots. With a controller they no longer stand under the wrong headings.
 - Inventory: a slot no longer stays faded when its item was freed while the bags were closed.
-- Selling gray items at a merchant stops when one of them is a favorite of yours, and says so.
+- Inventory: the bag for reagents has its place at the bottom too. Its free slots no longer count as room for everything, here and in the status bar.
+- Selling gray items at a merchant stops when one of them is a favorite of yours, and says so. Bags you left out of selling junk do not count.
+- Repairs at a merchant wait for the money of the gray items just sold, when you could not pay without it.
+- Messages: when you write to someone by first name only, the window goes along to the conversation with the whole name. Before, it stayed empty.
+- Quest list: a zone no longer shows its heading when none of its quests fit below it.
+- Status bar: a red warning at the right end can be read while the quick settings are open.
+- Raid page of the friends window: tank, healer and damage have our signs.
 - Damage meter, character window and cooldown settings: our class icons also show where the game would show the specialization.
 - Loot: names of rare and epic items are easier to read.
 - Raid: a long name ends before the sign for a missing buff.

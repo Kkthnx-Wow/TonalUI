@@ -231,7 +231,7 @@ return function(_, client, env, options)
 	w.RaidFrame, raid.RaidDescription = raid, words(raid, "A raid is")
 	raid.AllAssistCheckButton = M.check(raid)
 	raid.AllAssistCheckButton.AllText = words(raid.AllAssistCheckButton, "All")
-	for _, key in ipairs({ "TankFrame", "HealerFrame", "DamagerFrame" }) do raid[key] = child(raid); raid[key].Count, raid[key].Icon = words(raid[key], "0", WHITE), atlas(raid[key], key) end
+	for _, key in ipairs({ "TankFrame", "HealerFrame", "DamagerFrame" }) do raid[key] = child(raid); raid[key].Count, raid[key].Icon = words(raid[key], "0", WHITE), atlas(raid[key], "UI-LFG-RoleIcon-" .. ({ TankFrame = "Tank", HealerFrame = "Healer", DamagerFrame = "DPS" })[key]) end
 	raid.RaidInfoButton, raid.ConvertToRaidButton = M.button(raid, "Raid info"), M.button(raid, "Convert")
 	raid.groups, raid.players = {}, {}
 	function raid:UpdateContents(members)

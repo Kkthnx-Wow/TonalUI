@@ -218,7 +218,7 @@ end
 -- The quiet look, or the color of a step behind the number.
 local function color(T, step)
 	if not step then return "quiet" end
-	return ("%.2f %.2f %.2f"):format(T.Values.ThreatColor(step))
+	return ("%.2f %.2f %.2f"):format(T.Values.ThreatColor(step, true))
 end
 local function painted(chip)
 	return chip.full:IsShown() and ("%.2f %.2f %.2f"):format(chip.full:GetVertexColor()) or "quiet"

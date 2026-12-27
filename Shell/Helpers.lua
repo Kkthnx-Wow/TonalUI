@@ -17,9 +17,22 @@ end
 -- At a merchant
 -- ---------------------------------------------------------------------------
 
-local warned
+-- Seconds for the money of a sale to arrive.
+local PAID = 2
 
-local function repair()
+local warned
+-- The timer while a repair waits for the money of the sale just made.
+local waiting
+
+local function stopWaiting()
+	if waiting then
+		waiting:Cancel()
+		waiting = nil
+	end
+end
+
+-- sold: gray items were just sold, and the server has yet to pay for them.
+local function repair(sold)
 	if not (Get("auto.repair") and CanMerchantRepair()) then
 		return
 	end
@@ -27,6 +40,13 @@ local function repair()
 	if not needed or issecretvalue(cost) or cost <= 0 then
 		return
 	elseif cost > GetMoney() then
+		if sold then
+			waiting = waiting or C_Timer.NewTimer(PAID, function()
+				waiting = nil
+				T.SafeCall(repair)
+			end)
+			return
+		end
 		-- Once, not at every merchant on the way.
 		if not warned then
 			warned = true
@@ -34,15 +54,24 @@ local function repair()
 		end
 		return
 	end
+	stopWaiting()
 	RepairAllItems()
 	say(L["Repaired for %s"]:format(C_CurrencyInfo.GetCoinTextureString(cost)))
+end
+
+-- Whether the player keeps the gray items of a bag, in its menu (ContainerFrame.lua:690-697).
+local function keepsJunk(bag)
+	if bag == 0 then
+		return C_Container.GetBackpackSellJunkDisabled()
+	end
+	return C_Container.GetBagSlotFlag(bag, Enum.BagSlotFlags.ExcludeJunkSell)
 end
 
 -- The game sells every gray item or none, so one with our star keeps them all.
 local function favoriteJunk()
 	local Store, Rules = T.Inventory.Store, T.Inventory.Rules
 	for bag = 0, NUM_BAG_SLOTS do
-		for slot = 1, C_Container.GetContainerNumSlots(bag) do
+		for slot = 1, keepsJunk(bag) and 0 or C_Container.GetContainerNumSlots(bag) do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
 			if info and info.quality == Enum.ItemQuality.Poor and Rules.Mark({ key = Store.Key(info.hyperlink) }) == "favorite" then
 				return true
@@ -52,7 +81,7 @@ local function favoriteJunk()
 	return false
 end
 
--- The game's own "sell all junk", which also keeps what its bag filters protect.
+-- The game's own "sell all junk", which also keeps what its bag filters protect. True when it sold.
 local function sellJunk()
 	if not Get("auto.junk") or not C_MerchantFrame.IsSellAllJunkEnabled() then
 		return
@@ -63,6 +92,7 @@ local function sellJunk()
 	elseif count > 0 then
 		C_MerchantFrame.SellAllJunkItems()
 		say(L["Gray items sold: %d"]:format(count))
+		return true
 	end
 end
 
@@ -124,8 +154,15 @@ end
 local on = {
 	MERCHANT_SHOW = function()
 		if not IsShiftKeyDown() then
-			T.SafeCall(sellJunk)
-			T.SafeCall(repair)
+			local sold
+			T.SafeCall(function() sold = sellJunk() end)
+			T.SafeCall(repair, sold)
+		end
+	end,
+	MERCHANT_CLOSED = stopWaiting,
+	PLAYER_MONEY = function()
+		if waiting then
+			T.SafeCall(repair, true)
 		end
 	end,
 	PARTY_INVITE_REQUEST = onInvite,

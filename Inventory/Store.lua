@@ -354,12 +354,12 @@ function Store.Group(bag)
 end
 
 -- Free and all slots of the bags for any item, as Shell.FreeSlots counts them: bags for one kind
--- of thing (ammunition, keys) do not count, nor does the keyring.
+-- of thing (ammunition, reagents) do not count, nor does the keyring.
 function Store.Free()
 	local free, all = 0, 0
 	for _, bag in ipairs(Store.BAGS) do
 		local held = bags[bag]
-		if bag ~= Store.KEYRING and held and held.size > 0 and (held.family or 0) == 0 then
+		if bag ~= Store.KEYRING and held and held.size > 0 and Store.Group(bag) == 0 then
 			all = all + held.size
 			for slot = 1, held.size do
 				if not held[slot].link then free = free + 1 end

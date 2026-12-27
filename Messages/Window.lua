@@ -1164,8 +1164,22 @@ function Window.NewCount()
 	return newCount
 end
 
+-- The window goes along to where the game files what was written to a first name, or it would stay empty.
+local function follow(key)
+	if current and not M.History:Get(current) and M.Identity.IsFirstName(current, key) and M.Sending:MoveTo(current, key) then
+		if frame:IsShown() then
+			Window.Open(key, field.box:HasFocus())
+		else
+			current = key
+		end
+	end
+end
+
 -- A whisper for the player that is not on screen tells in a notification; a click opens it.
 M:On("MESSAGE", function(key, msg)
+	if msg.o then
+		follow(key)
+	end
 	if msg.o or msg.n or Window.IsOnScreen(nil, key) or not T.Notify then
 		return
 	end

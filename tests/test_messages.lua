@@ -371,6 +371,27 @@ test("a conversation can be started with someone found, and the first message go
 	equal(client.errors[1], nil)
 end)
 
+test("written to a first name, the window goes along to the whole name with what is being typed", function()
+	local client, T, env = start({ setup = withFriends })
+	local M = T.Messages
+	M.Window.Open()
+	type_(searchBox(env), "ilo")
+	listed(env)[2]:Click()
+	equal(M.Window.IsOnScreen(nil, "c:ilo"), true)
+	-- Nothing was sent from here yet, so a line to someone with that first name changes nothing.
+	client:whisper("Ilo Stone", "one", { sent = true })
+	equal(M.Window.IsOnScreen(nil, "c:ilo"), true)
+	equal(M.Sending:Send("c:ilo", "hi"), true)
+	M.Sending:SetDraft("c:ilo", "and")
+	client:whisper("Brann Stone", "two", { sent = true })
+	equal(M.Window.IsOnScreen(nil, "c:ilo"), true)
+	client:whisper("Ilo Marsh", "hi", { sent = true })
+	equal(M.Window.IsOnScreen(nil, "c:ilo marsh"), true)
+	equal(M.Sending:GetDraft("c:ilo marsh"), "and")
+	equal(M.Sending:GetDraft("c:ilo"), nil)
+	equal(client.errors[1], nil)
+end)
+
 test("the people of the group are found too, and cannot be invited again", function()
 	local client, T = start({ setup = function(client)
 		client.units.party1 = { name = "Mira Dale", class = "MAGE", player = true, level = 31, health = 1, most = 1, power = 1, mostPower = 1, kind = "MANA", reaction = 5 }

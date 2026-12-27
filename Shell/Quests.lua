@@ -638,6 +638,7 @@ function draw(list, total, tight)
 		elseif left > 0 or y + gap + dp(GROUP) > most then
 			left = left + #group
 		else
+			local above, placed = y, false
 			used, y = used + 1, y + gap
 			heads[used] = heads[used] or newHead()
 			drawHead(heads[used], group.key, group.title, #group, y, GROUP)
@@ -662,7 +663,7 @@ function draw(list, total, tight)
 						left = left + 1
 						rows[quest.id] = row
 					else
-						rows[quest.id], seen[quest.id] = row, true
+						rows[quest.id], seen[quest.id], placed = row, true, true
 						row:SetSize(wide() - dp(PAD), tall)
 						row:Show()
 						if fresh or turned then
@@ -680,6 +681,10 @@ function draw(list, total, tight)
 						y = y + tall
 					end
 				end
+			end
+			if open and not placed then
+				-- No room for its first quest, so its heading would stand over nothing.
+				used, y = used - 1, above
 			end
 		end
 	end

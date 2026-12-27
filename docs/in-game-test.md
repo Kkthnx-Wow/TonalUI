@@ -280,6 +280,9 @@ New files and the changed icon fonts need a full restart of the game, not only `
 13. With a controller, the box opens the menu instead of depositing. Right after a fresh login, "Take out materials" as the very first action finds everything.
 14. `/dump C_Item.GetItemSubClassInfo(7, 2)` and `/dump C_Item.GetItemSubClassInfo(7, 3)`: they have to name explosives and devices (`Inventory/Rules.lua`). `/dump select(2, C_Container.GetContainerNumFreeSlots(5))` shows the family of the reagent bag.
 15. Clean up the bags in the view by kind: the message appears, and its button shows one grid in the new order. If the order does not change there either, `/dump C_Container.GetBackpackAutosortDisabled()` and `/dump C_Container.GetBagSlotFlag(1, Enum.BagSlotFlags.DisableAutoSort)` (bags 1 to 4) say whether a bag is set to be ignored. Try it in a fight too.
+16. The last place at the bottom of the inventory is for a reagent bag: put one in by dragging, take it out, right-click it. Its free slots do not count in the numbers below or in the status bar.
+17. At a merchant who repairs, with "sell gray items" and "repair" on and less money than the repair costs: the gray items are sold, then the repair follows within two seconds.
+18. In Messages search a first name, choose "Write to" and send a line: the window changes to the conversation with the whole name.
 
 ## Inspect
 

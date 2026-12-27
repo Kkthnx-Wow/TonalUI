@@ -87,7 +87,12 @@ local function layOut()
 
 	local order = Shell.Order()
 	for _, item in ipairs(items) do
-		item.x = nil
+		item.x, item.atEnd = nil, false
+	end
+	for _, id in ipairs(order.right) do
+		if byId[id] then
+			byId[id].atEnd = true
+		end
 	end
 	local left = line(order.left, dp(EDGE))
 	local wide = line(order.middle, 0) - dp(GAP)
@@ -130,16 +135,27 @@ local function measureText(item)
 	label:SetText(item.text or "")
 end
 
+-- On the pill behind the open panel red words could not be read, so there only the icon warns.
+local function paint(item)
+	local role = item.role
+	local onPill = role == "danger" and item.atEnd and bar.open
+	local words = onPill and "onSecondaryContainer" or role
+	if words ~= item.label.role then
+		Controls.Paint(item.label, words)
+	end
+	if item.glyph then
+		local sign = onPill and "error" or role == "onSurface" and "onSurfaceVariant" or role
+		if sign ~= item.glyph.role then
+			Controls.Paint(item.glyph, sign)
+		end
+	end
+end
+
 -- Returns whether the item takes another amount of room than before.
 local function update(item)
 	local text, role = item.def.read()
-	role = role or item.def.role or item.plain
-	if role ~= item.label.role then
-		Controls.Paint(item.label, role)
-		if item.glyph then
-			Controls.Paint(item.glyph, role == "onSurface" and "onSurfaceVariant" or role)
-		end
-	end
+	item.role = role or item.def.role or item.plain
+	paint(item)
 	if text == item.text then
 		return false
 	end
@@ -345,7 +361,10 @@ local function addToggle()
 		show()
 	end)
 	function bar.SetOpen(now)
-		open = now
+		open, bar.open = now, now
+		for _, item in ipairs(items) do
+			paint(item)
+		end
 		Controls.SetIcon(bar.arrow, now and "keyboard_arrow_up" or "keyboard_arrow_down")
 		show()
 	end

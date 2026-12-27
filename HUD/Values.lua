@@ -170,7 +170,8 @@ function Values.Color(unit, night)
 	if issecretvalue(reaction) or not reaction or reaction == 4 then
 		return tone(NEUTRAL)
 	elseif reaction < 4 then
-		return Theme.Color(night and "nightDanger" or "danger")
+		-- "danger" is lighter in the grey theme, for text, and as a bar it looks like the color of paladins.
+		return Theme.Color("nightDanger")
 	end
 	return tone(FRIENDLY)
 end
@@ -214,12 +215,12 @@ end
 -- the same to many people, so these differ in how light they are too.
 local THREAT = { "#FFE14D", "#F08000" }
 
--- 0: all is as it should be. 1 to 3: the steps of the game.
-function Values.ThreatColor(threat)
+-- 0: all is as it should be. 1 to 3: the steps of the game. ground: for a ground with words on it.
+function Values.ThreatColor(threat, ground)
 	if threat == 0 then
 		return tone(SAFE)
 	elseif threat == 3 then
-		return Theme.Color("danger")
+		return Theme.Color(ground and "danger" or "nightDanger")
 	end
 	return Color.FromHex(THREAT[threat])
 end

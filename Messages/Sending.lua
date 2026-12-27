@@ -68,6 +68,18 @@ function S:Returned(key)
 	lastSent[key] = nil
 end
 
+-- Someone was written to by the first name alone, and the game files it under the whole one.
+-- What is being written goes along. False when nothing was sent to the first name.
+function S:MoveTo(key, whole)
+	if not lastSent[key] then
+		return false
+	end
+	drafts[whole], lastSent[whole] = drafts[key] or drafts[whole], lastSent[key]
+	drafts[key], lastSent[key] = nil, nil
+	M.Incoming:NoteSent(whole, GetServerTime())
+	return true
+end
+
 local function done(key, text)
 	lastSent[key] = text
 	M.Incoming:NoteSent(key, GetServerTime())

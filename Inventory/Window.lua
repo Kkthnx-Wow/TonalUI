@@ -743,7 +743,7 @@ end
 
 -- Whether the clean-up leaves out every bag the player has.
 local function allIgnored()
-	for bag = 0, NUM_BAG_SLOTS do
+	for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
 		if C_Container.GetContainerNumSlots(bag) > 0 and not bagFlags(bag)() then return false end
 	end
 	return true
@@ -792,7 +792,8 @@ local function bagButton(bag)
 		if self.bag == 0 then
 			GameTooltip_SetTitle(GameTooltip, BACKPACK_TOOLTIP or L["Bags"])
 		elseif not (slot and GameTooltip:SetInventoryItem("player", slot)) then
-			GameTooltip_SetTitle(GameTooltip, EQUIP_CONTAINER or L["Bags"])
+			-- The last place takes only a bag for reagents.
+			GameTooltip_SetTitle(GameTooltip, self.bag > NUM_BAG_SLOTS and EQUIP_CONTAINER_REAGENT or EQUIP_CONTAINER or L["Bags"])
 		end
 		if C_Container.GetContainerNumSlots(self.bag) > 0 then GameTooltip:AddLine(L["Right-click for more"], 1, 1, 1, true) end
 		GameTooltip:Show()
@@ -869,7 +870,7 @@ local function makeTop()
 end
 
 local function makeBottom()
-	for bag = 0, NUM_BAG_SLOTS do
+	for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
 		bagButtons[#bagButtons + 1] = bagButton(bag)
 	end
 	money = Controls.Label(frame, "labelLarge", "onSurface")

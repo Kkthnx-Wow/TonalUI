@@ -49,7 +49,13 @@ function I.NameFits(name, key)
 	return readable(name) and name ~= "" and readable(key) and key:sub(1, 2) == "c:" and I.Lower(name) == key:sub(3)
 end
 
--- The same for the saved name of a Battle.net friend and a "b:" key.
+-- Whether a "c:" key holds only the first name of another.
+function I.IsFirstName(key, whole)
+	local start = key .. Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR
+	return key:sub(1, 2) == "c:" and whole:sub(1, #start) == start
+end
+
+-- NameFits for the saved name of a Battle.net friend and a "b:" key.
 function I.TagFits(name, key)
 	return readable(name) and name ~= "" and readable(key) and key:sub(1, 2) == "b:" and I.Lower(name) == I.TagName(key:sub(3))
 end

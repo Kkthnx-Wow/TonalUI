@@ -177,6 +177,9 @@ test("the raid page is dressed while it fills in combat", function()
 	local raid = client:raid(5)
 	noErrors(client)
 	equal(#raid.players, 5)
+	for key, role in pairs({ TankFrame = "TANK", HealerFrame = "HEALER", DamagerFrame = "DAMAGER" }) do
+		assert(tostring(raid[key].Icon.texture):find("Roles\\" .. role, 1, true), key)
+	end
 	for _, button in ipairs(raid.players) do
 		equal(button.Background.alpha, 0)
 		near(button.CharacterName.painted[1], 0.78, 0.01, "class color")

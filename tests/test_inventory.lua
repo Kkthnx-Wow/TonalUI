@@ -495,7 +495,13 @@ test("the bag row: other bags step back on hover, items go into a bag, bags can 
 	local client, T, env = login()
 	env.ToggleBackpack()
 	local bagButtons = T.Inventory.Window.Parts().bags
-	equal(#bagButtons, 5)
+	equal(#bagButtons, 6)
+	local last = bagButtons[6]
+	local title
+	env.GameTooltip_SetTitle = function(_, words) title = words end
+	last.scripts.OnEnter(last)
+	equal(title, "Equip Reagent Bag")
+	last.scripts.OnLeave(last)
 	local first = bagButtons[2]
 	equal(first.picture.texture, 133639)
 	first.scripts.OnEnter(first)
@@ -1221,6 +1227,30 @@ test("a right click on a bag sets what the clean-up and the merchant leave out",
 	equal(client.bagFlags["1:64"], true)
 	equal(client.bagFlags.sort, true)
 	equal(client.errors[1], nil)
+end)
+
+test("the free slots of a bag for reagents do not count, whatever kind the game calls it", function()
+	local client, T = stocked()
+	local free, all = T.Inventory.Store.Free()
+	client:swapBag(5, 14, 0)
+	client:settle()
+	equal(T.Inventory.Store.Size(5), 14)
+	local after, total = T.Inventory.Store.Free()
+	equal(after, free)
+	equal(total, all)
+end)
+
+test("a bag for reagents that is cleaned up counts for the message", function()
+	local client, T = stocked()
+	client:swapBag(5, 14, 0)
+	client.bagFlags.sort = true
+	for bag = 1, 4 do client.bagFlags[bag .. ":1"] = true end
+	local parts = T.Inventory.Window.Parts()
+	parts.sort.scripts.OnClick(parts.sort)
+	client:update(1 / 60)
+	for _, w in ipairs(client.widgets) do
+		assert(not (w.kind == "FontString" and w:IsVisible() and tostring(w.text):find("^Every bag is left out")), "not every bag")
+	end
 end)
 
 test("with every bag left out, the clean-up says so", function()
