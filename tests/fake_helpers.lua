@@ -2,6 +2,7 @@
 return function(_, client, env)
 	local shop = { cost = 0, can = true, junk = 0, repaired = 0, sold = 0 }
 	client.shop = shop
+	env.NUM_BAG_SLOTS = env.NUM_BAG_SLOTS or 4
 	env.CanMerchantRepair = function() return shop.can end
 	env.GetRepairAllCost = function() return shop.cost, shop.cost > 0 end
 	env.RepairAllItems = function() shop.repaired = shop.repaired + 1 end

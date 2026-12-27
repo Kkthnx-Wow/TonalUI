@@ -288,6 +288,9 @@ local function build(_, column)
 		{ key = "1", icon = ICON, quality = 2, locked = true },
 		{ key = "1", icon = ICON, quality = 1, new = true },
 		{ key = "1", icon = ICON, quality = 1, quest = true, starts = true },
+		-- Free slots of bags for one kind of thing.
+		{ sampleBag = 1, family = 0x1 }, { sampleBag = 1, family = 0x2 }, { sampleBag = 1, family = 0x4 }, { sampleBag = 1, family = 0x20 }, { sampleBag = 1, family = 0x40 },
+		{ sampleBag = 1, family = 0x400 }, { sampleBag = 1, family = 0x8 }, { sampleBag = 5 }, { sampleBag = -1 },
 	}) do
 		record.locked, record.new, record.quest, record.starts = record.locked or false, record.new or false, record.quest or false, record.starts or false
 		flow:Add(T.Inventory.Slot.Sample(flow, record))

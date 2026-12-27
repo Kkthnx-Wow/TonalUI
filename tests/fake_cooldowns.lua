@@ -122,6 +122,7 @@ return function(Fake, client, env)
 	-- ---------------------------------------------------------------- the window
 	local w = B.window("CooldownViewerSettings", 399, 609)
 	w:SetTitle("Cooldown Settings")
+	function w:SetPortraitToSpecIcon() self.PortraitContainer.portrait:SetTexCoord(0, 1, 0, 1); self.PortraitContainer.portrait:SetTexture("Specialization") end
 	w.Background = pic(w, "character-panel-background", "BACKGROUND")
 	local last
 	for i, key in ipairs({ "SpellsTab", "AurasTab", "GroupBuffsTab" }) do

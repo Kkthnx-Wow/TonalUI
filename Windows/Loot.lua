@@ -100,7 +100,8 @@ local function dressRow(row)
 	if not item then
 		return
 	end
-	Look.Shape(row, "nightRaised", CARD, "BACKGROUND", -8)
+	-- Names in the blue and purple of the game are too dark for a lighter card.
+	Look.Shape(row, "night", CARD, "BACKGROUND", -8)
 	-- The game colors them again, which would bring them back.
 	row.NameFrame:SetTexture(nil)
 	row.BorderFrame:SetTexture(nil)
@@ -342,7 +343,7 @@ local function dressDrop(row)
 		return
 	end
 	Look.Hide(art)
-	Look.Shape(art, "nightRaised", CARD)
+	Look.Shape(art, "night", CARD)
 	Look.Item(item)
 	Look.Face(row.ItemName, false, WORDS)
 	Look.Face(row.WinningRollInfo.WinningRoll, false, WORDS)

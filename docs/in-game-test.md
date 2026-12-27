@@ -200,6 +200,7 @@ The icon fonts changed, so restart the whole game first.
 1. Open all bags. Each is a card of ours, left of the upright bars. Empty slots are plain tiles, other items have a ring in the color of their quality.
 2. Click the picture of a bag. The game's menu opens, where you can also put all bags into one window. Try both.
 3. Type in the field. Other items go dark, and the cross empties it. The button beside it cleans up the bags.
+   With an ammunition, soul or profession bag: its empty slots show a faint picture of what fits, in a color of their own. In the bank too.
 4. Pick up something new: its ring flashes until you point at it. Quest items have a golden ring, and those that start a quest a "!".
 5. Use, move, split and sell items, also in a fight. No "blocked" message may appear.
 6. Watch a currency: it stands in a line below the money.
@@ -210,7 +211,7 @@ Restart the whole game first, because there are new files.
 
 1. Settings, page "Inventory": turn it on and press "Reload to apply". Open the bags: one window shows them all.
 2. On the same page drag "Slots per row" from 10 to 20 with the bags open. The window follows at once and stays on the screen.
-3. Type a word nothing matches in the search field. The slots give way to one line with "Clear", and the window keeps its size. Press "Clear": the slots are back, with running cooldowns.
+3. Type a word nothing matches in the search field. The slots give way to one line with "Clear search", and the window keeps its size. Press it: the slots are back, with running cooldowns.
 4. Open the character window, page Currency, and tick "Show on Backpack" for one. It stands under the money at once. Untick it: the row goes. Point at a currency for its tooltip, and Shift-click it with the chat line open for a link.
 5. In a fight: open the bags, search, clear, use a potion. No "blocked" message may appear.
 6. Close the bags with a search open and open them again. The field is empty and all slots show.
@@ -218,7 +219,12 @@ Restart the whole game first, because there are new files.
 8. Drop an item on the free slot. Use up the last potion of a stack: its slot stays empty while the pointer is on the slots, and the sections close up when it leaves.
 9. Hold Alt and click an item: a star, and again: a coin, and again: nothing. It must not be picked up or used. Move the pointer away: it goes to "Favorites" or "Junk". Try it in a fight, then use a potion.
 10. The left button in the top row switches between the sections and one grid.
-11. At a merchant, sell a few things one after the other with right clicks. The next item must never slip under the pointer.
+11. In one grid, wear bags for one kind of thing (ammunition, soul shards, herbs, enchanting, mining, leather). Each has its color: a strip under its slots, a faint picture on empty ones, and a line around its button below. Search for something: strips and empty slots step back.
+12. Click the clean-up button and move onto the slots at once. No item may vanish. With a controller, choose it in the bag menu: every item stands under its own heading.
+13. Right-click a bag below the slots and choose "Cleanup": the clean-up leaves that bag alone. Right-click it again to undo that. Set every bag so: the button says why nothing happens.
+14. Lock an item by putting it in a letter, close the mailbox and the bags, and open the bags. The slot is not faded.
+15. Turn on "Sell gray items", mark a gray item as a favorite and talk to a merchant. Nothing is sold, and one line in the chat says why.
+16. At a merchant, sell a few things one after the other with right clicks. The next item must never slip under the pointer.
 
 ## Character window and game menu
 
@@ -300,7 +306,7 @@ New files and the changed icon fonts need a full restart of the game, not only `
 1. Type `/tonal`. The settings window opens.
 2. Press rows and buttons near their corners. The ripple should grow from the cursor and stay inside the rounded ends.
 3. Look at corners, outlines, text and icons. Icons should be sharp pictures, not empty boxes.
-4. Turn "Dark theme" off and on. Everything should recolor at once.
+4. Turn "Dark theme" off and on. Everything should recolor at once: off is stone grey with light words, never white. Empty slots, bars and class colors can be told apart in both.
 5. Pick some swatches, then drag the color bar. The window should follow the cursor without stutter.
 6. Drag "UI size". The window should change only when you let go.
 7. Search for "dark" and click the result. The row should light up for a moment.
@@ -381,6 +387,8 @@ Close the game completely first: there are new files. Options, Windows turns eac
 9. Mail: read a letter, take what is in it, send one with an item and money. Open the mailbox for the first time in a fight if you can.
 10. Looking For Group: every page, choose roles, list yourself and take it back, search, whisper and invite someone, look up who is online.
 11. In all of them no "blocked" message may appear, and no text throws a shadow except on colored bars.
+12. Open the damage meter and fight, alone and in a group: every player has our class icon, during the fight and after it. A click on a row: the spells keep their own pictures.
+13. Character window: the round picture is our class icon, on the other pages your face, whole. Spend a talent point with the window open: the icon stays. The cooldown settings show it too.
 
 ## Auras, icons and coins
 

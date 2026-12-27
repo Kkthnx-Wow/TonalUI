@@ -134,7 +134,7 @@ test("the theme recolors the HUD", function()
 	T.Settings.Set("theme.dark", false)
 	sameColor(T.HUD.Frames.target.Health.activeShape, T.Theme.Color("danger"))
 	local r, g, b = T.Color.FromHex("#3FC7EB")
-	sameColor(T.HUD.Frames.player.Health.activeShape, T.Theme.Primary(r, g, b, false))
+	sameColor(T.HUD.Frames.player.Health.activeShape, T.Theme.Primary(r, g, b))
 	noErrors(client)
 end)
 

@@ -53,9 +53,12 @@ local function place(row)
 	end
 end
 
--- The game only sets a picture when it is another one than before.
+-- The game puts the picture of a specialization before that of the class, and hides its number from
+-- us. The name of the class is never hidden. A spell has one only if its row stands for a player.
 local function swapIcon(row)
-	T.Roles.Swap(row.Icon.Icon)
+	local class
+	if row.GetSpellID then class = row.unitClassFilename else class = row.classFilename end
+	T.Roles.ClassByName(row.Icon.Icon, class)
 end
 
 local function dressRow(row)

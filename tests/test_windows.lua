@@ -294,6 +294,21 @@ test("the mask of the portrait stays inside its picture", function()
 	near(mr - ml, 40, 0.01)
 end)
 
+test("with your gear the portrait is our icon of your class, on other pages your whole face", function()
+	local client, _, env = start()
+	client:character()
+	local portrait = env.CharacterFrame.PortraitContainer.portrait
+	assert(portrait.texture:find("Classes\\MAGE-", 1, true), portrait.texture)
+	local left, right = portrait:GetTexCoord()
+	near(portrait:GetWidth() / (right - left), 28, 0.01)
+	client:character("ReputationFrame")
+	equal(portrait.texture, "Face")
+	equal((portrait:GetTexCoord()), 0)
+	client:character()
+	assert(portrait.texture:find("Classes\\MAGE-", 1, true), portrait.texture)
+	equal(client.errors[1], nil)
+end)
+
 test("pages, titles and sets can be filled again", function()
 	local client, _, env = start()
 	local list = { { kind = "header", name = "Alliance" }, { kind = "faction", name = "Stormwind", text = "Honored", color = { 0, 0.6, 0.1 } } }

@@ -112,16 +112,15 @@ local POWER = { MANA = "#3A6DF0", RAGE = "#E03C31", ENERGY = "#F2D53C", FOCUS = 
 -- bars. Blue is told from yellow and red by everyone.
 local SAFE = "#3A6DF0"
 
--- A color moved to the tone that fits the theme. Kept, because the math is not free.
-local toned = { [true] = {}, [false] = {} }
+-- A color moved to the tone of our bars. Kept, because the math is not free.
+local toned = {}
 
-local function tone(hex, night)
-	local dark = night or T.Settings.Get("theme.dark")
-	local color = toned[dark][hex]
+local function tone(hex)
+	local color = toned[hex]
 	if not color then
 		local r, g, b = Color.FromHex(hex)
-		color = { Theme.Primary(r, g, b, dark) }
-		toned[dark][hex] = color
+		color = { Theme.Primary(r, g, b) }
+		toned[hex] = color
 	end
 	return color[1], color[2], color[3]
 end
@@ -151,7 +150,7 @@ function Values.Class(unit)
 	end
 end
 
--- night: for dark ground in both themes.
+-- night: on dark ground.
 function Values.Color(unit, night)
 	if not UnitIsConnected(unit) or (not UnitPlayerControlled(unit) and UnitIsTapDenied(unit)) then
 		return Theme.Color(night and "onNightVariant" or "outline")
@@ -164,16 +163,16 @@ function Values.Color(unit, night)
 		end
 		local color = RAID_CLASS_COLORS[class]
 		if color then
-			return tone(Color.ToHex(color.r, color.g, color.b), night)
+			return tone(Color.ToHex(color.r, color.g, color.b))
 		end
 	end
 	local reaction = UnitReaction(unit, "player")
 	if issecretvalue(reaction) or not reaction or reaction == 4 then
-		return tone(NEUTRAL, night)
+		return tone(NEUTRAL)
 	elseif reaction < 4 then
 		return Theme.Color(night and "nightDanger" or "danger")
 	end
-	return tone(FRIENDLY, night)
+	return tone(FRIENDLY)
 end
 
 function Values.PowerColor(unit)
@@ -213,7 +212,7 @@ end
 
 -- The hues of the game for threat, yellow and orange. In one tone, as other colors are, they look
 -- the same to many people, so these differ in how light they are too.
-local THREAT = { [true] = { "#FFE14D", "#F08000" }, [false] = { "#857000", "#B45300" } }
+local THREAT = { "#FFE14D", "#F08000" }
 
 -- 0: all is as it should be. 1 to 3: the steps of the game.
 function Values.ThreatColor(threat)
@@ -222,7 +221,7 @@ function Values.ThreatColor(threat)
 	elseif threat == 3 then
 		return Theme.Color("danger")
 	end
-	return Color.FromHex(THREAT[T.Settings.Get("theme.dark") and true or false][threat])
+	return Color.FromHex(THREAT[threat])
 end
 
 -- Whether the player is a tank: someone the game gave the role, and also one in the stance or form of

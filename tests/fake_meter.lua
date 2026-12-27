@@ -17,7 +17,13 @@ return function(_, client, env)
 		bar:SetStatusBarTexture("GameBar")
 		bar.Background, bar.BackgroundEdge = atlas(bar, "GameShadow", "BACKGROUND"), atlas(bar, "GameEdge", "OVERLAY")
 		bar.Name, bar.Value = words(bar), words(bar)
-		function row:UpdateIcon() if self.classFilename then row.Icon.Icon:SetAtlas("classicon-" .. self.classFilename) end end
+		-- DamageMeterEntry.lua:43-68, 533-551 and 664-687: the specialization first, then the class, then the spell.
+		function row:UpdateIcon()
+			local class = self.GetSpellID and self.unitClassFilename or not self.GetSpellID and self.classFilename
+			if self.specIconID then row.Icon.Icon:SetTexture(self.specIconID)
+			elseif class and class ~= "" then row.Icon.Icon:SetAtlas("classicon-" .. class)
+			elseif self.GetSpellID then row.Icon.Icon:SetTexture("Spell") end
+		end
 		function row:UpdateBackground() bar.Background:SetAlpha(1); bar.BackgroundEdge:SetAlpha(1) end
 		function row:UpdateStyle()
 			for _, part in ipairs({ bar, bar.Name, bar.Value }) do part:ClearAllPoints() end

@@ -160,7 +160,7 @@ function Look.Picture(picture, frame)
 end
 
 local function paintTile(tile)
-	tile:SetVertexColor(Theme.Color("nightLine"))
+	tile:SetVertexColor(Theme.Color(tile.role))
 end
 
 local rings = {}
@@ -200,11 +200,13 @@ function Look.ResizeItem(button, width)
 	end
 end
 
--- A button that holds an item. plain: the game shows no quality on it.
-function Look.Item(button, plain)
+-- A button that holds an item. plain: the game shows no quality on it. role: of the empty slot, where the
+-- button does not stand in a dark window of the game.
+function Look.Item(button, plain, role)
 	local tile = button:CreateTexture(nil, "BACKGROUND", nil, -1)
 	tile:SetAllPoints(button)
 	tile:SetTexture(Media.IconShape)
+	tile.role = role or "nightLine"
 	Theme.Bind(tile, paintTile)
 	Media.ClipIcon(button.icon, button)
 	Bars.Hover(button)

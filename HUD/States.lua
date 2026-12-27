@@ -102,8 +102,8 @@ end
 -- down: how far below the middle of the edge, for a gap to the castbar above.
 local PERCENT = { width = 40, radius = 8, down = 1 }
 
--- Quiet like the other signs while all is well or the step is hidden. Else filled with the color of the step: as a
--- color of the text it would be too weak in the light theme.
+-- Quiet like the other signs while all is well or the step is hidden. Else filled with the color of the step,
+-- which stands out more than a color of the text.
 local function paintPercent(chip)
 	local loud = chip.step ~= nil and chip.step > 0
 	chip.full:SetShown(loud)

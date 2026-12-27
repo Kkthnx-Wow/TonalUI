@@ -1,5 +1,15 @@
 # Unreleased
 
+- The light theme is gone. With "Dark theme" off, everything is stone grey with light text, closer to the game's own windows.
+- Bags: empty slots of a special bag show the game's own picture for it, tinted in a color of its own: ammunition, soul shards, herbs, enchanting, mining, leather, reagents, keys and more. You see it in our inventory, the game's bags and the bank. In "One grid" a strip in that color runs under the slots, full or empty.
+- Inventory: right-click a bag at the bottom to leave it out of the clean-up or of selling junk. Before, a bag you had once set to be ignored could not be set back while our inventory was on. If every bag is left out, the button says so.
+- Inventory: after a clean-up, items no longer vanish from view while the pointer is on the slots. With a controller they no longer stand under the wrong headings.
+- Inventory: a slot no longer stays faded when its item was freed while the bags were closed.
+- Selling gray items at a merchant stops when one of them is a favorite of yours, and says so.
+- Damage meter, character window and cooldown settings: our class icons also show where the game would show the specialization.
+- Loot: names of rare and epic items are easier to read.
+- Raid: a long name ends before the sign for a missing buff.
+- Quick settings: the corner of the minimap card no longer shows behind the panel.
 - Bank: a new button beside clean-up puts your crafting materials in the bank and fills the stacks there first. Favorites, reagents for spells, tools and explosives stay with you. A right click offers more: deposit what the bank already has, take materials out, or move what you searched for. With a controller the button opens this menu.
 - Inventory: cleaning up your bags seemed to do nothing in the "Categories" view, because the new order only shows in "One grid". A message now says so, with a button to change the view.
 - LayerWeaver wears our look: its window with layers and options, the small bar and the minimap button, with signs of ours. Needs a LayerWeaver newer than 1.0.0. Turn it off under Windows.

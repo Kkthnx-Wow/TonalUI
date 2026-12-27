@@ -545,11 +545,122 @@ test("empty slots of an ammunition bag are tinted, others are not", function()
 	client:loot(1, 2, 2512, 200)
 	env.ToggleBackpack()
 	client:settle()
-	local Slot = T.Inventory.Slot
-	equal(Slot.Kind(button(env, 1, 1)):IsShown(), true)
-	equal(Slot.Kind(button(env, 1, 2)):IsShown(), false)
-	equal(Slot.Kind(button(env, 0, 1)):IsShown(), false)
+	local tile, picture = T.BagKinds.Parts(button(env, 1, 1))
+	equal(tile:IsShown(), true)
+	equal(picture:IsShown(), true)
+	equal(picture.texture, "bags-item-slot-quivers")
+	equal(T.BagKinds.Parts(button(env, 1, 2)):IsShown(), false)
+	equal(T.BagKinds.Parts(button(env, 0, 1)):IsShown(), false)
+	-- A full one has no picture left on it either.
+	client:loot(1, 1, 2512, 200)
+	client:settle()
+	equal(tile:IsShown(), false)
+	equal(picture:IsShown(), false)
 	equal(client.errors[1], nil)
+end)
+
+test("a build of the game without the pictures keeps the colors", function()
+	local client, T, env = login()
+	env.C_Texture.GetAtlasInfo = function() return nil end
+	env.ToggleBackpack()
+	client:settle()
+	local tile, picture = T.BagKinds.Parts(button(env, 1, 1))
+	equal(tile:IsShown(), true)
+	equal(picture, nil)
+	equal(client.errors[1], nil)
+end)
+
+test("each kind of bag has its own color, whatever bits it has", function()
+	local _, T = login()
+	local Of = T.BagKinds.Of
+	equal(Of(1, 0), nil)
+	equal(Of(1, nil), nil)
+	for family, kind in pairs({ [0x1] = "Ammo", [0x2] = "Ammo", [0x4] = "Soul", [0x8] = "Leather", [0x2000000] = "Leather", [0x2000008] = "Leather",
+		[0x20] = "Herb", [0x40] = "Enchant", [0x400] = "Ore", [0x80] = "Other", [0x10000] = "Other" }) do
+		equal((Of(1, family)), kind, ("%x"):format(family))
+	end
+	-- The reagent bag is known by its place.
+	equal((Of(5, 0)), "Reagent")
+	equal((Of(5, nil)), "Reagent")
+	-- So are the keys.
+	equal(select(2, Of(-1, 0)), "keychain")
+end)
+
+test("a slot changes its color and picture with the bag", function()
+	local client, T, env = login()
+	env.ToggleBackpack()
+	client:settle()
+	client:swapBag(1, 6, 0x20)
+	client:settle()
+	local tile, picture = T.BagKinds.Parts(button(env, 1, 1))
+	equal(tile:IsShown(), true)
+	equal(picture.texture, "bags-item-slot-herbBags")
+	local r, g, b = tile:GetVertexColor()
+	local want = { T.Theme.Color("bagHerb") }
+	near(r, want[1], 0.001) near(g, want[2], 0.001) near(b, want[3], 0.001)
+	-- A kind that no one knows, and then a bag for anything.
+	client:swapBag(1, 6, 0x4000)
+	client:settle()
+	equal(tile:IsShown(), true)
+	equal(picture:IsShown(), false)
+	client:swapBag(1, 6, 0)
+	client:settle()
+	equal(tile:IsShown(), false)
+	equal(client.errors[1], nil)
+end)
+
+-- What lies under the slots of a bag, by row.
+local function lanes(client, T, env, bag)
+	local list = {}
+	local holder = T.Inventory.Slot.Holder(bag, env.TonalUIInventory)
+	for _, region in ipairs(client.widgets) do
+		if region.parent == holder and region.role and region:IsShown() then list[#list + 1] = region end
+	end
+	return list
+end
+
+test("in one grid the slots of a special bag have a strip in its color, which steps back in a search", function()
+	local client, T, env = login({ view = "unified", setup = function(c) c.known[4306] = { name = "Silk Cloth", quality = 1 } end })
+	client:loot(0, 1, 4306, 5)
+	env.ToggleBackpack()
+	client:settle()
+	-- 10 in a row: the backpack has 16 slots, so 4 of these 6 end the second row and 2 begin the third.
+	equal(#lanes(client, T, env, 1), 2)
+	local first = lanes(client, T, env, 1)[1]
+	near(first:GetLeft(), button(env, 1, 1):GetLeft(), 0.1)
+	near(first:GetRight(), button(env, 1, 4):GetRight(), 0.1)
+	assert(first:GetTop() < button(env, 1, 1):GetBottom(), "not on the slot")
+	assert(first:GetBottom() > button(env, 1, 5):GetTop(), "not on the next row")
+	local search = T.Inventory.Window.Parts().search.box
+	search:SetText("silk")
+	client:settle()
+	near(first:GetAlpha(), 0.38, 0.001)
+	near(button(env, 1, 1):GetAlpha(), 0.38, 0.001)
+	search:SetText("")
+	client:settle()
+	equal(first:GetAlpha(), 1)
+	equal(button(env, 1, 1):GetAlpha(), 1)
+	equal(#lanes(client, T, env, 0), 0)
+	equal(lanes(client, T, env, 1)[1].role, "bagAmmoEdge")
+	client:swapBag(1, 6, 0)
+	client:settle()
+	equal(#lanes(client, T, env, 1), 0)
+	-- The sections mix the bags, so nothing lies under them.
+	client:swapBag(1, 6, 1)
+	T.Settings.Set("inventory.view", "categories")
+	client:settle()
+	equal(#lanes(client, T, env, 1), 0)
+	equal(client.errors[1], nil)
+end)
+
+test("the free slots of the reagent bag count apart, whatever the game says of it", function()
+	local client, T, env = login()
+	env.ToggleBackpack()
+	client:swapBag(5, 6, 0)
+	client:settle()
+	local _, free = T.Inventory.Rules.Sections({ 0, 1, 5 })
+	equal(#free, 3)
+	equal(free[3].count, 6)
 end)
 
 test("the number of slots per row is a setting and changes at once", function()
@@ -1056,4 +1167,84 @@ test("cleaning up in the view by kind says where its order shows", function()
 	equal(client.sorts, 2)
 	equal(pcall(client.button, client, "Show one grid"), false)
 	equal(client.errors[1], nil)
+end)
+
+test("after a clean-up everything is shown, also with the pointer on the slots", function()
+	local client, T, env = stocked()
+	-- Holes between the items, so the sort fills slots that have no button on the screen.
+	for slot = 1, 5 do client.held[0][slot + 10], client.held[0][slot] = client.held[0][slot], nil end
+	client:event("BAG_UPDATE", 0)
+	client:event("BAG_UPDATE_DELAYED")
+	client:settle()
+	client.sortLate = true
+	local function shown()
+		local n = 0
+		for slot = 1, client.held[0].size do
+			local b = button(env, 0, slot)
+			if client.held[0][slot] and b and b:IsShown() then n = n + 1 end
+		end
+		return n
+	end
+	local before = shown()
+	assert(before > 0)
+	local grid = button(env, 0, 1):GetParent():GetParent()
+	for _, w in ipairs(client.widgets) do if w.IsMouseOver then w.IsMouseOver = function() return true end end end
+	assert(grid)
+	local parts = T.Inventory.Window.Parts()
+	parts.sort.scripts.OnClick(parts.sort)
+	client:update(0.2)
+	client:update(1 / 60)
+	equal(shown(), before)
+end)
+
+test("a right click on a bag sets what the clean-up and the merchant leave out", function()
+	local client, T, env = stocked()
+	local boxes = {}
+	env.MenuUtil = { CreateContextMenu = function(_, build)
+		build(nil, { CreateTitle = function() end, CreateCheckbox = function(_, words, get, set) boxes[words] = { get = get, set = set } end })
+	end }
+	local parts = T.Inventory.Window.Parts()
+	for index, bag in ipairs({ 0, 1 }) do
+		local b = parts.bags[index]
+		equal(b.bag, bag)
+		b.scripts.OnClick(b, "LeftButton")
+		equal(next(boxes), nil, "a left click opens nothing")
+		b.scripts.OnClick(b, "RightButton")
+		for _, words in ipairs({ "Cleanup", "Sell Junk" }) do
+			equal(boxes[words].get(), false)
+			boxes[words].set()
+			equal(boxes[words].get(), true)
+		end
+		boxes = {}
+	end
+	equal(client.bagFlags["1:1"], true)
+	equal(client.bagFlags["1:64"], true)
+	equal(client.bagFlags.sort, true)
+	equal(client.errors[1], nil)
+end)
+
+test("with every bag left out, the clean-up says so", function()
+	local client, T = stocked()
+	client.bagFlags.sort = true
+	for bag = 1, 4 do client.bagFlags[bag .. ":1"] = true end
+	local parts = T.Inventory.Window.Parts()
+	parts.sort.scripts.OnClick(parts.sort)
+	client:update(1 / 60)
+	local found = false
+	for _, w in ipairs(client.widgets) do
+		if w.kind == "FontString" and w:IsVisible() and tostring(w.text):find("^Every bag is left out") then found = true end
+	end
+	equal(found, true)
+end)
+
+test("a lock that ends while the bags are closed is not kept", function()
+	local client, T = stocked()
+	local Store = T.Inventory.Store
+	client:lock(0, 1, true)
+	equal(Store.Record(0, 1).locked, true)
+	Store.Want(false)
+	client:lock(0, 1, false)
+	Store.Want(true)
+	Store.Flush()
+	equal(Store.Record(0, 1).locked, false)
 end)

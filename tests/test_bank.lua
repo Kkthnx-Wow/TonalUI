@@ -188,3 +188,21 @@ test("nothing of ours is written into the game's slots, panel or window", functi
 		end
 	end
 end)
+
+test("empty slots of a special bag have its color and picture, slots with an item do not", function()
+	local client, T, env = start()
+	-- The bank asks for the bag of the tab, and ours keeps the function it found at the start.
+	local Of = T.BagKinds.Of
+	T.BagKinds.Of = function(bag) return Of(bag, 0x20) end
+	client.bank.items = { { icon = "Icon1" }, { icon = "Icon2" } }
+	client:openBank()
+	client:fillBank()
+	local empty, full = 0, 0
+	for _, b in ipairs(slots(env)) do
+		local tile, mark = T.BagKinds.Parts(b)
+		equal(tile:IsShown(), b.itemInfo == nil)
+		if b.itemInfo then full = full + 1 else empty = empty + 1; equal(mark.texture, "bags-item-slot-herbBags") end
+	end
+	assert(empty > 0 and full > 0)
+	noErrors(client)
+end)

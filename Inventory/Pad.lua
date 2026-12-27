@@ -22,7 +22,7 @@
 
 local _, T = ...
 
-local L, HUD, Bars, Look, Media, Theme, dp = T.L, T.HUD, T.Bars, T.Look, T.Media, T.Theme, T.dp
+local L, HUD, Bars, Look, Media, dp = T.L, T.HUD, T.Bars, T.Look, T.Media, T.dp
 local ipairs, pairs, next, type, wipe, max, min, floor, ceil = ipairs, pairs, next, type, wipe, math.max, math.min, math.floor, math.ceil
 local CreateFrame, hooksecurefunc, InCombatLockdown, issecretvalue = CreateFrame, hooksecurefunc, InCombatLockdown, issecretvalue
 
@@ -90,20 +90,19 @@ end
 -- One slot stands for all free ones of a kind of bag. It keeps its place as long as it is free.
 -- The free slots of the keyring are left out: only keys go there.
 local function countFree()
-	local kinds = {} -- family -> the free slots of its bags
+	local kinds = {} -- Store.Group -> the free slots of its bags
 	-- Where an item was used up in a fight, the pointer still stands on the button.
 	local chosen = SmartNavigation:GetCurrentButton()
 	wipe(free)
 	for _, bag in ipairs(bags) do
-		local size, family = Store.Size(bag)
-		family = family or 0
+		local size, group = Store.Size(bag), Store.Group(bag)
 		for slot = 1, bag ~= Store.KEYRING and size or 0 do
 			local record = Store.Record(bag, slot)
 			if not record.link and buttonOf(record) then
-				local kind = kinds[family]
+				local kind = kinds[group]
 				if not kind then
 					kind = { count = 0 }
-					kinds[family] = kind
+					kinds[group] = kind
 				end
 				kind.count = kind.count + 1
 				-- In the grid a gap may stand for them, or there would be two empty slots.
@@ -396,7 +395,7 @@ end
 -- ---------------------------------------------------------------------------
 
 -- Button -> its parts, made when first needed. Textures and texts only, so also in a fight.
-local numbers, discs, glyphs, tints = {}, {}, {}, {}
+local numbers, discs, glyphs = {}, {}, {}
 
 local function numberOn(button)
 	local text = numbers[button]
@@ -421,22 +420,6 @@ local function markOn(button)
 	return glyphs[button]
 end
 
-local function paintTint(texture)
-	texture:SetVertexColor(Theme.Color("tertiaryContainer"))
-end
-
-local function tintOn(button)
-	local tint = tints[button]
-	if not tint then
-		tint = button:CreateTexture(nil, "BACKGROUND", nil, 0)
-		tint:SetAllPoints(button)
-		tint:SetTexture(Media.IconShape)
-		Theme.Bind(tint, paintTint)
-		tints[button] = tint
-	end
-	return tint
-end
-
 local function hide(part)
 	if part then
 		part:Hide()
@@ -448,8 +431,7 @@ local function drawSigns()
 		return
 	end
 	for _, button in ipairs(window.Items) do
-		local bag = button:GetBagID()
-		local record = Store.Record(bag, button:GetID())
+		local record = Store.Record(button:GetBagID(), button:GetID())
 		hide(numbers[button])
 		local mark = record and Rules.Mark(record)
 		if mark then
@@ -460,12 +442,6 @@ local function drawSigns()
 		else
 			hide(glyphs[button])
 			hide(discs[button])
-		end
-		-- A slot of a bag for one kind of thing, as with the mouse.
-		if record and not record.link and (select(2, Store.Size(bag)) or 0) ~= 0 then
-			tintOn(button):Show()
-		else
-			hide(tints[button])
 		end
 	end
 	for _, kind in ipairs(free) do
@@ -580,7 +556,7 @@ local function steppedBack()
 		wipe(bags)
 		wipe(free)
 		hideHeadings(1)
-		for _, parts in ipairs({ numbers, discs, glyphs, tints }) do
+		for _, parts in ipairs({ numbers, discs, glyphs }) do
 			for _, part in pairs(parts) do
 				part:Hide()
 			end
@@ -682,7 +658,14 @@ local function follow()
 	T.Bags.Place()
 end
 
+local orderAnew -- below
+
 local function changed(records)
+	-- After a clean-up items trade places, and each stands under the heading of the one before it.
+	if plan and #records > 0 and Store.Sorting() then
+		orderAnew()
+		return
+	end
 	for _, record in ipairs(records) do
 		if held[record] ~= nil and held[record] ~= (record.key ~= nil) then
 			stale = true
@@ -704,7 +687,7 @@ end
 
 -- The whole order anew while the bags are open. One grid instead of sections keeps the free way of the
 -- d-pad until the next opening: in the game's grid only the jump that freeWalk took leads to the portrait.
-local function orderAnew()
+function orderAnew()
 	if not (window:IsVisible() and next(slots)) then
 		return
 	end

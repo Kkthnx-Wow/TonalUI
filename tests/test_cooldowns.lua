@@ -147,6 +147,16 @@ test("the drawing of an empty slot is whole, an icon loses its edge", function()
 	near(slot.Icon.l, 0, 0.001, "empty again"); near(slot.Icon.r, 1, 0.001, "empty again")
 end)
 
+test("the window shows our icon of your class, also after the game sets its own again", function()
+	local client = start()
+	local w = client:cooldownSettings("spells")
+	local portrait = w.PortraitContainer.portrait
+	assert(portrait.texture:find("Classes\\MAGE-", 1, true), portrait.texture)
+	w:SetPortraitToSpecIcon()
+	assert(portrait.texture:find("Classes\\MAGE-", 1, true), portrait.texture)
+	noErrors(client)
+end)
+
 test("the alert windows leave room for the tabs", function()
 	local client, _, env = start()
 	local w = client:cooldownSettings("spells")

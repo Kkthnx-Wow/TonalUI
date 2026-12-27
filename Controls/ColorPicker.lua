@@ -24,7 +24,7 @@ local TURN = 10
 -- A swatch shows the main color the theme would get, not the raw class color.
 local function paintSwatch(self)
 	local color = self.color
-	self:SetVertexColor(Theme.Primary(color.r, color.g, color.b, T.Settings.Get("theme.dark")))
+	self:SetVertexColor(Theme.Primary(color.r, color.g, color.b))
 end
 
 local function arrangeSwatches(self, width)

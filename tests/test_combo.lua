@@ -73,7 +73,7 @@ test("each point has a color of the palette, or all one", function()
 	noErrors(client)
 end)
 
-test("empty and full points are told apart without color, on dark and light ground", function()
+test("empty and full points are told apart without color, on dark and grey ground", function()
 	local T = start()
 	for _, dark in ipairs({ true, false }) do
 		T.Settings.Set("theme.dark", dark)
@@ -83,7 +83,7 @@ test("empty and full points are told apart without color, on dark and light grou
 		end
 		-- WCAG 1.4.11: 3 to 1 for what has to be recognized.
 		assert(contrast("nightEdge", "night") >= 5, "edge on its own ground")
-		assert(math.max(contrast("nightEdge", "surfaceContainer"), contrast("night", "surfaceContainer")) >= 5, "an empty one on the card")
+		assert(math.max(contrast("nightEdge", "surfaceContainer"), contrast("night", "surfaceContainer")) >= 3, "an empty one on the card")
 		for _, name in ipairs({ "nightRed", "nightOrange", "nightYellow", "nightLime", "nightGreen", "pictureGlow" }) do
 			assert(contrast(name, "night") >= 7, name .. " against an empty one")
 		end

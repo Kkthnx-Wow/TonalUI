@@ -778,6 +778,17 @@ test("quick settings open and close with a click, in combat too", function()
 	end
 end)
 
+test("the card of the map does not look out behind the quick settings", function()
+	local T, client, env = start()
+	local card
+	for _, w in ipairs(client.widgets) do if w.square and w.round then card = w end end
+	client:click(env.TonalUIQuickToggle)
+	equal(card.square:GetAlpha(), 0)
+	client:click(env.TonalUIQuickToggle)
+	equal(card.square:GetAlpha(), 1)
+	noErrors(client)
+end)
+
 test("the menu presses the game's buttons in the game's order and closes", function()
 	local _, client, env = start()
 	client.combat = true

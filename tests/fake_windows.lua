@@ -245,6 +245,11 @@ return function(Fake, client, env, options)
 	window.RightPaneToggleButton:SetFrameLevel(510)
 	method(window, "UpdateRightPaneToggleButton", function(self) self.RightPaneToggleButton:GetNormalTexture():SetTexture("arrow") end)
 	local TITLES = { PaperDollFrame = "Tester Realm", ReputationFrame = "Reputation", SkillsFrame = "Skills", PVPRankFrame = "PvP", TokenFrame = "Currency", StatisticsFrame = "Statistics" }
+	-- CharacterFrame.lua:232-240: the specialization with the gear, else the face.
+	method(window, "UpdatePortrait", function(self)
+		local portrait = self.PortraitContainer.portrait
+		if self.activeSubframe == "PaperDollFrame" then portrait:SetTexCoord(0, 1, 0, 1); portrait:SetTexture("Specialization") else portrait:SetTexture("Face") end
+	end)
 	method(window, "UpdateTitle", function(self) self.TitleContainer.TitleText:SetText(TITLES[self.activeSubframe] or ""); self.TitleContainer.TitleText:SetTextColor(unpack(GOLD)) end)
 	function client:collapse(on)
 		window.RightPaneHost:SetShown(not on)
@@ -305,7 +310,7 @@ return function(Fake, client, env, options)
 	env.UnitRace = function(u) assert(u, "no unit"); if client.races[u] then return "a race", client.races[u], 1 end end
 	env.C_Texture = env.C_Texture or {}
 	local info = env.C_Texture.GetAtlasInfo
-	env.C_Texture.GetAtlasInfo = function(name) if name:find("^transmog%-background") then return not name:find("murloc") and { width = 294, height = 494 } or nil end return info and info(name) end
+	env.C_Texture.GetAtlasInfo = function(name) if name:find("^bags%-item%-slot%-") then return { file = name, width = 64, height = 64, leftTexCoord = 0, rightTexCoord = 0.5, topTexCoord = 0, bottomTexCoord = 0.5 } end if name:find("^transmog%-background") then return not name:find("murloc") and { width = 294, height = 494 } or nil end return info and info(name) end
 	env.SetPaperDollBackground = function(model, u) model.BackgroundTopLeft:SetTexture("room1"); model.BackgroundOverlay:SetAlpha(0.85) end
 	function client:room() env.SetPaperDollBackground(scene, "player") end
 	scene.ControlFrame = child(scene, nil, nil, 120, 32)
@@ -711,6 +716,7 @@ return function(Fake, client, env, options)
 		sides:SetShown(name == "PaperDollFrame")
 		env.CharacterStatsPaneScrollBox:SetShown(name == "PaperDollFrame")
 		doll.TitleManagerPane:Hide(); doll.EquipmentManagerPane:Hide()
+		window:UpdatePortrait()
 		window:UpdateTitle()
 	end
 

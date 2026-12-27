@@ -138,8 +138,7 @@ end
 function Rules.Sections(bags)
 	local filed, free, kinds = {}, {}, {}
 	for _, bag in ipairs(bags) do
-		local size, family = Store.Size(bag)
-		family = family or 0
+		local size, group = Store.Size(bag), Store.Group(bag)
 		for slot = 1, size or 0 do
 			local record = Store.Record(bag, slot)
 			if record.key then
@@ -147,12 +146,12 @@ function Rules.Sections(bags)
 				filed[id] = filed[id] or {}
 				filed[id][#filed[id] + 1] = record
 			elseif bag ~= Store.KEYRING and not record.link then
-				local kind = kinds[family]
+				local kind = kinds[group]
 				if kind then
 					kind.count = kind.count + 1
 				else
 					kind = { record = record, count = 1 }
-					kinds[family] = kind
+					kinds[group] = kind
 					free[#free + 1] = kind
 				end
 			end

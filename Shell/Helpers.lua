@@ -38,13 +38,29 @@ local function repair()
 	say(L["Repaired for %s"]:format(C_CurrencyInfo.GetCoinTextureString(cost)))
 end
 
+-- The game sells every gray item or none, so one with our star keeps them all.
+local function favoriteJunk()
+	local Store, Rules = T.Inventory.Store, T.Inventory.Rules
+	for bag = 0, NUM_BAG_SLOTS do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) do
+			local info = C_Container.GetContainerItemInfo(bag, slot)
+			if info and info.quality == Enum.ItemQuality.Poor and Rules.Mark({ key = Store.Key(info.hyperlink) }) == "favorite" then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- The game's own "sell all junk", which also keeps what its bag filters protect.
 local function sellJunk()
 	if not Get("auto.junk") or not C_MerchantFrame.IsSellAllJunkEnabled() then
 		return
 	end
 	local count = C_MerchantFrame.GetNumJunkItems()
-	if count > 0 then
+	if count > 0 and favoriteJunk() then
+		say(L["Gray items not sold: one of them is a favorite"])
+	elseif count > 0 then
 		C_MerchantFrame.SellAllJunkItems()
 		say(L["Gray items sold: %d"]:format(count))
 	end

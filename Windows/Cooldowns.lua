@@ -292,6 +292,8 @@ end
 local function dressSettings(window)
 	T.SafeCall(dressWindow, window)
 	T.SafeCall(dressTabs, window)
+	T.Roles.OwnPortrait(window)
+	hooksecurefunc(window, "SetPortraitToSpecIcon", T.Roles.OwnPortrait)
 	local function refresh()
 		for group in window.categoryPool:EnumerateActive() do
 			refreshGroup(group)

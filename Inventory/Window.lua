@@ -41,6 +41,8 @@ local RADIUS, PAD = 16, 16
 local TOP, EDGE, SEARCH_HEIGHT, BAG, ROW = 64, 4, 56, 32, 12
 -- Capacity: a linear progress indicator 4 high, the count in labelMedium beside it.
 local THICK = 4
+-- How high the strip under the slots of a bag for one kind of thing is.
+local STRIP = 2
 -- A currency: labelLarge is 20 high (line height token), its icon 16 as the coins beside it, 4
 -- between the two and 16 to the next one (the 4 dp grid; no token, UNCONFIRMED).
 -- A section: its heading titleSmall, 20 high (line height token), 4 above its slots; 16 to the next
@@ -56,7 +58,8 @@ local search, money, count, capacity, sort, close, view, others
 local grid               -- the place of the slots, with the headings on it
 local headings = {}      -- made when first needed
 local filed = {}         -- record -> what it was when the sections were laid out
-local tiles = {}         -- button -> the family of bags whose free slots it stands for
+local tiles = {}         -- button -> Store.Group of the bags whose free slots it stands for
+local lanes = {}         -- bag -> what its slots lie on, one for each row
 local placed = {}        -- button -> true for the slots the last layout shows
 local waiting            -- the ticker that waits for the pointer to leave the slots
 local nothing            -- the line that stands in for the slots when the search finds nothing
@@ -134,8 +137,8 @@ local function focus(bag)
 		Slot.Holder(other, frame):SetAlpha((bag == nil or bag == other) and 1 or Controls.DisabledContent)
 	end
 	-- The slot for all free ones belongs to one bag, but stands for others of its kind too.
-	local family = bag and (select(2, Store.Size(bag)) or 0)
-	for button, kind in pairs(tiles) do button:SetIgnoreParentAlpha(kind == family) end
+	local group = bag and Store.Group(bag)
+	for button, kind in pairs(tiles) do button:SetIgnoreParentAlpha(kind == group) end
 end
 
 local function drawBags()
@@ -146,6 +149,10 @@ local function drawBags()
 		button.picture:SetShown(texture and true or false)
 		button.glyph:SetShown(not texture)
 		button.picture:SetDesaturated(slot and IsInventoryItemLocked(slot) or false)
+		-- In the color its slots have in the grid.
+		local kind = texture and Store.Kind(button.bag)
+		button.ring:SetShown(kind and true or false)
+		if kind then Controls.Paint(button.ring, "bag" .. kind .. "Edge") end
 	end
 end
 
@@ -191,7 +198,7 @@ local function makeNothing()
 	nothing = CreateFrame("Frame", nil, frame)
 	nothing:Hide()
 	nothing.label = Controls.Label(nothing, "bodyMedium", "onSurfaceVariant", L["Nothing in your bags matches"])
-	nothing.button = Controls.Button(nothing, "text", L["Clear"], function()
+	nothing.button = Controls.Button(nothing, "text", L["Clear search"], function()
 		search.box:SetText("")
 		search.box:ClearFocus()
 	end)
@@ -305,13 +312,64 @@ local function put(record, bag, slot, x, y, stands)
 	if record then Slot.Draw(button, record) end
 end
 
+local function paintLane(lane)
+	lane:SetVertexColor(Theme.Color(lane.role))
+end
+
+-- A strip under the slots of a bag for one kind of thing, so full ones show it too. Anything around
+-- them would look like the quality of the item. x, y: of the first slot. It hangs on the holder of the
+-- bag, and so dims and hides with the slots.
+local function putLane(bag, kind, row, x, y, wide)
+	local rows = lanes[bag]
+	if not rows then
+		rows = {}
+		lanes[bag] = rows
+	end
+	local lane = rows[row]
+	if not lane then
+		lane = Slot.Holder(bag, frame):CreateTexture(nil, "BACKGROUND")
+		lane:SetTexture("Interface\\Buttons\\WHITE8X8")
+		lane.role = "bagOtherEdge"
+		Theme.Bind(lane, paintLane)
+		rows[row] = lane
+	end
+	lane:ClearAllPoints()
+	lane:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(y + dp(Slot.SIZE) + dp(1)))
+	lane:SetSize(wide, dp(STRIP))
+	lane:SetAlpha(search.box:GetText() ~= "" and Controls.DisabledContent or 1)
+	lane.role = "bag" .. kind .. "Edge"
+	paintLane(lane)
+	lane:Show()
+end
+
+local function dimLanes(on)
+	for _, rows in pairs(lanes) do
+		for _, lane in ipairs(rows) do lane:SetAlpha(on and Controls.DisabledContent or 1) end
+	end
+end
+
+local function hideLanes()
+	for _, rows in pairs(lanes) do
+		for _, lane in ipairs(rows) do lane:Hide() end
+	end
+end
+
 -- Every slot, bag after bag.
 local function putGrid(list, columns, step, pad, top)
 	local i = 0
 	for _, bag in ipairs(list) do
-		for slot = 1, Store.Size(bag) or 0 do
+		local kind, first, size = Store.Kind(bag), i, Store.Size(bag) or 0
+		for slot = 1, size do
 			put(Store.Record(bag, slot), bag, slot, pad + i % columns * step, top + floor(i / columns) * step)
 			i = i + 1
+		end
+		local row = 0
+		while kind and first < i do
+			local column = first % columns
+			local count = min(columns - column, i - first)
+			row = row + 1
+			putLane(bag, kind, row, pad + column * step, top + floor(first / columns) * step, count * step - dp(Slot.GAP))
+			first = first + count
 		end
 	end
 end
@@ -381,7 +439,7 @@ local function putSections(list, groups, columns, step, pad, top)
 			put(record, record.bag, record.slot, pad + group.x + (i - 1) % columns * step, top + group.y + head + floor((i - 1) / columns) * step, group.free and thing.count or nil)
 			if group.free then
 				local button = Slot.Buttons(record.bag)[record.slot]
-				if button then tiles[button] = select(2, Store.Size(record.bag)) or 0 end
+				if button then tiles[button] = Store.Group(record.bag) end
 			end
 		end
 	end
@@ -403,9 +461,10 @@ end
 -- For what changes by itself, such as an item, a currency or the end of a fight: lays everything
 -- out again, but not under the pointer: a used up item would let the next one
 -- slip under it, and the next click would use or sell that. Until then the slots stay in place.
+-- Not after a clean-up: that moves items into slots that are not shown, so they would be gone from view.
 local function reorder()
 	if not frame:IsVisible() then return end
-	if not grid:IsMouseOver() then
+	if not grid:IsMouseOver() or Store.Sorting() then
 		Window.Layout()
 	elseif not waiting then
 		waiting = C_Timer.NewTicker(WAIT, function()
@@ -421,6 +480,7 @@ function Window.Layout()
 	wipe(placed)
 	for button in pairs(tiles) do button:SetIgnoreParentAlpha(false) end
 	wipe(tiles)
+	hideLanes()
 	-- The step in whole pixels, so every gap is the same.
 	local gap, pad = dp(Slot.GAP), dp(PAD)
 	local step = dp(Slot.SIZE) + gap
@@ -651,6 +711,44 @@ local function onEvent(self, event, slot, inBag)
 	end
 end
 
+-- What the menu of the game's bag windows holds for one bag (ContainerFrame.lua:665-720). Those windows stay
+-- hidden, so a bag that was once set to be ignored could not be set back.
+local function bagFlags(bag)
+	local Flags = Enum.BagSlotFlags
+	local function get(flag, backpack)
+		return function()
+			if bag == 0 then return C_Container[backpack]() end
+			return C_Container.GetBagSlotFlag(bag, flag)
+		end
+	end
+	local sort, junk = get(Flags.DisableAutoSort, "GetBackpackAutosortDisabled"), get(Flags.ExcludeJunkSell, "GetBackpackSellJunkDisabled")
+	return sort, junk, function()
+		local value = not sort()
+		if bag == 0 then C_Container.SetBackpackAutosortDisabled(value) else C_Container.SetBagSlotFlag(bag, Flags.DisableAutoSort, value) end
+	end, function()
+		local value = not junk()
+		if bag == 0 then C_Container.SetBackpackSellJunkDisabled(value) else C_Container.SetBagSlotFlag(bag, Flags.ExcludeJunkSell, value) end
+	end
+end
+
+local function openBagMenu(button)
+	GameTooltip:Hide()
+	local sort, junk, setSort, setJunk = bagFlags(button.bag)
+	MenuUtil.CreateContextMenu(button, function(_, root)
+		root:CreateTitle(BAG_FILTER_IGNORE)
+		root:CreateCheckbox(BAG_FILTER_CLEANUP, sort, setSort)
+		root:CreateCheckbox(SELL_ALL_JUNK_ITEMS_EXCLUDE_FLAG, junk, setJunk)
+	end)
+end
+
+-- Whether the clean-up leaves out every bag the player has.
+local function allIgnored()
+	for bag = 0, NUM_BAG_SLOTS do
+		if C_Container.GetContainerNumSlots(bag) > 0 and not bagFlags(bag)() then return false end
+	end
+	return true
+end
+
 -- One of the bags under the grid. Like the game's bag buttons (MainMenuBarBagButtons.lua:70-95):
 -- an item let go on it is put in or equipped, dragging it picks the bag up.
 local function bagButton(bag)
@@ -665,12 +763,17 @@ local function bagButton(bag)
 	-- An empty place for a bag shows "add", so it does not read as a second backpack.
 	button.glyph = Controls.Glyph(button, bag == 0 and "backpack" or "add", 20, "onSurfaceVariant", bag == 0)
 	button.glyph:SetPoint("CENTER")
+	button.ring = Controls.Outline(button, "bagOtherEdge", 4, 2)
+	button.ring:SetDrawLayer("OVERLAY")
 	Controls.Interactive(button, 4, "onSurface")
 	button:RegisterForDrag("LeftButton")
-	button:SetScript("OnClick", function(self)
+	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	button:SetScript("OnClick", function(self, mouse)
 		local slot = equipped(self.bag)
 		if CursorHasItem() then
 			if slot then PutItemInBag(slot) else PutItemInBackpack() end
+		elseif mouse == "RightButton" and C_Container.GetContainerNumSlots(self.bag) > 0 then
+			openBagMenu(self)
 		end
 	end)
 	button:SetScript("OnDragStart", function(self)
@@ -691,6 +794,7 @@ local function bagButton(bag)
 		elseif not (slot and GameTooltip:SetInventoryItem("player", slot)) then
 			GameTooltip_SetTitle(GameTooltip, EQUIP_CONTAINER or L["Bags"])
 		end
+		if C_Container.GetContainerNumSlots(self.bag) > 0 then GameTooltip:AddLine(L["Right-click for more"], 1, 1, 1, true) end
 		GameTooltip:Show()
 	end)
 	button:HookScript("OnLeave", function()
@@ -712,7 +816,9 @@ local function sortBags()
 	PlaySound(SOUNDKIT.UI_BAG_SORTING_01)
 	C_Container.SortBags()
 	-- By kind, the slots of the bags are not seen, so the button seemed to do nothing (reported 2026-12-26).
-	if byKind() then
+	if allIgnored() then
+		Controls.Snack(L["Every bag is left out of the clean-up. Right-click a bag at the bottom to change that."], { window = frame })
+	elseif byKind() then
 		Controls.Snack(L["The bags are cleaned up. Here items always stand by kind."], {
 			window = frame, action = L["Show one grid"],
 			onAction = function() T.Settings.Set("inventory.view", "unified") end,
@@ -736,6 +842,8 @@ local function makeTop()
 	sort:SetFrameLevel(handle:GetFrameLevel() + 2)
 	search = Controls.Search(frame, SEARCH, function(text)
 		C_Container.SetItemSearch(text)
+		Slot.Search(text ~= "")
+		dimLanes(text ~= "")
 		if frame:IsShown() then
 			-- Read at once, or slots that come back are still dimmed for a frame.
 			Store.Flush()

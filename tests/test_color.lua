@@ -14,12 +14,13 @@ test("every role matches Google's library", function()
 	local worst = 0
 	for _, want in ipairs(require("reference_colors")) do
 		local r, g, b = T.Color.FromHex(want.seed)
+		-- Our other theme is grey and has no reference.
 		local hue, chroma, tone = T.Color.ToHCT(r, g, b)
 		near(tone, want.tone, 0.01, want.seed .. " tone")
 		near(chroma, want.chroma, 0.01, want.seed .. " chroma")
 		if want.chroma > 0.5 then near(hue, want.hue, 0.05, want.seed .. " hue") end
 		local colors = T.Theme.Build(r, g, b, want.dark)
-		for role, color in pairs(colors) do
+		for role, color in pairs(want.dark and colors or {}) do
 			if want[role] then
 				local x, y, z = T.Color.FromHex(want[role])
 				local off = math.max(math.abs(color[1] - x), math.abs(color[2] - y), math.abs(color[3] - z)) * 255
@@ -27,7 +28,7 @@ test("every role matches Google's library", function()
 				if off > 2 then
 					error(("%s %s %s: %s, expected %s"):format(want.seed, want.dark and "dark" or "light", role, T.Color.ToHex(unpack(color)), want[role]))
 				end
-			elseif role ~= "scrim" and role ~= "shadow" and role ~= "danger" and role ~= "onScrim" and not role:find("^picture") and not role:find("[nN]ight") then
+			elseif role ~= "scrim" and role ~= "shadow" and role ~= "danger" and role ~= "onScrim" and not role:find("^picture") and not role:find("[nN]ight") and not role:find("^bag") then
 				error("no reference for " .. role)
 			end
 		end
@@ -52,6 +53,22 @@ test("text can be read on its surface", function()
 			local contrast = T.Color.Contrast(a[1], a[2], a[3], c[1], c[2], c[3])
 			if contrast < 4.5 then error(want.seed .. " " .. pair[1] .. " on " .. pair[2] .. ": " .. contrast) end
 		end
+	end
+end)
+
+test("the grey theme is grey, with light words and a deeper slot", function()
+	local T = start()
+	for _, want in ipairs(require("reference_colors")) do
+		local r, g, b = T.Color.FromHex(want.seed)
+		local colors = T.Theme.Build(r, g, b, false)
+		local function tone(role) return select(3, T.Color.ToHCT(unpack(colors[role]))) end
+		for _, role in ipairs({ "surface", "surfaceContainerLow", "surfaceContainer", "surfaceContainerHigh", "surfaceContainerHighest" }) do
+			local red, green, blue = unpack(colors[role])
+			assert(math.max(red, green, blue) - math.min(red, green, blue) < 0.05, role .. " has a color with " .. want.seed)
+			assert(tone(role) < 40, role .. " is too light")
+		end
+		assert(tone("onSurface") > 80)
+		assert(tone("pictureSlot") < tone("surfaceContainerLow"))
 	end
 end)
 
@@ -136,6 +153,44 @@ test("red, blue and yellow of the controller look like that", function()
 	equal(select(3, hct("nightBlue")) <= 70.1, true)
 	near(hct("nightRed"), 25, 1)
 	near(hct("nightYellow"), 90, 5)
+end)
+
+local BAGS = { "Ammo", "Herb", "Reagent", "Enchant", "Soul", "Leather", "Ore", "Other" }
+
+test("the colors of bags are the same with every seed and stay apart", function()
+	local T = start()
+	for _, dark in ipairs({ true, false }) do
+		local first = T.Theme.Build(0, 0, 1, dark)
+		for _, seed in ipairs(seeds(T)) do
+			local colors = T.Theme.Build(seed[1], seed[2], seed[3], dark)
+			for _, kind in ipairs(BAGS) do
+				for i = 1, 3 do equal(colors["bag" .. kind][i], first["bag" .. kind][i], kind) end
+			end
+		end
+		for i = 1, #BAGS - 1 do
+			for j = i + 1, #BAGS do
+				local far = apart(first["bag" .. BAGS[i]], first["bag" .. BAGS[j]])
+				assert(far >= 18, BAGS[i] .. " and " .. BAGS[j] .. (dark and " dark " or " grey ") .. far)
+				far = apart(first["bag" .. BAGS[i] .. "Edge"], first["bag" .. BAGS[j] .. "Edge"])
+				assert(far >= 20, BAGS[i] .. " and " .. BAGS[j] .. " strip" .. (dark and " dark " or " grey ") .. far)
+			end
+		end
+	end
+end)
+
+test("the strip of a special bag is clear on the card, and red text on every card", function()
+	local T = start()
+	for _, seed in ipairs(seeds(T)) do
+		for _, dark in ipairs({ true, false }) do
+			local colors = T.Theme.Build(seed[1], seed[2], seed[3], dark)
+			for _, kind in ipairs(BAGS) do
+				local edge = colors["bag" .. kind .. "Edge"]
+				assert(T.Color.Contrast(edge[1], edge[2], edge[3], unpack(colors.surfaceContainerLow)) >= 3, kind)
+			end
+			local red = colors.danger
+			assert(T.Color.Contrast(red[1], red[2], red[3], unpack(colors.surfaceContainer)) >= 4.5, "danger")
+		end
+	end
 end)
 
 -- Combo points: HUD/Resources.lua.

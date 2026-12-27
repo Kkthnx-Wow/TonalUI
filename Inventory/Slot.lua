@@ -29,6 +29,7 @@
 local _, T = ...
 
 local Look, Controls, Media, Size, Theme, dp = T.Look, T.Controls, T.Media, T.Size, T.Theme, T.dp
+local Kinds = T.BagKinds
 local pairs, CreateFrame, InCombatLockdown = pairs, CreateFrame, InCombatLockdown
 
 local Inventory = T.Inventory
@@ -83,23 +84,10 @@ local function paintLayer(texture)
 	texture:SetVertexColor(Theme.Color("onSurface"))
 end
 
--- An empty slot of a bag for one kind of thing (ammunition, herbs, soul shards) is tinted, so
--- the player sees where those slots are.
-local kinds = setmetatable({}, { __mode = "k" })
-
-local function paintKind(tile)
-	tile:SetVertexColor(Theme.Color("tertiaryContainer"))
-end
-
 local function dress(button)
 	button:SetSize(dp(Slot.SIZE), dp(Slot.SIZE))
-	Look.Item(button)
-	local kind = button:CreateTexture(nil, "BACKGROUND", nil, 0)
-	kind:SetAllPoints(button)
-	kind:SetTexture(Media.IconShape)
-	kind:Hide()
-	Theme.Bind(kind, paintKind)
-	kinds[button] = kind
+	Look.Item(button, false, "pictureSlot")
+	Kinds.Dress(button)
 	-- The shared look has the action bars' layers (0.10 and 0.24, Bars/Button.lua); a slot is
 	-- a plain control, so it has Material's.
 	local light, press = button:GetHighlightTexture(), button:GetPushedTexture()
@@ -168,7 +156,7 @@ local function make(bag, slot)
 end
 
 -- A slot that only shows a record, for the gallery. It takes no mouse, so it never acts on a
--- bag. record: as the store makes them, with bag and slot of none.
+-- bag. record: as the store makes them, with bag and slot of none. sampleBag, family: of the bag an empty one would lie in.
 function Slot.Sample(parent, record)
 	-- A holder of ours takes what the layout writes, so nothing is written into the button.
 	local holder = CreateFrame("Frame", nil, parent)
@@ -196,11 +184,6 @@ function Slot.Buttons(bag)
 	return buttons[bag] or {}
 end
 
--- For the tests: the tint of a slot in a bag for one kind of thing.
-function Slot.Kind(button)
-	return kinds[button]
-end
-
 function Slot.Record(button)
 	return shown[button]
 end
@@ -210,6 +193,17 @@ function Slot.Stand(button, count)
 	free[button] = count
 end
 
+local searching = false
+
+-- Whether the player searches. Records say so only of slots with an item.
+function Slot.Search(on)
+	if on == searching then return end
+	searching = on
+	for button, record in pairs(shown) do
+		if record.bag and not record.key then Slot.Draw(button, record) end
+	end
+end
+
 -- Shows a record on its button: picture, count, quality, lock, cooldown, signs.
 function Slot.Draw(button, record)
 	shown[button] = record
@@ -217,8 +211,8 @@ function Slot.Draw(button, record)
 	local icon, sign = button.icon, signs[button]
 	icon:SetTexture(record.icon)
 	icon:SetDesaturated(record.locked)
-	-- Locked, or left out by the search: drawn as disabled content.
-	button:SetAlpha((record.locked or record.filtered) and Controls.DisabledContent or 1)
+	-- Locked, or left out by the search: drawn as disabled content. The search finds no empty slot.
+	button:SetAlpha((record.locked or record.filtered or searching and not filled) and Controls.DisabledContent or 1)
 	local count = record.count or not filled and free[button] or nil
 	button.Count:SetText(count and count > 1 and count or "")
 	button.Count:SetShown(count ~= nil and count > 1)
@@ -233,8 +227,15 @@ function Slot.Draw(button, record)
 		-- Our tile is the empty slot.
 		icon:SetAlpha(0)
 	end
-	local _, family = Store.Size(record.bag or 0)
-	kinds[button]:SetShown(not filled and record.bag ~= nil and (family or 0) ~= 0)
+	-- An empty slot of a bag for one kind of thing shows what fits in it.
+	if filled then
+		Kinds.Show(button)
+	elseif record.bag then
+		local _, family = Store.Size(record.bag)
+		Kinds.Show(button, record.bag, family)
+	else
+		Kinds.Show(button, record.sampleBag, record.family)
+	end
 	if filled and record.quest then
 		Look.TintItem(button, Look.QUEST_R, Look.QUEST_G, Look.QUEST_B)
 	end

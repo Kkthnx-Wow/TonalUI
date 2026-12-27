@@ -111,9 +111,23 @@ return function(client)
 	env.SpellIsTargeting = env.SpellIsTargeting or function() return client.aiming or false end
 	env.SOUNDKIT = env.SOUNDKIT or {}
 	env.SOUNDKIT.IG_MAINMENU_OPTION = 852
+	-- What the menu of a bag sets.
+	env.Enum.BagSlotFlags = { DisableAutoSort = 0x1, ExcludeJunkSell = 0x40 }
+	env.BAG_FILTER_IGNORE, env.BAG_FILTER_CLEANUP, env.SELL_ALL_JUNK_ITEMS_EXCLUDE_FLAG = "Ignore this bag", "Cleanup", "Sell Junk"
+	client.bagFlags = {}
+	C.GetBagSlotFlag = function(bag, flag) return client.bagFlags[bag .. ":" .. flag] or false end
+	C.SetBagSlotFlag = function(bag, flag, on) client.bagFlags[bag .. ":" .. flag] = on end
+	C.GetBackpackAutosortDisabled = function() return client.bagFlags.sort or false end
+	C.SetBackpackAutosortDisabled = function(on) client.bagFlags.sort = on end
+	C.GetBackpackSellJunkDisabled = function() return client.bagFlags.junk or false end
+	C.SetBackpackSellJunkDisabled = function(on) client.bagFlags.junk = on end
 	-- The game's sort: what is in the bags moves to the front, the highest ID first.
+	-- client.sortLate: the answer comes later, as from the server.
 	C.SortBags = function()
 		client.sorts, client.sorted = (client.sorts or 0) + 1, true
+		if client.sortLate then env.C_Timer.After(0.1, client.sortNow) else client.sortNow() end
+	end
+	function client.sortNow()
 		local bag, list = client.held[0], {}
 		for slot = 1, bag.size do list[#list + 1] = bag[slot]; bag[slot] = nil end
 		table.sort(list, function(a, b) return a.id > b.id end)

@@ -108,9 +108,7 @@ local function show(card, icon)
 		card.missing.icon:SetTexture(icon)
 	end
 	card.missing:SetShown(icon ~= nil)
-	if not card.compact then
-		HUD.EndName(card)
-	end
+	HUD.EndName(card)
 end
 
 local function hideAll()
@@ -222,8 +220,8 @@ function HUD.Missing(card)
 	local sign = CreateFrame("Frame", nil, card)
 	-- Below the icons the game draws, and below a notice.
 	sign:SetFrameLevel(card:GetFrameLevel() + 2)
-	sign.card = card
-	-- The color of the card behind it, or a long name would show through. Radius 3 as that of the icon (raid in Auras.lua).
+	sign.card, sign.room = card, EDGE + SIZE + 4
+	-- The color of the card behind it. Radius 3 as that of the icon (raid in Auras.lua).
 	T.Controls.Shape(sign, "surfaceContainer", 3)
 	sign.icon = sign:CreateTexture(nil, "ARTWORK")
 	sign.icon:SetAllPoints(sign)

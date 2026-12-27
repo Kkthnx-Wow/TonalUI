@@ -486,18 +486,12 @@ end
 -- Starting
 -- ---------------------------------------------------------------------------
 
--- The class on the page of the talents. The icon has room around it, or the game's round mask would
--- cut its tips: what lies beyond the picture is clear. The spellbook sets a picture of its own.
-local CLASS = 28
+-- The class on the page of the talents. The spellbook sets a picture of its own.
 local function swapPortrait(window)
 	local info = C_CreatureInfo.GetClassInfo(window:GetClassID())
-	if not info then
-		return
+	if info then
+		T.Roles.Portrait(window, info.classFile)
 	end
-	local portrait = window.PortraitContainer.portrait
-	T.Roles.Class(portrait, info.classFile)
-	local beyond = (portrait:GetWidth() / CLASS - 1) / 2
-	portrait:SetTexCoord(-beyond, 1 + beyond, -beyond, 1 + beyond)
 end
 
 local function dressFrame(window)

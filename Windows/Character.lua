@@ -63,6 +63,15 @@ function Character.Portrait(window)
 	mask:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", -TRIM, TRIM)
 end
 
+-- With your gear the game shows your specialization, on the other pages your face.
+local function swapPortrait(window)
+	if window.activeSubframe == "PaperDollFrame" then
+		T.Roles.OwnPortrait(window)
+	else
+		window.PortraitContainer.portrait:SetTexCoord(0, 1, 0, 1)
+	end
+end
+
 Character.Panel = addPanel
 
 local function dressFrame(window)
@@ -77,6 +86,8 @@ local function dressFrame(window)
 	addPanel(window.RightPaneHost, EDGE / 2, -EDGE - 2, -EDGE, EDGE)
 
 	Character.Portrait(window)
+	swapPortrait(window)
+	hooksecurefunc(window, "UpdatePortrait", swapPortrait)
 	local title = window.TitleContainer.TitleText
 	title:SetJustifyH("LEFT")
 	title:SetHeight(TITLE + 4)

@@ -9,7 +9,7 @@ local _, T = ...
 
 local Look, Media = T.Look, T.Media
 local ipairs, type, hooksecurefunc = ipairs, type, hooksecurefunc
-local UnitGroupRolesAssigned = UnitGroupRolesAssigned
+local UnitClass, UnitGroupRolesAssigned = UnitClass, UnitGroupRolesAssigned
 
 -- The round icon on the page to list yourself, in the units of the window.
 local LARGE = 48
@@ -33,11 +33,11 @@ local ROLES = {
 	["ui-lfg-roleicon-dps-micro-groupfinder"] = "DAMAGER",
 	["newplayerchat-chaticon-newcomer"] = "NEWCOMER",
 }
-local CLASSES = {}
+local CLASSES, NAMES = {}, {}
 for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
 	CLASSES["groupfinder-icon-class-" .. class:lower()] = class
-	-- The damage meter (GetClassAtlas in SharedConstants.lua).
-	CLASSES["classicon-" .. class:lower()] = class
+	CLASSES["classicon-" .. class:lower()] = class -- GetClassAtlas in SharedConstants.lua
+	NAMES[class] = true
 end
 
 -- How large a texture will be, in pixels. USUAL: the largest size in the rows, in units.
@@ -55,6 +55,29 @@ end
 function Roles.Class(texture, class)
 	texture:SetTexCoord(0, 1, 0, 1)
 	Media.Class(texture, class, pixels(texture))
+end
+
+-- By the name of the class, like "HUNTER". Anything else keeps the picture of the game.
+function Roles.ClassByName(texture, class)
+	if class and not issecretvalue(class) and NAMES[class] then
+		Roles.Class(texture, class)
+	end
+end
+
+-- In the round picture of a window. The icon has room around it, or the round mask would cut its
+-- tips: what lies beyond the picture is clear. INSIDE: how large the icon is.
+local INSIDE = 28
+function Roles.Portrait(window, class)
+	local portrait = window.PortraitContainer.portrait
+	Roles.Class(portrait, class)
+	local beyond = (portrait:GetWidth() / INSIDE - 1) / 2
+	portrait:SetTexCoord(-beyond, 1 + beyond, -beyond, 1 + beyond)
+end
+
+-- Your own class, where the game shows your specialization.
+function Roles.OwnPortrait(window)
+	local _, class = UnitClass("player")
+	Roles.Portrait(window, class)
 end
 
 -- By the number of the class, as lists of members have it. The sheet comes back for one that is hidden.

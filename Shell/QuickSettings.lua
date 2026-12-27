@@ -258,6 +258,7 @@ end
 
 local function onShow()
 	refresh()
+	Shell.CoverMap(panel)
 	Shell.Bar.SetOpen(true)
 	slide:Snap(1)
 	fade:Snap(0)
@@ -267,6 +268,7 @@ local function onShow()
 end
 
 local function onHide()
+	Shell.CoverMap(nil)
 	Shell.Bar.SetOpen(false)
 	if clock then
 		clock:Cancel()

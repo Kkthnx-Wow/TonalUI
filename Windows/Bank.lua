@@ -30,6 +30,7 @@ local signs = {}
 
 local function dressSlot(button)
 	Look.Item(button)
+	T.BagKinds.Dress(button, true)
 	button.Background:SetAlpha(0)
 	Media.ClipIcon(button.ItemContextOverlay, button)
 	signs[button] = Look.SlotSigns(button)
@@ -42,6 +43,7 @@ local function refreshSlot(button)
 	end
 	local info, quest = button.itemInfo, button.questItemInfo
 	Look.RefreshItem(button, info == nil)
+	if info then T.BagKinds.Show(button) else T.BagKinds.ShowAt(button, button:GetBankTabID()) end
 	local starts = false
 	if info and quest and (quest.isQuestItem or quest.questID) then
 		starts = quest.questID ~= nil and not quest.isActive

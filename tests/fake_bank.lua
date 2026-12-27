@@ -178,6 +178,7 @@ return function(_, client, env, options)
 			local b = self.itemButtonPool:Acquire()
 			b:SetPoint("TOPLEFT", self, "TOPLEFT", 47 + (i - 1) % 8 * 50, -63 - math.floor((i - 1) / 8) * 47)
 			b.containerSlotID, b.isInitialized = first + i, true
+			function b:GetBankTabID() return 6 end
 			b:Show()
 			b:Refresh()
 		end

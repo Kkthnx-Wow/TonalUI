@@ -29,7 +29,7 @@ add({
 	default = true,
 	page = "appearance",
 	name = L["Dark theme"],
-	desc = L["For the settings, cards and bars. The game's windows, chat and quests are always dark"],
+	desc = L["For the settings, cards and bars. Turned off, they are stone grey. The game's windows, chat and quests are always dark"],
 })
 add({
 	key = "motion.reduce",

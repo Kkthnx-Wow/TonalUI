@@ -59,7 +59,7 @@ local function setSelected(self, selected)
 	Controls.Paint(self.title, selected and "onSecondaryContainer" or "onSurface")
 	Controls.Paint(self.desc, selected and "onSecondaryContainer" or "onSurfaceVariant")
 	self:SetContent(selected and "onSecondaryContainer" or "onSurface")
-	-- In the light theme a primaryContainer disc would vanish on the selected row.
+	-- A primaryContainer disc would vanish on the selected row.
 	if self.disc then
 		Controls.Paint(self.discShape, selected and "primary" or "primaryContainer")
 		Controls.Paint(self.glyph, selected and "onPrimary" or "onPrimaryContainer")

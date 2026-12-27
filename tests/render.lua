@@ -8,7 +8,7 @@
 -- messages=1 opens the conversations window, messages=picker with its emoji picker. bank=1, pages or full opens the bank. inspect=gear, pvp or guild opens the inspect window. bags=one or each opens the bags, with tokens=1, filter=1 and search=linen.
 -- window=friends, raid, guild, noguild, book, talents, professions, craft, map, mapquest, gossip, quest, reward, merchant, buyback, trade, mail, letter or send opens that window of the game.
 -- padbags=open, fight or look opens the game's bags with a controller, with our sections, during a fight, or with our look only. room=0.711 adds the places of the controller buttons.
--- inventory=1 opens the inventory, with tokens=1, sorted=1, find=silk (or anything else to find nothing) and inventory.columns=14.
+-- inventory=1 opens the inventory, with tokens=1, sorted=1, special=1 or more (bags for one kind of thing), find=silk (or anything else to find nothing) and inventory.columns=14.
 -- With character=pvp or inspect=pvp also rank=0 for someone without a rank, with inspect=gear also far=1 for a player too far away.
 -- With character=gear also pane=sets or titles, and open=flyout or naming, and mood=1 to 3 with or without pane=pet.
 -- about egg=1, warp or end shows the surprise behind the version.
@@ -63,6 +63,11 @@ if set.inventory or set.padbags then
 	client.classes = { [858] = 0, [30] = 2, [31] = 4, [32] = 15, [33] = 9 }
 	for id = 30, 33 do client.known[id] = { name = "Item " .. id, quality = id == 32 and 0 or id - 29 } end
 	client.held[2], client.held[3] = { size = 14, family = 0 }, { size = 12, family = 0 }
+	-- special=1: bags for one kind of thing. more: the other kinds.
+	if set.special then
+		for bag, family in ipairs(set.special == "more" and { 0x4, 0x40, 0x80, 0x2000000 } or { 0x1, 0x20, 0x400, 0x40 }) do client.held[bag] = { size = bag == 1 and 14 or 9, family = family } end
+		client.held[5] = { size = 6, family = 0 }
+	end
 	client.bagIcons[32], client.bagIcons[33] = 133640, 133641
 	if set.tokens then client.watching = { { id = 1, quantity = 420 }, { id = 2, quantity = 15 }, { id = 3, quantity = 12500 } } end
 	client.shell.money = 123456789
@@ -741,6 +746,16 @@ for _, item in ipairs(items) do
 		if quest then
 			local drawing = assert(io.open("Tools/quest-icons/" .. quest .. ".svg")):read("*a")
 			css = css .. "mask:url(data:image/svg+xml," .. drawing:gsub("[^%w]", function(c) return ("%%%02X"):format(c:byte()) end) .. ") center/100% 100% no-repeat;"
+		end
+		-- The game's pictures for empty slots, as PNG in the folder slots beside the page. Without them nothing is drawn.
+		local slot = w.texture:match("^bags%-item%-slot%-(%w+)")
+		if slot then
+			local file = io.open((arg[1]:match("^(.*[/\\])") or "") .. "slots/" .. slot .. ".png")
+			if file then
+				file:close()
+				css = css .. ("background:url(slots/%s.png) center/100%% 100%%,%s!important;background-blend-mode:multiply;mix-blend-mode:plus-lighter;border-radius:14%%;"):format(slot, rgb)
+			end
+			rgb = "transparent"
 		end
 		if w.texture:find("Tail") then
 			css = css:gsub("clip%-path:[^;]*;", "") .. "clip-path:polygon(0 0,100% 0,55% 88%,50% 93%,45% 88%);"

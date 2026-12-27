@@ -341,6 +341,18 @@ function Store.Size(bag)
 	return held.size, held.family
 end
 
+-- What a bag is for (Inventory/Kinds.lua), nil for one that takes anything.
+function Store.Kind(bag)
+	local held = bags[bag]
+	return held and held.size > 0 and (T.BagKinds.Of(bag, held.family)) or nil
+end
+
+-- What the free slots of a bag have in common with those of others.
+function Store.Group(bag)
+	local held = bags[bag]
+	return T.BagKinds.Group(bag, held and held.family)
+end
+
 -- Free and all slots of the bags for any item, as Shell.FreeSlots counts them: bags for one kind
 -- of thing (ammunition, keys) do not count, nor does the keyring.
 function Store.Free()
@@ -368,9 +380,13 @@ end
 
 local function locked(bag, slot)
 	-- Without a slot, the first number is an equipment slot, not a bag. While no view wants
-	-- records, the next flush reads the lock with the rest.
+	-- records, the bag is marked, so the next flush reads the lock with the rest.
 	-- A bag that is to be read again may hold another item by now; the flush sees the lock.
-	if slot == nil or not wanted or dirty[bag] then return end
+	if slot == nil or dirty[bag] then return end
+	if not wanted then
+		Store.Dirty(bag)
+		return
+	end
 	local record = Store.Record(bag, slot)
 	if not record or not record.link then return end
 	local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -391,9 +407,17 @@ local handlers = {
 }
 
 -- Starts keeping records. Called once, by whatever shows the inventory.
+-- The server answers a clean-up over several events, one bag at a time.
+local SORT = 3
+local sorting = 0
+
+-- Whether the player just had the bags cleaned up, with our button or one of the game's.
+function Store.Sorting() return GetTime() < sorting end
+
 function Store.Start()
 	if started then return end
 	started = true
+	hooksecurefunc(C_Container, "SortBags", function() sorting = GetTime() + SORT end)
 	local events = CreateFrame("Frame")
 	for event in pairs(handlers) do events:RegisterEvent(event) end
 	events:SetScript("OnEvent", function(_, event, ...) handlers[event](...) end)

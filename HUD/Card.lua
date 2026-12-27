@@ -50,10 +50,12 @@ local function updateName(self)
 	end
 end
 
--- Where the name of a card with a number ends: at the number, or at the sign for a missing buff before it.
+-- Where the name ends: at the number, or at the sign for a missing buff. A raid card has no number beside it.
 function HUD.EndName(self)
 	local sign = self.missing
-	if sign and sign:IsShown() then
+	if self.compact then
+		self.nameText:SetPoint("RIGHT", self, "RIGHT", -dp(sign and sign:IsShown() and sign.room or HUD.CORNER), 0)
+	elseif sign and sign:IsShown() then
 		self.nameText:SetPoint("RIGHT", sign, "LEFT", -dp(4), 0)
 	else
 		self.nameText:SetPoint("RIGHT", self.healthText, "LEFT", -dp(8), 0)
@@ -347,7 +349,7 @@ local function arrangeCompact(self)
 	local pad, more = dp(8), max(0, floor((self:GetHeight() - T.dpEven(LEAST)) / dp(100) * 100 + 0.5))
 	local down = DOWN + more * 0.75 - (self.mana and 3 or 0)
 	HUD.PlaceName(self, pad, -dp(UP + more / 4))
-	self.nameText:SetPoint("RIGHT", self, "RIGHT", -dp(HUD.CORNER), 0)
+	HUD.EndName(self)
 	self.Health:SetPoint("TOPLEFT", self, "TOPLEFT", pad, -dp(down))
 	self.Health:SetPoint("TOPRIGHT", self, "TOPRIGHT", -pad, -dp(down))
 	local mana = min(dp(down + 10), self:GetHeight() - HUD.ChosenRoom() - self.Power:GetHeight())

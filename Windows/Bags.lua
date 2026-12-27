@@ -84,6 +84,7 @@ end
 
 local function dressItem(button)
 	Look.Item(button)
+	T.BagKinds.Dress(button, true)
 	-- What is filtered out, or cannot be put where you are about to put something, goes dark.
 	Media.ClipIcon(button.ItemContextOverlay, button)
 
@@ -115,6 +116,8 @@ local function refreshItem(button)
 		button.icon:SetAlpha(0)
 		button.EmptyBagIcon:SetAlpha(0)
 	end
+	-- What fits in an empty slot, where the bag is for one kind of thing.
+	if filled then T.BagKinds.Show(button) else T.BagKinds.ShowAt(button, button:GetBagID()) end
 
 	local quest, starts = button.IconQuestTexture, false
 	if filled and quest:IsShown() then

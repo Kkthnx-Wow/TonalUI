@@ -32,6 +32,22 @@ test("a merchant repairs and buys gray items only when wanted, and not with Shif
 	equal(client.errors[1], nil)
 end)
 
+test("gray items stay when one of them is a favorite", function()
+	local client, T, env = start({ ["auto.junk"] = true })
+	client.shop.junk = 2
+	env.Enum.ItemQuality = { Poor = 0 }
+	env.C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 2 or 0 end
+	env.C_Container.GetContainerItemInfo = function(_, slot) return slot == 2 and { quality = 0, hyperlink = "|Hitem:32::::::::|h[Tooth]|h" } or nil end
+	local record = { key = T.Inventory.Store.Key("|Hitem:32::::::::|h[Tooth]|h") }
+	T.Inventory.Rules.NextMark(record)
+	client:event("MERCHANT_SHOW")
+	equal(client.shop.sold, 0)
+	T.Inventory.Rules.NextMark(record)
+	client:event("MERCHANT_SHOW")
+	equal(client.shop.sold, 2, "marked as junk")
+	equal(client.errors[1], nil)
+end)
+
 test("invitations: from friends, without a role to choose, not twice from the same", function()
 	local client, T = start({ ["auto.invite"] = true })
 	client:invite("Player-1")

@@ -50,7 +50,7 @@ test("a row of loot gets our shape and keeps the color of its quality", function
 	local client = start()
 	local window = client:lootWindow({ { "Robe", "Icon1", PURPLE, quality = "Epic" }, { "Coins", "Icon2", WHITE, money = true } })
 	local row = window.ScrollBox.rows[1]
-	truthy(shape(row, "nightRaised"), "shape")
+	truthy(shape(row, "night"), "shape")
 	equal(window.NineSlice.alpha, 0); equal(window.Bg.alpha, 0)
 	equal(row.NameFrame.texture, nil); equal(row.BorderFrame.texture, nil); equal(row.QualityStripe.texture, nil)
 	color(row.Text, PURPLE, "name"); color(ring(row.Item), PURPLE, "ring")
@@ -154,7 +154,7 @@ test("the history shows what you chose and how much time is left", function()
 	local client = start()
 	local window = client:history({ { "Staff", "Icon1", PURPLE, leader = "Kess (87)", rolled = "need" }, { header = true } }, 0.5)
 	local row = window.ScrollBox.rows[1]
-	truthy(shape(row.BackgroundArtFrame, "nightRaised")); equal(row.BackgroundArtFrame.BorderFrame.alpha, 0)
+	truthy(shape(row.BackgroundArtFrame, "night")); equal(row.BackgroundArtFrame.BorderFrame.alpha, 0)
 	local badge = row.PlayerRoll.children[2]
 	equal(glyph(badge), "back_hand"); equal(row.PlayerRoll.PlayerRollIcon.alpha, 0)
 	local bar = progress(window.Timer)

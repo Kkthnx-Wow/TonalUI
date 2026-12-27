@@ -254,6 +254,15 @@ local function addBacks()
 	HUD.Veil(disk)
 end
 
+-- The quick settings open over the map and are rounder, so the corner of the card would look out from behind.
+-- A card moved elsewhere keeps its back. panel: nil once they close.
+function Shell.CoverMap(panel)
+	if not card or not card.square then return end
+	local covered = panel and math.abs(card:GetRight() - panel:GetRight()) < 1 and math.abs(card:GetTop() - panel:GetTop()) < 1
+	card.square:SetAlpha(covered and 0 or 1)
+	card.round:SetAlpha(covered and 0 or 1)
+end
+
 local function measure()
 	local size = Shell.MapSize()
 	return size, size

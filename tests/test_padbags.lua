@@ -84,7 +84,7 @@ test("with a controller the bags get our look, and the game's pictures are gone"
 	local art = {}
 	for _, name in ipairs(client:hintArt(window)) do
 		-- Pictures of items, coins and bags, and the sign of the button that opens the search.
-		if not name:find("^Icon%d") and name ~= "coin" and not name:find("^gamepad%-") and not name:find("^Interface\\Icons") and name ~= "IconShape" then art[#art + 1] = name end
+		if not name:find("^Icon%d") and name ~= "coin" and not name:find("^gamepad%-") and not name:find("^Interface\\Icons") and name ~= "IconShape" and not name:find("^bags%-item%-slot%-") then art[#art + 1] = name end
 	end
 	equal(table.concat(art, ", "), "")
 	equal(window.NineSlice.alpha, 0)
@@ -576,6 +576,26 @@ local function wordsOn(b)
 	return table.concat(list, " ")
 end
 
+test("a slot of the game takes the color and picture of each new bag", function()
+	local client, T = start(LOOK)
+	opened(client)
+	local tile, picture = T.BagKinds.Parts(client:padSlot(1, 3))
+	equal(tile:IsShown(), true)
+	equal(picture.texture, "bags-item-slot-quivers")
+	client:swapBag(1, 6, 0x20)
+	opened(client)
+	tick(client)
+	local _, now = T.BagKinds.Parts(client:padSlot(1, 3))
+	equal(now, picture)
+	equal(picture.texture, "bags-item-slot-herbBags")
+	client:swapBag(1, 6, 0)
+	opened(client)
+	tick(client)
+	equal(tile:IsShown(), false)
+	equal(picture:IsShown(), false)
+	clean(client)
+end)
+
 test("the free slots carry their number, and marks made with the mouse show", function()
 	local client, T = start(OURS)
 	local Rules, Store = T.Inventory.Rules, T.Inventory.Store
@@ -1034,4 +1054,20 @@ test("long German hints stay on the screen, and the window holds still while the
 	local client, _, _, window = start(OURS)
 	opened(client)
 	equal(window:GetRight(), client.width - 20)
+end)
+
+test("after the game's clean-up each item stands under its own heading", function()
+	local client, T, env = start(OURS)
+	client.sortLate = true
+	opened(client)
+	local before = outline(client)
+	env.C_Container.SortBags()
+	client:update(0.2)
+	tick(client)
+	assert(outline(client) ~= before)
+	local after = outline(client)
+	client:padBags(false)
+	opened(client)
+	equal(outline(client), after)
+	clean(client)
 end)

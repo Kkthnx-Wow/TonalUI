@@ -1,8 +1,8 @@
-Summary: A full interface for WoW Forever with rounded cards, a dark and a light theme, and every color made from the one you pick.
+Summary: A full interface for WoW Forever with rounded cards, a dark and a grey theme, and every color made from the one you pick.
 
 ---
 
-TonalUI replaces the whole interface of World of Warcraft Forever with rounded cards, readable text and one matching set of colors. You pick a color, or let your class pick it, and every bar, window and button is painted from it. There's a dark and a light theme. The chat and the game's own windows stay dark in both.
+TonalUI replaces the whole interface of World of Warcraft Forever with rounded cards, readable text and one matching set of colors. You pick a color, or let your class pick it, and every bar, window and button is painted from it. There's a dark and a grey theme. The chat and the game's own windows stay dark in both.
 
 ![The appearance page of the settings](docs/images/settings.jpg)
 

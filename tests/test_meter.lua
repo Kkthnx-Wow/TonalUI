@@ -135,3 +135,24 @@ test("the rows show our class icons, also when a row is given to someone else", 
 	assert(row.Icon.Icon.texture:find("Classes\\ROGUE-", 1, true), row.Icon.Icon.texture)
 	equal(client.errors[1], nil)
 end)
+
+test("a specialization the game hides does not keep our icon of the class away", function()
+	local client = start()
+	local row = client:meter(ROWS).MinimizeContainer.ScrollBox.rows[1]
+	local icon = row.Icon.Icon
+	row.specIconID, row.classFilename = Fake.hide(132222), "HUNTER"
+	row:UpdateIcon()
+	assert(tostring(icon.texture):find("Classes\\HUNTER-", 1, true), tostring(icon.texture))
+	-- A creature has no class.
+	row.specIconID, row.classFilename = "Beast", ""
+	row:UpdateIcon()
+	equal(icon.texture, "Beast")
+	-- A spell keeps its own picture, although it knows the class of who cast it.
+	row.GetSpellID, row.specIconID, row.classFilename, row.unitClassFilename = function() end, nil, "MAGE", ""
+	row:UpdateIcon()
+	equal(icon.texture, "Spell")
+	row.unitClassFilename = "PRIEST"
+	row:UpdateIcon()
+	assert(tostring(icon.texture):find("Classes\\PRIEST-", 1, true), tostring(icon.texture))
+	equal(client.errors[1], nil)
+end)

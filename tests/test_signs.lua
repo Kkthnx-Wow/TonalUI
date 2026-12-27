@@ -237,6 +237,22 @@ test("the name of a party card ends before the sign for a missing buff, and gets
 	end
 end)
 
+test("the name of a raid card ends before the sign too, at the same height", function()
+	local T, client = start(nil, { class = "PRIEST" })
+	client.known = { [1243] = true }
+	client:event("SPELLS_CHANGED")
+	client:join("raid", { member("Bramblefoot") })
+	client:settle()
+	local one = card(T, "raid", 1)
+	local _, low, right = one.nameText:rect()
+	near(right, (one.missing:rect()) - T.dp(4), 1.01)
+	fight(client, true)
+	local _, low2, right2 = one.nameText:rect()
+	near(low2, low, 0.01)
+	near(right2, select(3, one:rect()) - T.dp(T.HUD.CORNER), 0.01)
+	noErrors(client)
+end)
+
 test("in a fight nothing asks for missing buffs, and after it they are back", function()
 	local T, client = start(nil, { class = "DRUID" })
 	client.known = { [1126] = true }
