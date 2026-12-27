@@ -76,10 +76,12 @@ local arriving = false
 local unsure = {}     -- item ID -> true for slots read without a quality: read them again on arrival
 
 local function fill(item, link)
-	local name, _, quality, level, _, _, _, stack, equip, icon, sell, class, subclass, bind = C_Item.GetItemInfo(link)
+	local name, _, quality, level, _, _, _, stack, equip, icon, sell, class, subclass, bind, _, _, reagent = C_Item.GetItemInfo(link)
 	if not name then return false end
 	item.name, item.quality, item.level, item.stack = name, quality, level, stack
 	item.equip, item.icon, item.sell, item.class, item.subclass, item.bind = equip, icon, sell, class, subclass, bind
+	-- What the reagent bag takes.
+	item.reagent = reagent or false
 	item.loaded = true
 	return true
 end
@@ -115,7 +117,7 @@ local function remember(key)
 end
 
 -- What does not change about an item, from its link: { id, link, name, quality, level, stack,
--- equip, icon, sell, class, subclass, bind, loaded }. While `loaded` is false only id, class,
+-- equip, icon, sell, class, subclass, bind, reagent, loaded }. While `loaded` is false only id, class,
 -- subclass, equip and icon are known; the rest is nil, not zero. nil for anything not an item.
 function Store.Item(link)
 	local key = Store.Key(link)

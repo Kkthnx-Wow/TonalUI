@@ -8,7 +8,7 @@
 -- messages=1 opens the conversations window, messages=picker with its emoji picker. bank=1, pages or full opens the bank. inspect=gear, pvp or guild opens the inspect window. bags=one or each opens the bags, with tokens=1, filter=1 and search=linen.
 -- window=friends, raid, guild, noguild, book, talents, professions, craft, map, mapquest, gossip, quest, reward, merchant, buyback, trade, mail, letter or send opens that window of the game.
 -- padbags=open, fight or look opens the game's bags with a controller, with our sections, during a fight, or with our look only. room=0.711 adds the places of the controller buttons.
--- inventory=1 opens the inventory, with tokens=1, find=silk (or anything else to find nothing) and inventory.columns=14.
+-- inventory=1 opens the inventory, with tokens=1, sorted=1, find=silk (or anything else to find nothing) and inventory.columns=14.
 -- With character=pvp or inspect=pvp also rank=0 for someone without a rank, with inspect=gear also far=1 for a player too far away.
 -- With character=gear also pane=sets or titles, and open=flyout or naming, and mood=1 to 3 with or without pane=pet.
 -- about egg=1, warp or end shows the surprise behind the version.
@@ -384,6 +384,8 @@ elseif page == "hud" then
 		client:event("BAG_CONTAINER_UPDATE")
 		client:settle()
 		if set.find then T.Inventory.Window.Parts().search.box:SetText(set.find) client:settle() end
+		-- The message after cleaning up.
+		if set.sorted then local sort = T.Inventory.Window.Parts().sort; sort.scripts.OnClick(sort); for _ = 1, 60 do client:update(1 / 60) end end
 	end
 	if set.padbags then
 		client.env.TonalUIDB.inventory = { marks = { ["858::"] = "favorite", ["33::"] = "junk" } }

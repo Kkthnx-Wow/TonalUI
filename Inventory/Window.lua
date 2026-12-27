@@ -711,6 +711,13 @@ end
 local function sortBags()
 	PlaySound(SOUNDKIT.UI_BAG_SORTING_01)
 	C_Container.SortBags()
+	-- By kind, the slots of the bags are not seen, so the button seemed to do nothing (reported 2026-12-26).
+	if byKind() then
+		Controls.Snack(L["The bags are cleaned up. Here items always stand by kind."], {
+			window = frame, action = L["Show one grid"],
+			onAction = function() T.Settings.Set("inventory.view", "unified") end,
+		})
+	end
 end
 
 local function makeTop()

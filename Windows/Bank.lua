@@ -3,12 +3,12 @@
 	every slot and keeps every click. Using, picking up or sorting a bank item is only allowed
 	while the game's own fields are untouched, so nothing here writes them, replaces a function
 	or calls the game's refresh: it hooks after the game and changes pictures, fonts and the
-	places of parts the game sets only once.
+	places of parts the game sets only once. The button that moves items is ours (Inventory/Mover.lua).
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
 
-local HUD, Look, Media = T.HUD, T.Look, T.Media
+local HUD, Look, Media, L = T.HUD, T.Look, T.Media, T.L
 local ipairs, hooksecurefunc, CreateFrame = ipairs, hooksecurefunc, CreateFrame
 
 -- RADIUS: for Look.Card. The rest in the units of the window. The game starts its slots 63 down and 47
@@ -187,6 +187,61 @@ local function dressMoney(panel)
 end
 
 -- ---------------------------------------------------------------------------
+-- Moving items
+-- ---------------------------------------------------------------------------
+
+local function openMoveMenu(button)
+	local Mover = T.Inventory.Mover
+	MenuUtil.CreateContextMenu(button, function(_, root)
+		local function add(words, what)
+			return root:CreateButton(words, function()
+				Mover.Start(what)
+			end)
+		end
+		root:CreateTitle(L["Bank"])
+		add(L["Deposit materials"], "materials")
+		add(L["Deposit what the bank already has"], "known")
+		add(L["Take out materials"], "take")
+		root:CreateDivider()
+		local searching = Mover.Searching()
+		add(L["Deposit what you searched for"], "found"):SetEnabled(searching)
+		add(L["Take out what you searched for"], "takefound"):SetEnabled(searching)
+	end)
+end
+
+local function onMove(button, mouse)
+	PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
+	-- A controller has no right click here.
+	if mouse == "RightButton" or T.Pad.On() then
+		openMoveMenu(button)
+	else
+		T.Inventory.Mover.Start("materials")
+	end
+end
+
+local function tellMove(button)
+	GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+	local pad = T.Pad.On()
+	GameTooltip_SetTitle(GameTooltip, pad and L["Move items"] or L["Deposit materials"])
+	if not pad then
+		GameTooltip:AddLine(L["Favorites, reagents for spells, tools and explosives stay in your bags."], 1, 1, 1, true)
+		GameTooltip:AddLine(L["Right-click for more"], 1, 1, 1, true)
+	end
+	GameTooltip:Show()
+end
+
+local function makeMove(window)
+	local button = CreateFrame("Button", nil, window)
+	button:SetSize(BUTTON, BUTTON)
+	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	button:SetScript("OnClick", onMove)
+	button:SetScript("OnEnter", tellMove)
+	button:SetScript("OnLeave", GameTooltip_Hide)
+	Look.IconButton(button, "archive", 18)
+	return button
+end
+
+-- ---------------------------------------------------------------------------
 -- The window
 -- ---------------------------------------------------------------------------
 
@@ -218,16 +273,18 @@ local function dressWindow(window)
 	close:ClearAllPoints()
 	close:SetPoint("CENTER", window, "TOPRIGHT", -EDGE - BUTTON / 2, -MIDDLE)
 
-	-- Search and clean up in one row above the slots, lined up with them.
+	-- Search, moving and clean up in one row above the slots, lined up with them.
 	local box, sort = window.BankItemSearchBox, panel.AutoSortButton
 	Look.Search(box, FIELD, WORDS)
 	sort:SetSize(BUTTON, BUTTON)
 	Look.IconButton(sort, "sort", 18)
 	sort:ClearAllPoints()
 	sort:SetPoint("CENTER", window, "TOPRIGHT", -GRID_RIGHT - BUTTON / 2, -SEARCH)
+	local move = makeMove(window)
+	move:SetPoint("CENTER", window, "TOPRIGHT", -GRID_RIGHT - BUTTON - 4 - BUTTON / 2, -SEARCH)
 	box:ClearAllPoints()
 	box:SetPoint("LEFT", window, "TOPLEFT", GRID, -SEARCH)
-	box:SetPoint("RIGHT", window, "TOPRIGHT", -GRID_RIGHT - BUTTON - 8, -SEARCH)
+	box:SetPoint("RIGHT", window, "TOPRIGHT", -GRID_RIGHT - 2 * BUTTON - 4 - 8, -SEARCH)
 	box:SetHeight(FIELD)
 
 	Look.Words(window.BagText, "onNightVariant", false, WORDS)

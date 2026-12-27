@@ -207,6 +207,7 @@ HUD\Conflicts.lua
 Settings\Open.lua
 Inventory\Store.lua
 Inventory\Rules.lua
+Inventory\Mover.lua
 Inventory\Takeover.lua
 Inventory\Slot.lua
 Inventory\Records.lua

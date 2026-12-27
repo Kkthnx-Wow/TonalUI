@@ -37,7 +37,7 @@ return function(client)
 		return { iconFileID = 1000 + item.id, stackCount = item.count or 1, isLocked = item.locked or false,
 			quality = data and data.quality, isReadable = false, hasLoot = false, hyperlink = link(item),
 			isFiltered = client.searching ~= nil and client.searching ~= "" and not (data and data.name or ""):lower():find(client.searching:lower(), 1, true),
-			hasNoValue = false, itemID = item.id, isBound = false, itemName = data and data.name or "" }
+			hasNoValue = false, itemID = item.id, isBound = item.bound or false, itemName = data and data.name or "" }
 	end
 	C.GetContainerItemQuestInfo = function(bag, slot)
 		local b = client.held[bag]
@@ -60,7 +60,7 @@ return function(client)
 		local id = tonumber(type(what) == "number" and what or what:match("item:(%d+)"))
 		local d = id and client.known[id]
 		if not d then return nil end
-		return d.name, what, d.quality, d.level, 1, "Type", "Sub", d.stack or 20, "", 1000 + id, d.sell, d.class or client.classes[id] or 7, d.subclass or 0, 0
+		return d.name, what, d.quality, d.level, 1, "Type", "Sub", d.stack or 20, "", 1000 + id, d.sell, d.class or client.classes[id] or 7, d.subclass or 0, 0, 0, nil, d.reagent or false
 	end
 	env.C_NewItems = { IsNewItem = function(bag, slot)
 		local b = client.held[bag]
@@ -102,6 +102,75 @@ return function(client)
 	function client:lock(bag, slot, on)
 		self.held[bag][slot].locked = on
 		self:event("ITEM_LOCK_CHANGED", bag, slot)
+	end
+
+	-- Picking up and putting down with the cursor. As in the game, both slots are locked until the server
+	-- answers, client.latency seconds later. client.refuse(bag, slot, item) says that a slot does not take an
+	-- item (it stays on the cursor), client.deaf that the server never moves anything.
+	client.latency, client.moves = 0.1, {}
+	env.SpellIsTargeting = env.SpellIsTargeting or function() return client.aiming or false end
+	env.SOUNDKIT = env.SOUNDKIT or {}
+	env.SOUNDKIT.IG_MAINMENU_OPTION = 852
+	-- The game's sort: what is in the bags moves to the front, the highest ID first.
+	C.SortBags = function()
+		client.sorts, client.sorted = (client.sorts or 0) + 1, true
+		local bag, list = client.held[0], {}
+		for slot = 1, bag.size do list[#list + 1] = bag[slot]; bag[slot] = nil end
+		table.sort(list, function(a, b) return a.id > b.id end)
+		for slot, item in ipairs(list) do bag[slot] = item end
+		send({ [0] = true })
+	end
+	C.GetContainerItemID = function(bag, slot)
+		local b = client.held[bag]
+		return b and slot <= b.size and b[slot] and b[slot].id or nil
+	end
+	C.GetContainerItemLink = function(bag, slot)
+		local b = client.held[bag]
+		return b and b[slot] and link(b[slot]) or nil
+	end
+	local onCursor
+	local function same(a, b) return a and b and link(a) == link(b) end
+	C.PickupContainerItem = function(bag, slot)
+		local b = client.held[bag]
+		if not onCursor then
+			if b[slot] and not b[slot].locked then
+				onCursor = { bag, slot }
+				client.cursor, client.carried = "item", "item"
+				b[slot].locked = true
+			end
+			return
+		end
+		local fromBag, from = client.held[onCursor[1]], onCursor[2]
+		local item, there = fromBag[from], b[slot]
+		if there and there.locked or client.refuse and client.refuse(bag, slot, item) then return end
+		client.moves[#client.moves + 1] = ("%d:%d>%d:%d"):format(onCursor[1], from, bag, slot)
+		local source = onCursor[1]
+		onCursor, client.cursor, client.carried = nil, nil, nil
+		if there then there.locked = true end
+		env.C_Timer.After(client.latency, function()
+			item.locked = false
+			if there then there.locked = false end
+			if client.deaf then return end
+			-- What lies there now, which may have come after the click.
+			there = b[slot]
+			if same(item, there) then
+				local most = client.known[item.id] and client.known[item.id].stack or 20
+				local n = math.min(item.count or 1, most - (there.count or 1))
+				there.count, item.count = (there.count or 1) + n, (item.count or 1) - n
+				if item.count == 0 then fromBag[from] = nil end
+			else
+				fromBag[from], b[slot] = there, item
+			end
+			send({ [source] = true, [bag] = true })
+		end)
+	end
+	env.ClearCursor = function()
+		if onCursor then client.held[onCursor[1]][onCursor[2]].locked = false end
+		onCursor, client.cursor, client.carried = nil, nil, nil
+	end
+	env.C_Item.GetItemFamily = function(what)
+		local id = tonumber(type(what) == "number" and what or what:match("item:(%d+)"))
+		return client.families and client.families[id] or 0
 	end
 
 	client.cooldowns, client.removed = {}, {}

@@ -1034,3 +1034,26 @@ test("pointing at a bag lights the slot for free ones when it is of that kind", 
 	row[3].scripts.OnLeave(row[3])
 	equal(tile.ownAlpha, false)
 end)
+
+test("cleaning up in the view by kind says where its order shows", function()
+	local client, T, env = stocked()
+	local parts = T.Inventory.Window.Parts()
+	parts.sort.scripts.OnClick(parts.sort)
+	client:update(1 / 60)
+	equal(client.sorts, 1)
+	client:button("Show one grid")
+	local words
+	for _, w in ipairs(client.widgets) do
+		if w.kind == "FontString" and w:IsVisible() and w.text == "The bags are cleaned up. Here items always stand by kind." then words = w end
+	end
+	equal(words ~= nil, true)
+	client:click(client:button("Show one grid"))
+	client:settle()
+	equal(T.Settings.Get("inventory.view"), "unified")
+	-- In one grid the new order is seen, so nothing has to be said.
+	parts.sort.scripts.OnClick(parts.sort)
+	client:update(1 / 60)
+	equal(client.sorts, 2)
+	equal(pcall(client.button, client, "Show one grid"), false)
+	equal(client.errors[1], nil)
+end)

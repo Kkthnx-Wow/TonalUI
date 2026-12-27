@@ -51,6 +51,9 @@ local BY_CLASS = {
 	[Class.Key] = "key",
 }
 local POOR = Enum.ItemQuality.Poor
+-- Trade goods that are used and not worked with: explosives, and devices such as a salt shaker. The
+-- game has no names for these numbers (thott.bot calls them "Explosives" and "Device").
+local EXPLOSIVES, DEVICES = 2, 3
 
 -- ---------------------------------------------------------------------------
 -- Marks
@@ -89,6 +92,17 @@ function Rules.File(record)
 	if record.quest or record.starts or class == Class.Questitem then return "quest" end
 	if (record.quality or item and item.quality) == POOR then return "junk" end
 	return BY_CLASS[class] or "other"
+end
+
+-- What professions work with: trade goods and gems that stack. Not the reagents of spells, tools such as an
+-- enchanting rod, explosives, quest items or junk, although some of them stand in the same section. No
+-- until the game has loaded the item.
+function Rules.IsMaterial(record)
+	local item = Store.ItemFor(record)
+	if not item or record.quest or (record.quality or item.quality) == POOR or (item.stack or 1) < 2 then
+		return false
+	end
+	return item.class == Class.Gem or item.class == Class.Tradegoods and item.subclass ~= EXPLOSIVES and item.subclass ~= DEVICES
 end
 
 -- What is not loaded yet sorts last in its group; it only has no place of its own until then.

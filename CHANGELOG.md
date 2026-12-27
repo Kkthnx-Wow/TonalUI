@@ -1,5 +1,7 @@
 # Unreleased
 
+- Bank: a new button beside clean-up puts your crafting materials in the bank and fills the stacks there first. Favorites, reagents for spells, tools and explosives stay with you. A right click offers more: deposit what the bank already has, take materials out, or move what you searched for. With a controller the button opens this menu.
+- Inventory: cleaning up your bags seemed to do nothing in the "Categories" view, because the new order only shows in "One grid". A message now says so, with a button to change the view.
 - LayerWeaver wears our look: its window with layers and options, the small bar and the minimap button, with signs of ours. Needs a LayerWeaver newer than 1.0.0. Turn it off under Windows.
 
 # TonalUI 1.2.0

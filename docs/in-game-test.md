@@ -260,13 +260,20 @@ New files and the changed icon fonts need a full restart of the game, not only `
 ## Bank
 
 1. Open the bank. It should be a dark rounded card like the bags: the banker's round picture and "Bank" at the top, a close button at the right.
-2. Below the title, the search field runs over the slots, with the clean-up button at the end of the last column.
+2. Below the title, the search field runs over the slots, with two buttons after it: a box (deposit materials) and clean-up at the end of the last column.
 3. The slots look like bag slots: rounded tiles, colored rings, a "!" on items that start a quest. Empty slots are plain tiles.
 4. Right-click an item: it goes to your bags. Drag one in and out, split a stack with Shift, and press clean up. None may say "Interface action failed".
 5. At the bottom: bank bags you bought, a lock on the others, the price of the next one and the "Purchase" button, and your gold at the right.
 6. With more than one page, the pages stand in a dark rail at the right of the window, with a pill behind the open one.
 7. Type in the search field: what does not match goes dark.
 8. Windows, "Bank" off, reload: the game's own bank is back.
+9. Moving items (new, 2026-12-26). Have cloth or ore, a favorite, a class reagent, dynamite and a tool such as a runed rod in your bags. Click the box: only materials go, onto stacks in the bank first, and the chat says how many. Dynamite and a salt shaker have to stay; if they go, the subclass numbers in `Inventory/Rules.lua` are wrong.
+10. Right-click the box and try all five entries, the last two with a search. With a reagent bag, materials you take out go there first.
+11. Fill the bank: it says "The bank is full". Close the bank, start a fight, or pick up an item while it moves: it stops, and nothing stays on the pointer.
+12. Afterwards right-click a potion in your bags and an item in the bank, also in a fight: none may say "Interface action failed".
+13. With a controller, the box opens the menu instead of depositing. Right after a fresh login, "Take out materials" as the very first action finds everything.
+14. `/dump C_Item.GetItemSubClassInfo(7, 2)` and `/dump C_Item.GetItemSubClassInfo(7, 3)`: they have to name explosives and devices (`Inventory/Rules.lua`). `/dump select(2, C_Container.GetContainerNumFreeSlots(5))` shows the family of the reagent bag.
+15. Clean up the bags in the view by kind: the message appears, and its button shows one grid in the new order. If the order does not change there either, `/dump C_Container.GetBackpackAutosortDisabled()` and `/dump C_Container.GetBagSlotFlag(1, Enum.BagSlotFlags.DisableAutoSort)` (bags 1 to 4) say whether a bag is set to be ignored. Try it in a fight too.
 
 ## Inspect
 

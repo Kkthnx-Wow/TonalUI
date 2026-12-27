@@ -608,6 +608,7 @@ function Fake.new(options)
 		env.RAID_CLASS_COLORS[class] = { r = tonumber(hex:sub(1, 2), 16) / 255, g = tonumber(hex:sub(3, 4), 16) / 255, b = tonumber(hex:sub(5, 6), 16) / 255 }
 		env.LOCALIZED_CLASS_NAMES_MALE[class] = class
 	end
+	env.bit = require("bit")
 	env.GetCursorPosition = function() return client.cursorX, client.cursorY end
 	env.IsShiftKeyDown = function() return client.shift or false end
 	env.IsControlKeyDown = env.IsControlKeyDown or function() return client.control or false end
