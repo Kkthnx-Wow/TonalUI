@@ -34,8 +34,9 @@ local function layer(parent, level)
 	return frame
 end
 
-local function around(card, first, last)
-	local pad = floor(PAD * scaled(first))
+-- scale: of the game's bar, where first is a frame of ours.
+local function around(card, first, last, scale)
+	local pad = floor(PAD * (scale or scaled(first)))
 	card:ClearAllPoints()
 	card:SetPoint("BOTTOMLEFT", first, "BOTTOMLEFT", -pad, -pad)
 	card:SetPoint("TOPRIGHT", last, "TOPRIGHT", pad, pad)
@@ -98,7 +99,7 @@ local function dressBar(bar, withTiles)
 		dress(button)
 		if withTiles then
 			-- On the place of the button, because the game hides an empty button.
-			Bars.Tile(button:GetParent())
+			Bars.Tile(button:GetParent()):SetAllPoints(button)
 		end
 	end
 	-- Not a child of the bar, which measures its children to find its own size. The place
@@ -107,7 +108,8 @@ local function dressBar(bar, withTiles)
 	HUD.Backdrop(card, RADIUS)
 	fit(card, function(self)
 		self:SetScale(HUD.Root:GetEffectiveScale())
-		around(self, bar, bar)
+		local frame = Bars.Around(bar)
+		around(self, frame, frame, scaled(bar))
 	end)
 end
 

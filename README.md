@@ -48,9 +48,22 @@ The game's controller buttons, hints and wheels get the same look, and the chat,
 
 TonalUI covers the same ground as other full interfaces, so turn those off first. If you'd rather keep another addon for one part, say your bags or nameplates, turn that part off in TonalUI.
 
-### Speech bubbles in dungeons and raids
+### Pictures for what addons may not change
 
-Addons may not change speech bubbles there, so they keep the game's look. If you want ours, get the folder `Extras` from this repository, as the addon's download does not have it. Copy the `Interface` folder in it into `_forever_`, where the game already has one, and restart the game. You then have `_forever_/Interface/Tooltips/ChatBubble.blp` and `ChatBubbleVertical.blp`. Delete both to go back.
+Addons may not change speech bubbles in dungeons and raids or the tooltips of your buffs, and they do not run at all on the login screen. For those there are pictures in our look that replace the game's own. Get the folder `Extras` from this repository, as the addon's download does not have it, and double-click `Install pictures.bat` in it. It asks which set you want, copies it, and can take everything out again. Then close the game completely and start it again.
+
+By hand, copy a folder from this table into `_forever_`, where the game already has a folder `Interface`:
+
+| Copy | What changes |
+|---|---|
+| `Extras/Interface` | Speech bubbles (`ChatBubble...`), and the game's tooltips and small boxes (`UIFrameTooltip...`), all in `Interface/Tooltips` |
+| `Extras/Login/Interface` | Login screen: buttons, boxes for name and password, check boxes and messages. Character screen: buttons, the bar at the top, and the list of your characters with our signs of both factions. The window with the realms. A new character: panels, flags, icons and lists |
+
+The game uses the login pictures in the world too: its big red buttons, check boxes, scroll bars, dropdown lists, tabs and message windows change wherever no addon draws its own. The moving background, the logos and the list of accounts stay as they are.
+
+Our class icons on the screen for a new character need one more step, because the game keeps them in one picture with Blizzard's portraits. With Python and Pillow installed, run `python Tools/make-class-icons.py`. It reads the picture from your own game and puts our icons in, then `Install pictures.bat` copies it with the rest. Do it again after a patch that adds races, and do not share the result.
+
+To go back, choose 4 in `Install pictures.bat`, or delete the files you copied, and restart the game.
 
 ## Commands
 

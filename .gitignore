@@ -12,5 +12,8 @@ dist/
 *.orig
 __pycache__/
 
+# Made from the player's own game, holds Blizzard's portraits: Tools/make-class-icons.py
+Extras/Login/Interface/Glues/CharacterCreate/CharacterCreateIcons.blp
+
 # Editor settings
 .vscode/

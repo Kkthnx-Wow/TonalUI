@@ -5,7 +5,7 @@
 
 local _, T = ...
 
-local Get = T.Settings.Get
+local Get, Shell = T.Settings.Get, T.Shell
 local ipairs, pairs, GetTime, issecretvalue = ipairs, pairs, GetTime, issecretvalue
 
 -- Seconds in which a quest is not tried again. When the game refuses one, the talk may begin anew.
@@ -30,7 +30,7 @@ end
 -- A repeatable quest takes goods or money each time, such as cloth for reputation. frequency: daily and the like.
 local function mayAccept(id, trivial, repeatable, frequency)
 	local often = repeatable or frequency and frequency ~= Enum.QuestFrequency.Default
-	return Get("auto.accept") and not trivial and not often and not C_QuestLog.IsRepeatableQuest(id) and hasRoom()
+	return Get("auto.accept") and not trivial and not often and not C_QuestLog.IsRepeatableQuest(id) and not Shell.BeginsAtOnce(id) and hasRoom()
 end
 
 -- A quest that is not in the log is one where the talk itself takes the goods. Those wait for the player.

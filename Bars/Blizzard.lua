@@ -232,6 +232,7 @@ local function placeAll()
 	end
 	raise(_G.BottomManagedFrameContainer)
 	T.Shell.PlaceEdges()
+	Bars.PlaceLoose()
 	Bars.FitExtra()
 end
 
@@ -355,6 +356,7 @@ function Bars.PlaceGame()
 		end
 	end
 	hooksecurefunc(_G.BottomManagedFrameContainer, "SetPoint", raise)
+	Bars.LoosenGame()
 	-- Edit Mode shows every bar, and leaves them where the game wants them.
 	EventRegistry:RegisterCallback("EditMode.Enter", later, ours)
 	EventRegistry:RegisterCallback("EditMode.Exit", later, ours)
@@ -365,5 +367,13 @@ function Bars.PlaceGame()
 	T.Listen("PlacesChanged", soon)
 	local watcher = CreateFrame("Frame")
 	watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
-	watcher:SetScript("OnEvent", watchVehicle)
+	-- A new stance makes its bar longer.
+	watcher:RegisterEvent("UPDATE_SHAPESHIFT_FORMS")
+	watcher:SetScript("OnEvent", function(_, event)
+		if event == "UPDATE_SHAPESHIFT_FORMS" then
+			later()
+		else
+			watchVehicle()
+		end
+	end)
 end

@@ -1,12 +1,14 @@
-# Unreleased
+# TonalUI 1.3.0
 
 - Contrast: standard, medium or high, under Appearance. Text, signs and lines stand out more from the cards.
 - Flight time: while you fly, a card shows where to and how long it still takes. The flight map tells the time of each route you have flown before. The first flight on a route measures it, for all your characters. Turn it off under Helpers.
-- Helpers can accept quests and hand them in. They leave out quests far below your level, daily and repeatable ones, quests that turn on PvP or that a player shares, and those with a reward to choose or money to pay. Hold Shift to read one first. Off until you turn them on.
+- Helpers can accept quests and hand them in. They leave out escorts and quests that start a fight at once, quests far below your level, daily and repeatable ones, quests that turn on PvP or that a player shares, and those with a reward to choose or money to pay. Hold Shift to read one first. The list of escorts and fights comes from community data and may miss one. Off until you turn them on.
 - Helpers can accept a summons after 5 seconds, and a resurrection from your group once the fight of whoever offers it is over. One that brings resurrection sickness waits for you. Off until you turn them on.
 - Speech bubbles in dungeons and raids: two pictures in our look to put in the game's folder yourself, as addons may not change them there. They are not in the addon's download but in the folder `Extras` on GitHub, and the README says where they go.
+- More pictures to put in the game's folder yourself: one set for the game's own tooltips, such as those of your buffs, and one for the login screen, the realm list, and choosing or creating a character. `Install pictures.bat` in the folder `Extras` of the repository puts them in and takes them out again. The README says what else they change, and how to get our class icons there too.
 - The light theme is gone. With "Dark theme" off, everything is stone grey with light text, closer to the game's own windows.
 - Bags: empty slots of a special bag show the game's own picture for it, tinted in a color of its own: ammunition, soul shards, herbs, enchanting, mining, leather, reagents, keys and more. You see it in our inventory, the game's bags and the bank. In "One grid" a strip in that color runs under the slots, full or empty.
+- Move mode: the pet bar and the stance bar can be moved on their own. Reset puts them back beside action bar 1.
 - Inventory: right-click a bag at the bottom to leave it out of the clean-up or of selling junk. Before, a bag you had once set to be ignored could not be set back while our inventory was on. If every bag is left out, the button says so.
 - Inventory: after a clean-up, items no longer vanish from view while the pointer is on the slots. With a controller they no longer stand under the wrong headings.
 - Inventory: a slot no longer stays faded when its item was freed while the bags were closed.
@@ -23,7 +25,7 @@
 - Quick settings: the corner of the minimap card no longer shows behind the panel.
 - Bank: a new button beside clean-up puts your crafting materials in the bank and fills the stacks there first. Favorites, reagents for spells, tools and explosives stay with you. A right click offers more: deposit what the bank already has, take materials out, or move what you searched for. With a controller the button opens this menu.
 - Inventory: cleaning up your bags seemed to do nothing in the "Categories" view, because the new order only shows in "One grid". A message now says so, with a button to change the view.
-- LayerWeaver wears our look: its window with layers and options, the small bar and the minimap button, with signs of ours. Needs a LayerWeaver newer than 1.0.0. Turn it off under Windows.
+- LayerWeaver wears our look: its window with layers and options, the small bar and the minimap button, with signs of ours. Needs LayerWeaver 1.1.0 or newer. Turn it off under Windows.
 
 # TonalUI 1.2.0
 

@@ -1,5 +1,7 @@
 * text=auto
+*.bat text eol=crlf
 *.tga binary
+*.blp binary
 *.ttf binary
 *.ogg binary
 *.png binary

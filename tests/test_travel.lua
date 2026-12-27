@@ -57,6 +57,23 @@ test("quests are accepted only when wanted, and not what costs a thought", funct
 	equal(client.errors[1], nil)
 end)
 
+test("an escort or a fight that begins at once waits for the player, also in a list", function()
+	local client, T = start({ ["auto.accept"] = true })
+	for _, id in ipairs({ 435, 99123, 590 }) do
+		client.talk.id = id
+		client:event("QUEST_DETAIL", 0)
+		equal(done(client), "", id)
+		client.talk.offers = { { questID = id } }
+		client:event("GOSSIP_SHOW")
+		equal(done(client), "", "in a list: " .. id)
+	end
+	client.talk.id = 434000
+	client:event("QUEST_DETAIL", 0)
+	equal(done(client), "accept", "any other")
+	equal(T.Shell.BeginsAtOnce(436), false)
+	equal(client.errors[1], nil)
+end)
+
 test("quests are handed in when nothing is to choose or to pay", function()
 	local client, T, env = start({ ["auto.finish"] = true })
 	client:event("QUEST_PROGRESS")

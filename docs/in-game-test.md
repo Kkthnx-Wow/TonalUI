@@ -135,6 +135,7 @@ Restart the game, because there are new files. KkthnxUI and other bar addons hav
 1. `/tonal`, Action bars, Buttons: switch each option and look at the bars. Macro names need a macro on a bar.
 2. Keys: "Cast on key press" and "Lock the bars" change the same options in the game's own settings.
 3. `/tonal move`, drag bar 1 to the left edge, then to the top. The pet and stance bars follow and stay on the screen. Reset all brings everything back.
+   Then drag the pet bar somewhere else. Dismiss and call the pet in a fight: the bar comes back where you put it, its buttons work, and no "action blocked" appears. Reset puts it beside bar 1 again.
 4. Set bar 1 to 10 buttons and change stance or form. The key of button 12 casts what the game's page has there.
 5. Set a bar to "In combat" and type `/reload` in a fight. The bar shows.
 6. If the game has a vehicle with its own bars: `/reload` in it and leave. The stance bar and the leave button work again.
@@ -485,7 +486,12 @@ Do `/reload` first.
 3. Take a flight over several stops: the card stays until you land. Ask to land early: the card says so, and the time is not kept. A `/reload` in the air ends the card until the next flight.
 4. With a controller, fly once from the flight map: same card.
 5. Under Helpers turn on Accept quests and Hand in quests. Take a new quest, one from someone with several, and hand one in. With Shift held nothing happens by itself. A quest with a choice of rewards, a repeatable one and one that costs money wait for you.
-6. Let someone in your group share a quest: it waits for you. Accept an escort quest with the helper on: the escort may start at once.
+6. Let someone in your group share a quest: it waits for you. Open an escort quest with the helper on: it waits for you too.
 7. Turn on Accept summons: after 5 seconds you are summoned. Click Decline before that: you are not. In a fight it waits for the end.
 8. With both pictures from `Extras` in `_forever_/Interface/Tooltips` and the game restarted: say something in a dungeon. The bubble is dark and round, its tail touches it, and no old metal edge is left at the sides.
-9. Turn on Accept resurrections and let someone of your group raise you after a fight. There must be no "blocked" message.
+9. Copy `Extras/Interface` into `_forever_` and restart the game. Point at a buff beside the minimap: the tooltip is dark and round without the game's metal edge, and its corners meet the sides. Look at a small box of the game too, such as the one with the list of a dropdown.
+10. Double-click `Extras/Install pictures.bat`, choose 3 and restart the game. On the login screen, look at both boxes, the check box, and each button at rest, pointed at, pressed and disabled. Enter a wrong name for a message. Then look at creating a character: nothing is cut off, torn or green.
+11. On the character screen: the bar at the top is one piece with round lower corners, and each of its buttons lights up. Point at a card and choose it: a light line stands around it. Drag one to another place. Point at, press and disable the buttons for deleting, hiding gear and turning. Type in the search box: its lines are thin. The list and the panels for a new character are dark with a thin line and round corners, no bronze is left, and no square corner sticks out. The signs of the factions are ours, in full color on the chosen card and dimmed on the others. With more characters than fit, drag the scroll bar.
+12. Change the realm: the window is one dark panel, the heads of the columns have an arrow, the chosen realm is easy to read, and the tabs hang from the lower edge. Then create a character: flags, logos, the frames around races and classes, the figures for the body, our class icons if `Tools/make-class-icons.py` was run (the portraits of the races are unchanged), and on the next page the round icons, lists and colors.
+13. In the world, open the game menu and a message such as the one for deleting an item: with and without our skin, nothing is torn.
+14. Turn on Accept resurrections and let someone of your group raise you after a fight. There must be no "blocked" message.

@@ -958,6 +958,76 @@ test("the pet bar and the leave button follow bar 1, and stay on the screen", fu
 	noErrors(client)
 end)
 
+local function loose(T, id)
+	for _, m in ipairs(T.HUD.Movers) do if m.id == id then return m end end
+end
+
+test("the pet and stance bars can be moved, and stay there when the game stacks its bars in a fight", function()
+	for _, scale in ipairs({ 0.8, 1, 1.4 }) do
+		for id, name in pairs({ petbar = "PetActionBar", stancebar = "StanceBar" }) do
+			local T, client = start({ set = { ["size.scale"] = scale } })
+			local env = client.env
+			local bar, mover = env[name], loose(T, id)
+			local first, second = bar.actionButtons[1], bar.actionButtons[2]
+			-- The chat came after the bars, and they make room for it.
+			client:show(name, true)
+			client:update(0.2)
+			local home, low = first:rect()
+			local left, bottom, wide = T.HUD.Rect(mover)
+			local pad = first:rect() - cardOf(first:GetParent()):rect()
+			near(left, (bar:rect()), 1)
+			near(bottom, (select(2, bar:rect())), 1)
+			near(wide, bar:GetWidth(), 0.01)
+			equal(bar.mouse, nil, "nothing changed yet")
+
+			T.HUD.MoveTo(mover, 700, 500)
+			local function there(what)
+				near(first:rect(), 700, 1, what)
+				near((select(2, first:rect())), 500, 1, what)
+				near(second:rect() - first:rect(), 32, 0.01, what)
+				local card = cardOf(first:GetParent())
+				near(first:rect() - card:rect(), pad, 0.01, "as far from the edge as before")
+				assert(card:rect() < 700 and select(3, card:rect()) > 700 + wide - 1, "its card came along")
+			end
+			there("at once")
+			client:update(0.2)
+			there("after a while")
+			client.combat = true
+			client:show(name, false)
+			equal(first:IsVisible(), false)
+			client:show(name, true)
+			client:update(0.2)
+			equal(first:IsVisible(), true)
+			there("called in a fight")
+			client.combat = false
+
+			client:edit(true)
+			near(first:rect(), (bar:rect()), 0.01, "at home in Edit Mode")
+			client:edit(false)
+			there("after Edit Mode")
+
+			T.HUD.ResetPlace(mover)
+			client:update(0.2)
+			near(first:rect(), home, 0.01, "back")
+			near((select(2, first:rect())), low, 0.01, "back")
+			noErrors(client)
+		end
+	end
+end)
+
+test("a moved pet bar is there after login, also without a pet at first", function()
+	local T, client = start({ pet = false, set = { ["place.petbar"] = "BOTTOMLEFT 500.00 400.00" } })
+	equal(T.HUD.IsUsed(loose(T, "petbar")), true)
+	client.combat = true
+	client:show("PetActionBar", true)
+	local left, bottom = client.env.PetActionButton1:rect()
+	near(left, T.dp(500), 1)
+	near(bottom, T.dp(400), 1)
+	noErrors(client)
+	local other = start({ pet = false })
+	equal(other.HUD.IsUsed(loose(other, "petbar")), false, "no box for a bar that is not there")
+end)
+
 test("a second bar of the game that only counts as shown moves nothing in a fight", function()
 	local T, client = start({ secondInCombat = true })
 	local pet, stance = client.env.PetActionBar, client.env.StanceBar

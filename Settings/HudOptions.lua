@@ -442,7 +442,7 @@ toggle("helpers", "auto.junk", L["Sell gray items"], L["At any merchant. The las
 toggle("helpers", "auto.invite", L["Accept invitations"], L["From friends and your guild, while you are not in a group or a queue"], "live", false)
 toggle("helpers", "auto.revive", L["Accept resurrections"], L["From your group, without resurrection sickness, and once whoever offers it is out of the fight"], "live", false)
 toggle("helpers", "auto.summon", L["Accept summons"], L["After 5 seconds, so that you can still say no"], "live", false)
-toggle("helpers", "auto.accept", L["Accept quests"], L["Not the ones far below your level, daily and repeatable ones, shared ones, or those that turn on PvP. Hold Shift to read one first"], "live", false)
+toggle("helpers", "auto.accept", L["Accept quests"], L["Not escorts, shared, daily or repeatable quests, those far below your level, or those that turn on PvP. Hold Shift to read one first"], "live", false)
 toggle("helpers", "auto.finish", L["Hand in quests"], L["When there is no reward to choose and no money to pay. Hold Shift to skip it once"], "live", false)
 toggle("helpers", "flight.on", L["Flight time"], L["A card with the time left while you fly, and the time on the flight map. Each route is measured the first time you take it"], "reload")
 toggle("helpers", "auto.quiet", L["Hide errors in combat"], L["The red lines about rage, range and the like. Notifications still tell when your bags are full"], "live", false)
