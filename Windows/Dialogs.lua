@@ -304,7 +304,7 @@ local function dressRegistrar()
 	local spot = CreateFrame("Frame", nil, box)
 	spot:SetPoint("TOPLEFT", -GAP, 0)
 	spot:SetPoint("BOTTOMRIGHT", GAP, 0)
-	Look.Shape(box, "nightLine", FIELD):SetAllPoints(spot)
+	Look.Shape(box, "nightBand", FIELD):SetAllPoints(spot)
 	Look.FocusRing(box, FIELD, spot)
 	Look.Words(box, "onNight")
 

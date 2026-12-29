@@ -9,7 +9,7 @@
 
 local _, T = ...
 
-local L, HUD, Controls, Theme, Media, Size, Bars, dp = T.L, T.HUD, T.Controls, T.Theme, T.Media, T.Size, T.Bars, T.dp
+local L, Controls, Theme, Media, Size, Bars, dp = T.L, T.Controls, T.Theme, T.Media, T.Size, T.Bars, T.dp
 local ipairs, max, min, floor, sort, date = ipairs, math.max, math.min, math.floor, table.sort, date
 local CreateFrame = T.CreateFrame
 

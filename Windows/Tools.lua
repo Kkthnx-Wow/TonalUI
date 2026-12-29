@@ -41,7 +41,7 @@ end
 -- ---------------------------------------------------------------------------
 
 local function paintTile(tile)
-	tile:SetVertexColor(Theme.Color("nightLine"))
+	tile:SetVertexColor(Theme.Color("nightBand"))
 end
 
 -- A picture to choose.
@@ -219,7 +219,7 @@ local function dressAddon(row)
 		-- As high as the row, or it would reach into the next ones.
 		row.LoadAddonButton:SetHeight(row:GetHeight())
 		place(row.LoadAddonButton, "RIGHT")
-		Look.Button(row.LoadAddonButton, "nightLine", "onNight", 10)
+		Look.Button(row.LoadAddonButton, "nightBand", "onNight", 11)
 	end
 	if row.HighlightTexture then
 		Look.Relight(row.HighlightTexture, FIELD, row)
@@ -332,7 +332,7 @@ local function dressClock()
 	-- On the panel a field needs a lighter ground than elsewhere.
 	for _, key in ipairs({ "HourDropdown", "MinuteDropdown", "AMPMDropdown" }) do
 		Look.Dropdown(alarm[key])
-		Look.Shape(alarm[key], "nightLine", FIELD, "BACKGROUND", 1)
+		Look.Shape(alarm[key], "nightBand", FIELD, "BACKGROUND", 1)
 	end
 	place(message, "TOPLEFT", window, "TOPLEFT", EDGE, -124)
 	Look.Hide(box)
@@ -341,7 +341,7 @@ local function dressClock()
 	local spot = CreateFrame("Frame", nil, box)
 	spot:SetPoint("TOPLEFT", -GAP, 0)
 	spot:SetPoint("BOTTOMRIGHT", GAP, 0)
-	Look.Shape(box, "nightLine", FIELD):SetAllPoints(spot)
+	Look.Shape(box, "nightBand", FIELD):SetAllPoints(spot)
 	Look.FocusRing(box, FIELD, spot)
 	Look.Words(box, "onNight")
 	dressBox(_G.TimeManagerAlarmEnabledButton)

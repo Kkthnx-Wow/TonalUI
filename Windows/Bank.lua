@@ -178,7 +178,7 @@ local function dressMoney(panel)
 	Look.Hide(money.Border)
 	dressCoins(money.MoneyDisplay)
 	for _, button in ipairs({ money.WithdrawButton, money.DepositButton }) do
-		Look.Button(button, "nightLine", "onNight", 11)
+		Look.Button(button, "nightBand", "onNight", 11)
 	end
 	-- The price of the next bag slot, and the button to buy it.
 	dressCoins(panel.MoneyDisplay)

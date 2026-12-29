@@ -7,7 +7,7 @@ local _, T = ...
 
 local HUD, Values, Media, Size, dp = T.HUD, T.Values, T.Media, T.Size, T.dp
 local After, InCombatLockdown, IsInGroup, UnitIsVisible = C_Timer.After, InCombatLockdown, IsInGroup, UnitIsVisible
-local ipairs, issecretvalue, pairs, select, wipe = ipairs, issecretvalue, pairs, select, wipe
+local ipairs, issecretvalue, select, wipe = ipairs, issecretvalue, select, wipe
 
 -- By class: the first rank of a buff and of the one for the whole group. Only their names are used, so every rank
 -- counts. The IDs are proven in tests/test_signs.lua. mana: of no use to those without.
@@ -16,6 +16,9 @@ local BUFFS = {
 	DRUID = { { 1126, 21849 } },
 	MAGE = { { 1459, 23028, mana = true } },
 }
+-- What a campfire gives. Its list of benefits can hold one that excludes a buff of ours (first aid kit, incense
+-- candle, enchanted lute, banner), and the aura does not say which. So who has it lacks nothing.
+local CAMP = 1229741
 local NO_MANA = { WARRIOR = true, ROGUE = true }
 -- As large as the icon of a debuff on a raid card and in its place (raid in Auras.lua). gap: to the health number
 -- of a party card. In dp.
@@ -26,6 +29,7 @@ local FAINT = 0.5
 local WAIT = 0.5
 
 local cards, events = {}, CreateFrame("Frame")
+local campName
 -- What the player can cast: { id, group, name, groupName, icon, mana }.
 local castable = {}
 -- on: somebody could lack something now. stale: who has to be looked at, everybody with all.
@@ -51,6 +55,7 @@ end
 
 local function learn()
 	wipe(castable)
+	campName = C_Spell.GetSpellName(CAMP)
 	for _, buff in ipairs(myBuffs()) do
 		local name, groupName = C_Spell.GetSpellName(buff[1]), C_Spell.GetSpellName(buff[2])
 		if name and groupName and knows(buff[1], name) then
@@ -66,14 +71,21 @@ end
 
 -- The game says nothing about a hidden aura, just as if it were not there. So this has to be asked first.
 local function readable()
-	local secret = C_Secrets.ShouldAurasBeSecret()
-	if issecretvalue(secret) or secret then
+	if not HUD.AreAurasReadable() then
 		return false
 	end
 	for _, buff in ipairs(castable) do
-		buff.hidden = isSecret(buff.id) or isSecret(buff.group)
+		buff.hidden = isSecret(buff.id) or isSecret(buff.group) or isSecret(CAMP)
 	end
 	return true
+end
+
+-- For Shell/Reminders.lua.
+HUD.IsAuraSecret, HUD.CAMP = isSecret, CAMP
+
+function HUD.AreAurasReadable()
+	local secret = C_Secrets.ShouldAurasBeSecret()
+	return not (issecretvalue(secret) or secret)
 end
 
 local function has(unit, name)
@@ -97,7 +109,8 @@ local function lacking(unit)
 	end
 	for _, buff in ipairs(castable) do
 		if not buff.hidden and useful(buff, unit) and not has(unit, buff.name) and not has(unit, buff.groupName) then
-			return buff.icon
+			-- Asked last: nearly everybody has either the buff or no camp.
+			return not (campName and has(unit, campName)) and buff.icon or nil
 		end
 	end
 end

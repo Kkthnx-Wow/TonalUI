@@ -1,9 +1,25 @@
+# TonalUI 1.4.0
+
+- Reminders: outside of fights, a row above the castbar shows what you lack. It covers your own buffs, poisons, imbues, spellstones and firestones on your weapons, and a pet that is gone or dead. Oils and weapon stones only in dungeons and raids, when you carry some. A click casts or uses it. When there is a choice, such as an aspect or a demon, it offers what you had last. Turn it off under Buffs, all of it or a part, and move it in move mode.
+- Action bars: a spell has a small arrow in its corner when you know a higher rank that is on none of your bars. Turn it off under Action bars.
+- Action bars: a list of spells, such as the tracking of a hunter, has our look on a card of its own and buttons as large as those of the bar. It opens away from its bar, so an upright one is no longer covered, and a small arrow beside the button shows the way.
+- Callboard wears our look: its window with the list, menus and filters, the box to post in chat, and its tab at the group finder. Damage from afar has a sign of its own, a bow. Turn it off under Windows.
+- Bags: with a window for each bag, a long name such as Small Brown Pouch goes over two lines, so you can tell them apart.
+- Pet and stance bars no longer lie on the chat right after login on a low screen.
+- The warning before a world refresh keeps clear of the pet's card at a large interface size.
+- Menus: a long list that scrolls shows its lines again. They were hidden behind our card, for example in the dungeon list of the addon Callboard.
+- With medium or high contrast, words on buttons and cards in the game's windows are readable again. The ground under them had become too light.
+- Minimap: when a key hides the map, closing the quick settings no longer brings back its empty card.
+- Missing buffs: a player with the benefits of a camp no longer shows the sign, as some of them exclude your buff.
+- Pictures for the login and character screens (folder `Extras` on GitHub): the box with news on the character screen and the yellow signs, such as arrows and ticks, have our look too. Run `Install pictures.bat` again to get them.
+- Translations: corrected words that were wrong, incomplete, or named one thing in two ways.
+
 # TonalUI 1.3.0
 
 - Contrast: standard, medium or high, under Appearance. Text, signs and lines stand out more from the cards.
 - Flight time: while you fly, a card shows where to and how long it still takes. The flight map tells the time of each route you have flown before. The first flight on a route measures it, for all your characters. Turn it off under Helpers.
 - Helpers can accept quests and hand them in. They leave out escorts and quests that start a fight at once, quests far below your level, daily and repeatable ones, quests that turn on PvP or that a player shares, and those with a reward to choose or money to pay. Hold Shift to read one first. The list of escorts and fights comes from community data and may miss one. Off until you turn them on.
-- Helpers can accept a summons after 5 seconds, and a resurrection from your group once the fight of whoever offers it is over. One that brings resurrection sickness waits for you. Off until you turn them on.
+- Helpers can accept a summons after 5 seconds, and a resurrection from your group once the player offering it is out of combat. One that brings resurrection sickness waits for you. Off until you turn them on.
 - Speech bubbles in dungeons and raids: two pictures in our look to put in the game's folder yourself, as addons may not change them there. They are not in the addon's download but in the folder `Extras` on GitHub, and the README says where they go.
 - More pictures to put in the game's folder yourself: one set for the game's own tooltips, such as those of your buffs, and one for the login screen, the realm list, and choosing or creating a character. `Install pictures.bat` in the folder `Extras` of the repository puts them in and takes them out again. The README says what else they change, and how to get our class icons there too.
 - The light theme is gone. With "Dark theme" off, everything is stone grey with light text, closer to the game's own windows.

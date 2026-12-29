@@ -5,8 +5,6 @@ local Scan, names = require("secret_scan"), require("secret_names")
 
 -- Looked at and right, or known and still open. Key: file and function, with how many places.
 local KNOWN = {
-	["Controls/TextField.lua HasFocus"] = { 1, "our own field, which nobody gives a secret or forbids to ask" },
-	["Controls/ColorPicker.lua HasFocus"] = { 1, "our own field" },
 	["Windows/Look.lua GetScript"] = { 2, "no secret answer; only forbidden widgets refuse it, and HookScript refuses those too" },
 }
 

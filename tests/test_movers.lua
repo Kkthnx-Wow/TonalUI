@@ -616,3 +616,17 @@ test("after a switch to the other interface move mode offers the reload", functi
 		end
 	end
 end)
+
+test("a part that is dragged but stays where it is tells nobody", function()
+	local client = Fake.new()
+	local T = client:loadAll()
+	client:event("PLAYER_LOGIN")
+	client:settle()
+	local count = 0
+	T.Listen("PlacesChanged", function() count = count + 1 end)
+	for _ = 1, 10 do T.HUD.MoveTo(mover(T, "player"), 300, 300) end
+	equal(count, 1)
+	T.HUD.MoveTo(mover(T, "player"), 310, 300)
+	equal(count, 2)
+	equal(client.errors[1], nil)
+end)

@@ -7,7 +7,7 @@
 
 local _, T = ...
 
-local HUD, Values, Controls, Theme, Media, dp = T.HUD, T.Values, T.Controls, T.Theme, T.Media, T.dp
+local HUD, Values, Controls, Media, dp = T.HUD, T.Values, T.Controls, T.Media, T.dp
 local pairs, ipairs, select, issecretvalue, After = pairs, ipairs, select, issecretvalue, C_Timer.After
 local UnitExists, UnitCanAttack, UnitIsPlayer, UnitReaction = UnitExists, UnitCanAttack, UnitIsPlayer, UnitReaction
 local UnitInParty, UnitInRaid = UnitInParty, UnitInRaid

@@ -64,9 +64,9 @@ local function setUp(window)
 			Settings.SetPosition(ID, "CENTER", x * share - middleX, y * share - middleY)
 		end
 		refresh()
-	end)
+	end, HUD.MayMove)
 	grip:HookScript("OnDragStart", function()
-		held = true
+		held = HUD.MayMove(window)
 	end)
 	grip:SetScript("OnDoubleClick", function()
 		Settings.SetPosition(ID)

@@ -265,6 +265,7 @@ local function create(row, def)
 		-- Leaves a level between the card and the buttons for a glow.
 		button:SetFrameLevel(bar:GetFrameLevel() + 2)
 		Bars.Dress(button, size)
+		Bars.DressArrow(button)
 		bar.buttons[i] = button
 	end
 	if def.page then
@@ -315,6 +316,13 @@ local function choose()
 	end
 end
 
+local function turnFlyouts()
+	for _, bar in pairs(Bars.List) do
+		local count, columns = shape(bar.def)
+		Bars.TurnFlyout(bar, ceil(count / columns) > columns)
+	end
+end
+
 -- Where an upright bar stands depends on the others, so they are placed together.
 local function placeUpright()
 	for row = 4, #DEFS do
@@ -348,6 +356,7 @@ local function sync()
 	if made then
 		placeUpright()
 	end
+	turnFlyouts()
 	onEvent()
 	Bars.ShowPetKeys()
 	Bars.UpdateFades()
@@ -371,8 +380,10 @@ HUD.Part(function()
 		return
 	end
 	Bars.HideGame()
+	Bars.DressFlyout()
 	sync()
 	Bars.WatchFades()
+	Bars.WatchRanks()
 	-- Before the game's bars follow the new sizes.
 	T.Listen("HudChanged", sync)
 	-- A part being moved says so on every frame, and each bar places twelve buttons.
@@ -383,6 +394,7 @@ HUD.Part(function()
 			C_Timer.After(0.1, function()
 				waiting = false
 				HUD.WhenSafe(placeUpright)
+				HUD.WhenSafe(turnFlyouts)
 			end)
 		end
 	end)

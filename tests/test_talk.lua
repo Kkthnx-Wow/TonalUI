@@ -83,13 +83,13 @@ test("quest: the page with the offer has light text, cards and quality rings", f
 	local rewards = env.QuestInfoRewardsFrame
 	local first = rewards.RewardButtons[1]
 	equal(first.NameFrame.alpha, 0); equal(first.IconBorder.alpha, 0)
-	equal(shape(first, "nightLine"):IsShown(), true)
+	equal(shape(first, "nightBand"):IsShown(), true)
 	local ring = picture(first, "Ring")
 	equal(ring:IsShown(), true); near(ring:GetVertexColor(), 0, 0.01); near(select(3, ring:GetVertexColor()), 0.87, 0.01)
 	-- What cannot be used stays red.
 	near(select(2, rewards.RewardButtons[2].Icon:GetVertexColor()), 0, 0.01)
 	equal(rewards.TitleFrame.FrameLeft.alpha, 0)
-	for button in rewards.spellRewardPool:EnumerateActive() do equal(shape(button, "nightLine"):IsShown(), true) end
+	for button in rewards.spellRewardPool:EnumerateActive() do equal(shape(button, "nightBand"):IsShown(), true) end
 	for header in rewards.spellHeaderPool:EnumerateActive() do role(T, header, "onNightVariant") end
 	noErrors(client)
 end)
@@ -139,7 +139,7 @@ test("quest: texts and rewards are given back when the window closes and when th
 	equal((env.QuestInfoTitleHeader:GetShadowOffset()), 1, "the game's shadow is back")
 	client:questLog()
 	equal(look(env), want)
-	equal(shape(env.QuestInfoRewardsFrame.RewardButtons[1], "nightLine"):IsShown(), false)
+	equal(shape(env.QuestInfoRewardsFrame.RewardButtons[1], "nightBand"):IsShown(), false)
 	-- Once more, and now the log takes them while the window is open.
 	client:talkTo("Reward", data)
 	role(T, env.QuestInfoTitleHeader, "onNight")
@@ -161,10 +161,10 @@ test("quest: with our quest log, the texts stay light when it takes them from th
 	env.QuestFrame:Hide()
 	role(T, env.QuestInfoTitleHeader, "onNight")
 	-- The large rewards are the game's again.
-	equal(shape(env.QuestInfoRewardsFrame.RewardButtons[1], "nightLine"):IsShown(), false)
+	equal(shape(env.QuestInfoRewardsFrame.RewardButtons[1], "nightBand"):IsShown(), false)
 	-- And ours once more with the next quest.
 	client:talkTo("Detail", { items = ITEMS })
-	equal(shape(env.QuestInfoRewardsFrame.RewardButtons[1], "nightLine"):IsShown(), true)
+	equal(shape(env.QuestInfoRewardsFrame.RewardButtons[1], "nightBand"):IsShown(), true)
 	noErrors(client)
 end)
 

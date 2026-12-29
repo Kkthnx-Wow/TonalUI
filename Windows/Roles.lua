@@ -31,6 +31,8 @@ local ROLES = {
 	["ui-lfg-roleicon-tank-micro-groupfinder"] = "TANK",
 	["ui-lfg-roleicon-healer-micro-groupfinder"] = "HEALER",
 	["ui-lfg-roleicon-dps-micro-groupfinder"] = "DAMAGER",
+	-- The game knows it, but only Callboard shows it: damage from afar.
+	["ui-lfg-roleicon-rangeddps-micro-groupfinder"] = "RANGED",
 	["newplayerchat-chaticon-newcomer"] = "NEWCOMER",
 }
 local CLASSES, NAMES = {}, {}
@@ -108,6 +110,16 @@ function Roles.Swap(texture)
 	elseif CLASSES[atlas] then
 		Roles.Class(texture, CLASSES[atlas])
 	end
+end
+
+local function mark(atlas, height)
+	local name = atlas:lower()
+	return ROLES[name] and Media.RoleMark(ROLES[name], height) or CLASSES[name] and Media.ClassMark(CLASSES[name], height) or nil
+end
+
+-- The same inside a text. The game writes them as CreateAtlasMarkup does (SharedXMLBase/TextureUtil.lua).
+function Roles.InText(text)
+	return (text:gsub("|A:([^:|]+):(%d+)[^|]*|a", mark))
 end
 
 local function swapAll(list)

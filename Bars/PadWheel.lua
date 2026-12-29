@@ -153,18 +153,6 @@ local function newSign(parent, key, high, icon)
 	return sign
 end
 
-local PICTURES = { "NormalTexture", "HoverTexture", "PressedTexture", "ActiveTexture", "DisabledTexture", "LoadBar", "HoldIndicatorBG",
-	"LoadBarBG", "HoldIndicator", "SpinnerTip" }
-
--- The game sets these pictures again for every controller, but never their opacity (InputIconTexture.lua:596-795).
--- The glow gets its own from an animation, and its picture only comes from the XML.
-local function empty(icon)
-	for _, key in ipairs(PICTURES) do
-		icon[key]:SetAlpha(0)
-	end
-	icon.LoadBarGlow:SetTexture(nil)
-end
-
 -- ---------------------------------------------------------------------------
 -- The wheels of spells and pets
 -- ---------------------------------------------------------------------------
@@ -663,7 +651,7 @@ end
 
 local function takeMenuKeys(radial)
 	for key, name in pairs({ left = "PageLeftInputPrompt", right = "PageRightInputPrompt" }) do
-		empty(radial[name])
+		Pad.EmptyIcon(radial[name])
 		local sign = newSign(radial[name], key)
 		sign:SetPoint("CENTER", radial[name], "CENTER", 0, 2)
 		partsOf(radial)[key] = sign
@@ -709,7 +697,7 @@ local function takeOptions(radial)
 
 	part.icon = T.Look.Glyph(menu, "groups", HEAD, "onNight")
 	part.icon:SetPoint("LEFT", box, "LEFT", CARD, 0)
-	empty(menu.InputIndicator)
+	Pad.EmptyIcon(menu.InputIndicator)
 	part.key = newSign(menu.InputIndicator, "dpad", PAD_SIGN, PAD_ICON)
 	part.key:SetPoint("CENTER")
 	hooksecurefunc(menu, "SetMenuOptions", onOptions)
@@ -724,10 +712,8 @@ local SIDES = { "LeftIcon", "RightIcon", "CenteredIcons" }
 -- GP/PageUnit.lua:16
 local ACTIVE, DISABLED = 1, 3
 local SLOT = { "NormalTexture", "SelectedTexture", "DisabledTexture", "Background", "ActiveHighlight" }
--- What the game's arrow measures across (Blizzard_Flyout/Flyout.xml), in its units.
-local ARROW = 18
 
-local function wipe(texture)
+local function clearTexture(texture)
 	texture:SetTexture(nil)
 end
 
@@ -754,32 +740,15 @@ local function placeLock(lock)
 	lock:SetPoint("CENTER", lock.button, "CENTER", -at, -at)
 end
 
--- The glows of the triggers come with the first movement of their cluster (GP/ActionBarFocusFX.lua:249-319).
--- Animations write their opacity, and the upper one gets its picture again with every controller.
-local dimmed = {}
-
-local function dim(icon)
-	local top, bottom = icon.animatedGlowTop, icon.animatedGlowBottom
-	if top and not dimmed[top] then
-		dimmed[top] = true
-		wipe(top.GlowTopTexture)
-		hooksecurefunc(top.GlowTopTexture, "SetAtlas", wipe)
-	end
-	if bottom and not dimmed[bottom] then
-		dimmed[bottom] = true
-		wipe(bottom.GlowBottomTexture)
-	end
-end
-
 local function dimTag(cluster, active)
 	local frame = cluster.modifierIcon
 	local part = frame and parts[frame]
 	if not part then
 		return
 	end
-	dim(frame.InputIcon1 or frame)
+	Pad.DimIcon(frame.InputIcon1 or frame)
 	if frame.InputIcon2 then
-		dim(frame.InputIcon2)
+		Pad.DimIcon(frame.InputIcon2)
 	end
 	light(part.key, active)
 end
@@ -807,15 +776,6 @@ local function onCollapse(cluster)
 	onCluster(cluster, false)
 end
 
--- As on the main bar, see PadParts.lua.
-local function onFlyout(arrow)
-	local button = arrow:GetParent()
-	arrow:SetTexCoord(0, 1, 0, 1)
-	arrow:SetRotation(-(button.flyoutArrowAngleRads or 0))
-	Media.Arrow(arrow, ARROW * Bars.Scaled(button))
-	paintArrow(arrow)
-end
-
 local function takeSlot(button, shape, index)
 	Pad.Adopt(button, shape, index)
 	hooksecurefunc(button, "SetChecked", onRing)
@@ -829,9 +789,7 @@ local function takeSlot(button, shape, index)
 	if button.IconOverlay then
 		button.IconOverlay:SetAlpha(0)
 	end
-	hooksecurefunc(button.Arrow, "SetAtlas", onFlyout)
-	onFlyout(button.Arrow)
-	Theme.Bind(button.Arrow, paintArrow)
+	Pad.TakeArrow(button)
 end
 
 -- The game shows its mark on the four fixed actions once, when this screen loads (GP/ActionBarEditFrame.lua:537-580).
@@ -861,7 +819,7 @@ local function takeCluster(cluster)
 	hooksecurefunc(cluster, "CollapseActionButtons", onCollapse)
 	for _, key in ipairs({ "BackgroundFocus", "BackgroundWatermark" }) do
 		if cluster[key] then
-			wipe(cluster[key])
+			clearTexture(cluster[key])
 		end
 	end
 	-- Their pictures only come from the XML, their opacity from animations.
@@ -876,12 +834,12 @@ local function takeTrigger(unit, key)
 	local sign = newSign(frame, key)
 	sign:SetPoint("CENTER", second and frame.IconDivider1 or first, "CENTER")
 	parts[frame] = { key = sign }
-	empty(first)
-	dim(first)
+	Pad.EmptyIcon(first)
+	Pad.DimIcon(first)
 	if second then
-		empty(second)
-		empty(frame.IconDivider1)
-		dim(second)
+		Pad.EmptyIcon(second)
+		Pad.EmptyIcon(frame.IconDivider1)
+		Pad.DimIcon(second)
 	end
 end
 
@@ -931,7 +889,7 @@ end
 local function takePrompt(unit)
 	local prompt = unit.PageTracker.SwitchPagePrompt
 	for _, key in ipairs({ "InputIcon1", "InputIcon2", "InputIcon3", "IconDivider1", "IconDivider2" }) do
-		empty(prompt[key])
+		Pad.EmptyIcon(prompt[key])
 	end
 	local key, back, forward = newSign(prompt, "shoulders"), newSign(prompt, "back"), newSign(prompt, "forward")
 	forward:SetPoint("RIGHT", prompt, "RIGHT", -dp(4), 0)

@@ -477,6 +477,44 @@ Needs a LayerWeaver newer than 1.0.0. Do `/reload` first.
 7. The minimap button in our tray has the sign of layers and opens the window.
 8. Turn off LayerWeaver under Windows and reload: it has its own look again.
 
+## Lists of spells on the action bars
+
+Do `/reload` first.
+
+1. Put a list on a flat bar and on an upright one (hunter: tracking or aspects; mage: portals). A small light arrow stands beside the button, clear of the icon. It goes while the list is open.
+2. Click it: round icons as large as those of the bar lie on a card. The flat bar opens up, or down when it stands in the upper half. The upright one opens to the middle of the screen.
+3. With one list open, click another: the card fits the new one at once. Cast from it: it closes.
+4. Do the same in a fight. No "blocked" message may appear.
+5. Move the bar to the other side of the screen: the arrow and the list turn.
+
+## Reminders and old ranks
+
+Do `/reload` first.
+
+1. Outside of a fight, end one of your own buffs (armor, aspect, aura, shield). After a moment its icon stands above the castbar. Click it: the buff is on you, also with a friendly target, and the icon goes.
+2. Start a fight while the row shows: it goes at once, without a "blocked" message. It also goes on a mount and on a flight.
+3. Rogue: carry poisons and have none on the weapons. One icon for each hand; a click puts the poison on the right one.
+4. Hunter: dismiss the pet. After about three seconds the icon calls it. Let it die: the icon revives it. Warlock: the demon you summoned last is offered.
+5. In a dungeon with a sharpening stone or oil in your bags and nothing on the weapon: its icon shows, outside it does not.
+6. Move the row in move mode, and turn each part off under Buffs.
+7. Put an old rank of a spell on a bar: a small arrow stands in its lower left corner, and the tooltip says that you know a higher rank. Put the highest rank on any bar: the arrow goes.
+
+## Callboard
+
+Needs Callboard 0.9.2 or newer. Do `/reload` first.
+
+1. Open it with `/cb`: a dark card, no stone and no metal frame. Search for dungeons: each row is a card, and no text is cut or lies on another. Choose a row: a line stands around it. Ask a group: "Asked" stands there without a button.
+2. Compare roles with the tooltip of a row: a shield, a cross, two swords for damage up close and a bow from afar. Open places are grey.
+3. Drag the corner at the bottom right as wide as it goes: class icons appear below the roles. Then as small as it goes: "New", size and buttons still have room.
+4. Leave it open for a minute and scroll: icons and fonts stay ours. After three minutes, or when you change what you look for, Search is filled with our color.
+5. Set two filters: the arrow in Filters becomes a cross. Click the cross: the filters are gone and the arrow is back.
+6. Fold and open a section. Choose something with no results: the text and its button stand in the middle.
+7. List or post, then a chat channel: the box to write in is a dark card, and the line around the field shows while you type. Escape closes it.
+8. Open the game's group finder: the pin below the three tabs stands on the same rail and opens Callboard.
+9. Turn on Alerts with an activity picked and wait for one: the toast lies on our card, and its picture is round. The minimap button is in our tray.
+10. Open Callboard for the first time during a fight, and once with a controller: no error.
+11. Turn off Callboard under Windows and reload: it has its own look again.
+
 ## Contrast, flights, quests and summons
 
 Do `/reload` first.

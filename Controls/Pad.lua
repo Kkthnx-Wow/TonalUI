@@ -39,9 +39,12 @@ function Steer.On()
 	return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled() and true or false
 end
 
+-- Outside of a fight, and the game takes calls to its navigation (SecureHelper.lua:26).
 local function mayAsk()
 	return not InCombatLockdown() and not C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType.Combat)
 end
+
+Steer.MayAsk = mayAsk
 
 local function find(frame)
 	for i, one in ipairs(held) do

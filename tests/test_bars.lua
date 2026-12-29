@@ -1154,3 +1154,128 @@ test("the look of our own bars did not change", function()
 	end
 	noErrors(client)
 end)
+
+-- ---------------------------------------------------------------------------
+-- Lists of spells
+-- ---------------------------------------------------------------------------
+
+-- The first button of every bar opens a list with three spells.
+local function lists(set)
+	local actions = {}
+	for _, at in ipairs({ 1, 2, 25, 37, 61 }) do actions[at] = { icon = 136243, flyout = at == 2 and 2 or 1 } end
+	local T, client = start({ actions = actions, flyouts = { { 101, 102, 103 }, { 104 } }, set = set })
+	for id = 101, 104 do client.spells[id] = "Track " .. id end
+	client:settle()
+	return T, client, T.Bars.Kit.Flyout
+end
+
+test("the spells of a list are as large as the button that opens it, on our scale and with our look", function()
+	local T, client, list = lists()
+	client.combat = true
+	client:openFlyout(T.Bars.List[1].buttons[1])
+	equal(list.frame:IsVisible(), true)
+	equal(list.frame.parent, T.HUD.Root, "or it has another scale")
+	equal(list.frame.strata, "DIALOG", "above the other bars")
+	equal(#list.buttons, 3)
+	for _, button in ipairs(list.buttons) do
+		equal(button:GetWidth(), T.Bars.List[1].buttons[1]:GetWidth())
+		equal(button.icon.mask.texture, T.Media.IconShape)
+		equal(button:GetHighlightTexture().texture, T.Media.IconShape)
+		equal(button:GetPushedTexture().texture, T.Media.IconShape)
+	end
+	noErrors(client)
+end)
+
+test("the card of a list lies around the spells that show, wherever it opens", function()
+	local T, client, list = lists()
+	local card = T.Bars.FlyoutCard
+	local pad = T.dp(4)
+	local function check(button, count, words)
+		client:openFlyout(button)
+		client:settle()
+		local l, b, r, t = math.huge, math.huge, 0, 0
+		for i = 1, count do
+			local x, y, xx, yy = list.buttons[i]:rect()
+			l, b, r, t = math.min(l, x), math.min(b, y), math.max(r, xx), math.max(t, yy)
+		end
+		local x, y, xx, yy = card:rect()
+		near(x, l - pad, 0.01, words); near(y, b - pad, 0.01, words); near(xx, r + pad, 0.01, words); near(yy, t + pad, 0.01, words)
+		assert(card:GetFrameLevel() < list.buttons[1]:GetFrameLevel(), "behind the spells")
+	end
+	check(T.Bars.List[1].buttons[1], 3, "up")
+	-- From one list straight to another: the game hides nothing in between.
+	client.combat = true
+	check(T.Bars.List[1].buttons[2], 1, "a shorter one")
+	check(T.Bars.List[4].buttons[1], 3, "left")
+	client.combat = false
+	client:openFlyout(T.Bars.List[4].buttons[1])
+	equal(card:IsVisible(), false)
+	for _, way in ipairs({ "DOWN", "RIGHT" }) do
+		T.Bars.Kit:SetFlyoutDirection(T.Bars.List[1], way)
+		client:openFlyout(T.Bars.List[1].buttons[1]); client:openFlyout(T.Bars.List[1].buttons[1])
+		check(T.Bars.List[1].buttons[1], 3, way)
+		client:openFlyout(T.Bars.List[1].buttons[1])
+	end
+	noErrors(client)
+end)
+
+test("a list opens away from its bar and to the middle of the screen", function()
+	local T, client = lists()
+	local function way(bar) return T.Bars.List[bar]:GetAttribute("kit-flyoutdir") end
+	equal(way(1), "UP"); equal(way(4), "LEFT"); equal(way(5), "LEFT")
+	T.HUD.MoveTo(T.Bars.List[1].mover, 400, client.height - 100)
+	T.HUD.MoveTo(T.Bars.List[4].mover, 10, 40)
+	client:settle()
+	equal(way(1), "DOWN", "at the top"); equal(way(4), "RIGHT", "at the left")
+	T.Settings.Set("bar4.columns", 12)
+	client:settle()
+	equal(way(4), "UP", "no longer upright")
+	-- In a fight nothing about it changes, and afterwards it does.
+	client.combat = true
+	T.HUD.MoveTo(T.Bars.List[1].mover, 400, 100)
+	client:settle()
+	equal(way(1), "DOWN")
+	client.combat = false
+	client:event("PLAYER_REGEN_ENABLED")
+	client:settle()
+	equal(way(1), "UP")
+	noErrors(client)
+end)
+
+test("the arrow of a list is ours, and stands beside its button", function()
+	local T, client = lists()
+	for bar, turn in pairs({ [1] = 0, [4] = math.pi / 2 }) do
+		local button = T.Bars.List[bar].buttons[1]
+		local arrow = button.FlyoutArrow
+		equal(arrow:IsShown(), true)
+		assert(tostring(arrow.texture):find("Flyout%-"), "our picture")
+		near(arrow.turn, turn, 0.001)
+		local left, low, right, top = arrow:rect()
+		local x, y = (left + right) / 2, (low + top) / 2
+		local l, b, r, t = button:rect()
+		-- Turned, it is as wide as it was high.
+		local wide, high = arrow:GetWidth() / 2, arrow:GetHeight() / 2
+		if bar == 4 then wide, high = high, wide end
+		near(bar == 4 and x or y, bar == 4 and l - T.dp(5) or t + T.dp(5), 0.01, "clear of the icon")
+		-- Up to the next bar there are the edges of both cards and the gap between them.
+		assert(T.dp(5) + (bar == 4 and wide or high) <= 3 * T.dp(4), "it reaches onto the next button")
+	end
+	equal(T.Bars.List[1].buttons[3].FlyoutArrow:IsShown(), false)
+	-- The list lies on it, so it goes while that is open.
+	client:openFlyout(T.Bars.List[1].buttons[1])
+	equal(T.Bars.List[1].buttons[1].FlyoutArrow.alpha, 0)
+	client:openFlyout(T.Bars.List[1].buttons[2])
+	equal(T.Bars.List[1].buttons[1].FlyoutArrow.alpha, 1)
+	client:openFlyout(T.Bars.List[1].buttons[2])
+	equal(T.Bars.List[1].buttons[2].FlyoutArrow.alpha, 1)
+	noErrors(client)
+end)
+
+test("the pet bar keeps clear of the chat right after login on a low screen", function()
+	local T, client = start({ height = 768, width = 1366 })
+	client:settle()
+	local l, b, r, t = client.env.PetActionBar:rect()
+	local cl, cb, cr, ct = client.env.TonalUIChat:rect()
+	assert(l >= cr or r <= cl or b >= ct or t <= cb, ("pet bar %d-%d on the chat %d-%d"):format(l, r, cl, cr))
+	noErrors(client)
+end)

@@ -159,7 +159,7 @@ local function dressOverlays(window)
 		Look.IconButton(filter, "tune", 18)
 		local reset = filter.ResetButton
 		Look.IconButton(reset, "close", 12)
-		Look.Place(Look.Shape(reset, "nightLine", 8), 16, 16, reset)
+		Look.Place(Look.Shape(reset, "nightBand", 8), 16, 16, reset)
 		-- On the corner of the button, so that its icon stays whole.
 		reset:ClearAllPoints()
 		reset:SetPoint("CENTER", filter, "TOPRIGHT", -2, -2)
@@ -261,7 +261,7 @@ local function dressHead(head)
 	local fold = head.CollapseButton
 	Look.Hide(head)
 	Look.Hide(fold)
-	Look.Shape(head, "nightLine", ROW)
+	Look.Shape(head, "nightBand", ROW)
 	Look.Press(head, Look.Light(head, ROW))
 	head:SetNormalFontObject(Look.Font("onNight", HEAD))
 	head:SetHighlightFontObject(Look.Font("onNight", HEAD))
@@ -336,7 +336,7 @@ local function dressList()
 
 	local story = list.Contents.StoryHeader
 	Look.Hide(story, story.HighlightTexture)
-	addShape(story, "nightLine", ROW, 4, -8, -4, 4)
+	addShape(story, "nightBand", ROW, 4, -8, -4, 4)
 	Look.Relight(story.HighlightTexture, ROW, story)
 	Look.Words(story.Text, "onNight", true)
 	Look.Words(story.Progress, "onNightVariant")
@@ -365,7 +365,7 @@ local named = weak()
 local function placeButtons(host, left, right, y)
 	local abandon, share, track = host.AbandonButton, host.ShareButton, host.TrackButton
 	for _, button in ipairs({ abandon, share, track }) do
-		Look.Button(button, "nightLine", "onNight", WORDS)
+		Look.Button(button, "nightBand", "onNight", WORDS)
 		button:ClearAllPoints()
 	end
 	abandon:SetPoint("BOTTOMLEFT", left, y)
@@ -433,7 +433,7 @@ local function dressDetails()
 	addShape(rewards, "night", T.Character.PANEL, 5, 0, -4, 0)
 	Look.Words(rewards.Label, "onNight", true)
 	Look.ScrollBar(details.ScrollFrame.ScrollBar)
-	Look.Button(details.BackFrame.BackButton, "nightLine", "onNight", WORDS)
+	Look.Button(details.BackFrame.BackButton, "nightBand", "onNight", WORDS)
 	placeButtons(details, 5, 25, -4)
 	for _, key in ipairs(T.QuestTexts.REWARDS) do
 		Look.Words(_G.MapQuestInfoRewardsFrame[key], "onNightVariant")

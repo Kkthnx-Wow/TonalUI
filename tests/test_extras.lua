@@ -229,7 +229,7 @@ local function discOf(toast)
 	end
 end
 
-test("toasts keep clear of the pet's card at every scale", function()
+test("toasts and the world refresh warning keep clear of the pet's card at every scale", function()
 	for _, screen in ipairs({ { 1080, 1 }, { 1080, 1.4 }, { 1440, 1.4 } }) do
 		local _, client, env = start({ height = screen[1], set = { ["size.scale"] = screen[2] } })
 		client:friendToast("ONLINE")
@@ -238,6 +238,11 @@ test("toasts keep clear of the pet's card at every scale", function()
 		local pl, pb, pr, pt = env.TonalUIPet:rect()
 		assert(l >= pr or r <= pl or b >= pt or t <= pb, ("on the pet at %d, %.1f"):format(screen[1], screen[2]))
 		assert(b >= 0 and t <= screen[1], "on screen")
+		client:refreshWarning("World refresh in 5 Minutes")
+		client:update(0.02)
+		l, b, r, t = env.ShardTransferImminentFrame:rect()
+		assert(l >= pr or r <= pl or b >= pt or t <= pb, ("the warning on the pet at %d, %.1f"):format(screen[1], screen[2]))
+		assert(b >= 0 and t <= screen[1], "the warning on screen")
 		noErrors(client)
 	end
 end)

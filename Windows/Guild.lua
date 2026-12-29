@@ -196,7 +196,7 @@ local function firstApplicant(row)
 	local invite = row.InviteButton
 	Look.Hide(invite)
 	local radius = 11 -- The button is 22 high (ClubFinderApplicantList.xml).
-	local shape = Look.Shape(invite, "nightLine", radius)
+	local shape = Look.Shape(invite, "nightBand", radius)
 	Look.Press(invite, Look.Light(invite, radius))
 	invites[invite] = shape
 	swapApplicant(row, row.Info)

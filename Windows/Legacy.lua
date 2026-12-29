@@ -76,7 +76,7 @@ local function dressReward(card)
 	body:SetPoint("BOTTOMRIGHT", -INSET, 0)
 	cards[card] = shape
 	Look.Light(card, CARD, body)
-	badges[card] = Look.Shape(card, "nightLine", BADGE_H / 2, "ARTWORK")
+	badges[card] = Look.Shape(card, "nightBand", BADGE_H / 2, "ARTWORK")
 	Look.Place(badges[card], BADGE_W, BADGE_H, card.Level)
 	Look.Picture(card.Icon, card)
 	Look.Sign(card.EarnedCheckmark)
@@ -90,7 +90,7 @@ local function refreshReward(card)
 	end
 	-- The game shows its check mark on what the player has.
 	local has = card.EarnedCheckmark:IsShown()
-	T.Controls.Paint(badges[card], has and "nightContainer" or "nightLine")
+	T.Controls.Paint(badges[card], has and "nightContainer" or "nightBand")
 	shade(card.Level, has)
 	shade(card.RewardName, has)
 end

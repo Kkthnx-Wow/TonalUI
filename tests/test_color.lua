@@ -342,6 +342,25 @@ test("more contrast: an error stays red, and the empty part of a bar stays apart
 	end
 end)
 
+-- Buttons, slots and cards on a panel are painted with it, and words lie on them (Look.Button and others).
+test("words on a ground of the dark windows can be read at every contrast", function()
+	local T = start()
+	for _, seed in ipairs(seeds(T)) do
+		for _, dark in ipairs({ true, false }) do
+			for _, level in ipairs({ "standard", "medium", "high" }) do
+				local colors = T.Theme.Build(seed[1], seed[2], seed[3], dark, level)
+				local function seen(role)
+					local r, g, b = unpack(colors[role])
+					return T.Color.Contrast(r, g, b, unpack(colors.nightBand))
+				end
+				for _, role in ipairs({ "onNight", "onNightVariant", "nightPrimary" }) do
+					assert(seen(role) >= 4.5, ("%s %s: %.2f"):format(level, role, seen(role)))
+				end
+			end
+		end
+	end
+end)
+
 test("more contrast is a setting, and standard changes nothing", function()
 	local T = start()
 	local before = T.Color.ToHex(T.Theme.Color("onSurfaceVariant"))

@@ -207,9 +207,9 @@ test("a bar for a spell the player does not have stays gray, an empty one has no
 	local bars, none = group(w, "Tracked Bars"), group(w, "Not Displayed")
 	local known, unknown
 	for f in bars.itemPool:EnumerateActive() do if f.known then known = f else unknown = f end end
-	color(known.Bar.FillTexture, T, "nightFill", "known"); color(unknown.Bar.FillTexture, T, "nightLine", "unknown")
+	color(known.Bar.FillTexture, T, "nightFill", "known"); color(unknown.Bar.FillTexture, T, "nightBand", "unknown")
 	known.known = false; known:RefreshIconState()
-	color(known.Bar.FillTexture, T, "nightLine", "lost")
+	color(known.Bar.FillTexture, T, "nightBand", "lost")
 	known.known = true; known:RefreshIconState()
 	color(known.Bar.FillTexture, T, "nightFill", "again")
 	for f in none.itemPool:EnumerateActive() do equal(f.Bar.FillTexture.alpha, 0) end

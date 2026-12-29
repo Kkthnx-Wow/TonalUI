@@ -331,8 +331,7 @@ local function wordsRow(parent, def)
 	})
 	Controls.AddFlash(row, 12)
 	row.Refresh = function(self)
-		local focus = self.field.box:HasFocus()
-		if issecretvalue(focus) or not focus and not self.field.problem then
+		if not self.field.focused and not self.field.problem then
 			self.field:SetText(T.Settings.Get(def.key))
 		end
 	end

@@ -254,13 +254,21 @@ local function addBacks()
 	HUD.Veil(disk)
 end
 
+-- Whether the quick settings lie over the card.
+local covered = false
+
+local function showBacks()
+	local alpha = Minimap:IsShown() and not covered and 1 or 0
+	card.square:SetAlpha(alpha)
+	card.round:SetAlpha(alpha)
+end
+
 -- The quick settings open over the map and are rounder, so the corner of the card would look out from behind.
 -- A card moved elsewhere keeps its back. panel: nil once they close.
 function Shell.CoverMap(panel)
 	if not card or not card.square then return end
-	local covered = panel and math.abs(card:GetRight() - panel:GetRight()) < 1 and math.abs(card:GetTop() - panel:GetTop()) < 1
-	card.square:SetAlpha(covered and 0 or 1)
-	card.round:SetAlpha(covered and 0 or 1)
+	covered = panel ~= nil and math.abs(card:GetRight() - panel:GetRight()) < 1 and math.abs(card:GetTop() - panel:GetTop()) < 1
+	showBacks()
 end
 
 local function measure()
@@ -271,9 +279,7 @@ end
 -- The game has a key that hides the map. The card goes with it.
 local function followMap()
 	local shown = Minimap:IsShown()
-	for _, part in ipairs({ card.square, card.round }) do
-		part:SetAlpha(shown and 1 or 0)
-	end
+	showBacks()
 	-- Hidden and not only clear, or it would still take clicks.
 	card.tracking:SetShown(shown)
 	card.coords:SetShown(shown and Get("map.coords"))

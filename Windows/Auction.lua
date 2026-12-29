@@ -343,7 +343,7 @@ local function dressSearch(bar)
 		if filter[key] then
 			filter[key]:SetSize(16, 16)
 			Look.IconButton(filter[key], "close", TEXT)
-			Look.Shape(filter[key], "nightLine", 8)
+			Look.Shape(filter[key], "nightBand", 8)
 		end
 	end
 end

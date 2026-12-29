@@ -251,10 +251,10 @@ test("collections: words and signs can be read on what they lie on", function()
 		return sum
 	end
 	local function contrast(a, b) a, b = light(a) + 0.05, light(b) + 0.05; return math.max(a, b) / math.min(a, b) end
-	for _, pair in ipairs({ { "onNight", "nightContainer" }, { "onNightVariant", "nightContainer" }, { "onNight", "nightLine" }, { "onNightVariant", "nightLine" }, { "onNightVariant", "nightRaised" }, { "nightPrimary", "nightRaised" }, { "night", "nightPrimary" } }) do
+	for _, pair in ipairs({ { "onNight", "nightContainer" }, { "onNightVariant", "nightContainer" }, { "onNight", "nightBand" }, { "onNightVariant", "nightBand" }, { "onNightVariant", "nightRaised" }, { "nightPrimary", "nightRaised" }, { "night", "nightPrimary" } }) do
 		equal(contrast(unpack(pair)) >= 4.5, true, pair[1] .. " on " .. pair[2] .. " " .. contrast(unpack(pair)))
 	end
-	equal(contrast("nightDanger", "nightLine") >= 3, true, "line of what cannot be worn")
+	equal(contrast("nightDanger", "nightBand") >= 3, true, "line of what cannot be worn")
 end)
 
 test("collections: switched off the game keeps its look, switched on nothing is written into its frames", function()

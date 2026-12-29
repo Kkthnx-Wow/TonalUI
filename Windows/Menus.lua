@@ -55,6 +55,9 @@ local function dressMenu(menu, below)
 	if spot.focus then
 		spot.focus:SetFrameLevel(level + 2)
 	end
+	-- A long menu scrolls: its rows then lie in this box, only one level above the menu, and our card
+	-- would cover them (Menu.lua:1793).
+	rawget(menu, "ScrollBox"):SetFrameLevel(level + 3)
 end
 
 local function sign(texture, file, role)
@@ -82,14 +85,6 @@ end
 -- Frames that hold a heading or a text. The game colors them after making them.
 local texts = {}
 
-local function eachText(frame, fn)
-	for _, region in ipairs({ frame:GetRegions() }) do
-		if region:IsObjectType("FontString") then
-			fn(region)
-		end
-	end
-end
-
 local function calm(text)
 	local r, g, b = text:GetTextColor()
 	if r > 0.99 and g > 0.8 and g < 0.84 and b < 0.02 then
@@ -99,7 +94,7 @@ end
 
 local function finish()
 	for _, frame in ipairs(texts) do
-		eachText(frame, calm)
+		Look.EachText(frame, calm)
 	end
 	wipe(texts)
 end
@@ -112,7 +107,7 @@ local function dressRows(variants)
 		dressChoice(row, text, Media.MenuDot, Media.MenuRing)
 	end)
 	hooksecurefunc(variants, "CreateFontString", function(row)
-		eachText(row, face)
+		Look.EachText(row, face)
 		if row:GetObjectType() == "Frame" then
 			texts[#texts + 1] = row
 		end

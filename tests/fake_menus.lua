@@ -44,12 +44,14 @@ return function(Fake, client, env, options)
 
 	-- from: the row of an open menu that opens this one beside it, as GenerateSubmenuInternal does (Menu.lua:2141).
 	local menus = {}
-	function client:menu(rows, which, from)
+	-- scroll: how high the rows may be before the menu scrolls, as SetScrollMode does.
+	function client:menu(rows, which, from, scroll)
 		local depth = from and from.depth + 1 or 1
 		local menu = menus[depth]
 		if not menu then
 			menu = env.CreateFrame("Frame", nil, env.UIParent)
 			menu.ScrollBox = env.CreateFrame("Frame", nil, menu)
+			menu.ScrollBox:SetClipsChildren(true)
 			local bar = env.CreateFrame("Frame", nil, menu)
 			menu.ScrollBar = bar
 			for _, key in ipairs({ "Track", "Back", "Forward" }) do bar[key] = env.CreateFrame("Frame", nil, bar) end
@@ -94,6 +96,17 @@ return function(Fake, client, env, options)
 		local y = inset.top
 		for _, row in ipairs(menu.rows) do row:SetPoint("TOPLEFT", inset.left, -y); y = y + row:GetHeight() end
 		menu:SetSize(180 + inset.left + inset.right, y + inset.bottom)
+		local box, bar = menu.ScrollBox, menu.ScrollBar
+		local scrolls = scroll and y - inset.top > scroll or false
+		box:SetShown(scrolls); bar:SetShown(scrolls)
+		if scrolls then
+			-- Menu.lua:1861-1876, and the rows go into the box (Menu.lua:1815): they lose their 20 levels.
+			box:ClearAllPoints(); box:SetPoint("TOPLEFT", inset.left, -inset.top); box:SetPoint("BOTTOMRIGHT", -(inset.right + 8), inset.bottom)
+			bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", box, "TOPRIGHT"); bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT"); bar:SetWidth(8)
+			local at = 0
+			for _, row in ipairs(menu.rows) do row:SetParent(box); row:ClearAllPoints(); row:SetPoint("TOPLEFT", 0, -at); at = at + row:GetHeight() end
+			menu:SetSize(180 + inset.left + inset.right + 18, scroll + inset.top + inset.bottom)
+		end
 		-- Menu.lua:2515-2531, for a menu without an owner.
 		menu:SetFrameLevel(9500 + depth)
 		menu:Show()

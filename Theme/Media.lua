@@ -242,7 +242,7 @@ function Media.Faction(texture, faction, size)
 	texture:SetTexCoord(0, 1, 0, 1)
 end
 
--- TANK, HEALER, DAMAGER or NEWCOMER, for the size it is drawn at, in pixels. The smallest is for unit cards.
+-- TANK, HEALER, DAMAGER, RANGED or NEWCOMER, for the size it is drawn at, in pixels. The smallest is for unit cards.
 local ROLE_SIZES = { 16, 32, 64, 128 }
 
 function Media.Role(texture, role, size)
@@ -261,6 +261,10 @@ end
 -- The same icon inside a text, in units of that text.
 function Media.RoleMark(role, size)
 	return ("|T%sRoles\\%s-%d.tga:%d:%d|t"):format(FOLDER, role, CLASS_SIZES[1], size, size)
+end
+
+function Media.ClassMark(class, size)
+	return ("|T%sClasses\\%s-%d.tga:%d:%d|t"):format(FOLDER, class, CLASS_SIZES[1], size, size)
 end
 
 -- A soft shadow for a frame whose edge lies 24 dp inside the texture on every side.

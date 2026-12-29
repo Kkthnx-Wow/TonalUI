@@ -665,7 +665,7 @@ function HUD.CardLift()
 	return lifted
 end
 
--- How far the cards rise for the controller buttons and the chat, in dp.
+-- How far the cards rise for the controller buttons and the chat, in dp. For the tests.
 function T.Pad.Lift()
 	return T.Pad.On() and lifted or 0
 end

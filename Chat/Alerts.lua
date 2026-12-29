@@ -90,8 +90,9 @@ local LOW = 64
 -- How wide a toast is, in units of the game (BNet.xml, SocialToastTemplate).
 local WIDE = 250
 
--- With a large scale the card of the pet can stand where the toasts would. They go above it then.
-local function clearOfPet(card, cardScale, away, scale)
+-- With a large scale the card of the pet can stand where a toast or the warning would. They go above it then.
+-- away, width and height are in pixels.
+local function clearOfPet(card, cardScale, away, width, height)
 	local pet = _G.TonalUIPet
 	local left = pet and pet:GetLeft()
 	if issecretvalue(left) or not left then
@@ -100,7 +101,7 @@ local function clearOfPet(card, cardScale, away, scale)
 	local petScale, from = Bars.Scaled(pet), card:GetTop() * cardScale + away
 	local x = card:GetLeft() * cardScale
 	local over = pet:GetTop() * petScale + dp(GAP)
-	if left * petScale < x + WIDE * scale and pet:GetRight() * petScale > x and from < over and from + dp(LOW) > pet:GetBottom() * petScale then
+	if left * petScale < x + width and pet:GetRight() * petScale > x and from < over and from + height > pet:GetBottom() * petScale then
 		return away + over - from
 	end
 	return away
@@ -117,7 +118,7 @@ local function placeStack()
 	if warning and warning:IsShown() and warning:GetTop() then
 		away = warning:GetTop() * Bars.Scaled(warning) - card:GetTop() * cardScale + dp(GAP)
 	end
-	away = clearOfPet(card, cardScale, away, scale)
+	away = clearOfPet(card, cardScale, away, WIDE * scale, dp(LOW))
 	stack:ClearAllPoints()
 	if card:GetTop() * cardScale + away + dp(LOW) <= HUD.Root:GetHeight() then
 		stack:SetPoint("BOTTOMLEFT", card, "TOPLEFT", 0, away / scale)
@@ -145,8 +146,11 @@ local function place()
 	local scale = Bars.Scaled(frame)
 	local away = Chat.InputReach(true) + dp(GAP)
 	local top = card:GetTop()
-	local above = not top or top * Bars.Scaled(card) + away + frame:GetHeight() * scale <= HUD.Root:GetHeight()
 	local x = fold:GetWidth() + dp(GAP) / scale
+	if top then
+		away = clearOfPet(card, Bars.Scaled(card), away, (x + frame:GetWidth()) * scale, frame:GetHeight() * scale)
+	end
+	local above = not top or top * Bars.Scaled(card) + away + frame:GetHeight() * scale <= HUD.Root:GetHeight()
 	frame:ClearAllPoints()
 	if above then
 		frame:SetPoint("BOTTOMLEFT", card, "TOPLEFT", x, away / scale)

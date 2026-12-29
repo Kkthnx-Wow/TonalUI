@@ -273,7 +273,7 @@ test("the list of the search is a menu of ours", function()
 	equal(glyph(page.SearchBox), "search")
 	local box = page.SearchPreviewContainer
 	equal(box.Background.alpha, 0)
-	is(T, shape(box, "nightLine"), "nightLine")
+	is(T, shape(box, "nightBand"), "nightBand")
 	equal(box.ScrollBox.rows[1].IconFrame.alpha, 0)
 	is(T, box.ScrollBox.rows[1].Name, "onNight")
 	is(T, box.suggested.Text, "onNight")

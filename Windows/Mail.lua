@@ -222,7 +222,7 @@ local function refreshSend()
 end
 
 local function paintTile(tile)
-	tile:SetVertexColor(Theme.Color("nightLine"))
+	tile:SetVertexColor(Theme.Color("nightBand"))
 end
 
 local function dressSend()

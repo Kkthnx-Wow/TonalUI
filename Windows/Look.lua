@@ -9,7 +9,7 @@ local _, T = ...
 
 local CreateFrame = T.CreateFrame
 local HUD, Bars, Controls, Media, Theme, Size = T.HUD, T.Bars, T.Controls, T.Media, T.Theme, T.Size
-local ipairs, pairs, abs, floor, max, hooksecurefunc, CreateFrame = ipairs, pairs, math.abs, math.floor, math.max, hooksecurefunc, CreateFrame
+local ipairs, abs, floor, max, hooksecurefunc, CreateFrame = ipairs, math.abs, math.floor, math.max, hooksecurefunc, CreateFrame
 local issecretvalue, select = issecretvalue, select
 
 local Look = {}
@@ -51,6 +51,15 @@ function Look.HideInside(frame)
 	for _, child in ipairs({ frame:GetChildren() }) do
 		if not child.mappedButtonKey then
 			Look.Hide(child)
+		end
+	end
+end
+
+-- Every text that lies on the frame itself.
+function Look.EachText(frame, fn)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:IsObjectType("FontString") then
+			fn(region)
 		end
 	end
 end
@@ -206,7 +215,7 @@ function Look.Item(button, plain, role)
 	local tile = button:CreateTexture(nil, "BACKGROUND", nil, -1)
 	tile:SetAllPoints(button)
 	tile:SetTexture(Media.IconShape)
-	tile.role = role or "nightLine"
+	tile.role = role or "nightBand"
 	Theme.Bind(tile, paintTile)
 	Media.ClipIcon(button.icon, button)
 	Bars.Hover(button)
@@ -498,12 +507,20 @@ end
 
 -- Button with words -> the light on it, and the color of its ground while it can be used.
 local faces, grounds = {}, {}
+-- Those that lose their ground while they cannot be used.
+local plain = {}
 
 -- Faded, a filled ground swallowed the words (auction house, 2026-12-22). Without use every button
 -- has the same faint ground, whatever its color was.
 local function ground(button)
 	local usable = button:IsEnabled()
-	Controls.Paint(looks[button], usable and grounds[button] or "onNight", usable and 1 or Controls.DisabledContainer)
+	Controls.Paint(looks[button], usable and grounds[button] or "onNight", usable and 1 or plain[button] and 0 or Controls.DisabledContainer)
+end
+
+-- For a button that still says something without use: its faint ground looks like that of a quiet button.
+function Look.Plain(button)
+	plain[button] = true
+	ground(button)
 end
 
 -- The role of its ground, or nil for a button that is not ours.
@@ -673,7 +690,7 @@ local function colorMenu(button)
 	paintWords(button.Text)
 end
 
--- keep: a picture of the menu that says something, such as the name of a language.
+-- keep: a picture of the menu that says something, such as the name of a language. Returns our arrow.
 function Look.Dropdown(button, keep)
 	Look.Hide(button, keep)
 	Look.Shape(button, "nightRaised", FIELD)
@@ -687,6 +704,7 @@ function Look.Dropdown(button, keep)
 		colorMenu(button)
 		follow(button, arrow)
 	end
+	return arrow
 end
 
 -- A menu with a button on each side that steps through it (Blizzard_Settings_Shared).
@@ -706,7 +724,7 @@ local sliders = {}
 local function refreshSteps(steps)
 	local parts, usable = sliders[steps], steps.Slider:IsEnabled()
 	steps.Slider.Thumb:SetAlpha(0)
-	Controls.Paint(parts.track, usable and "nightLine" or "onNight", usable and 1 or Controls.DisabledContainer)
+	Controls.Paint(parts.track, usable and "nightBand" or "onNight", usable and 1 or Controls.DisabledContainer)
 	Controls.Paint(parts.filled, usable and "nightPrimary" or "onNight", usable and 1 or DISABLED)
 	Controls.Paint(parts.handle, usable and "nightPrimary" or "onNight", usable and 1 or DISABLED)
 	for _, key in ipairs(STEP_TEXTS) do
@@ -741,7 +759,7 @@ function Look.Steps(steps)
 	local slider, parts, spot = steps.Slider, {}, nil
 	local thumb = slider.Thumb
 	Look.Hide(slider)
-	parts.track, spot = sliderPart(slider, "nightLine", TRACK / 2, 1)
+	parts.track, spot = sliderPart(slider, "nightBand", TRACK / 2, 1)
 	spot:SetHeight(TRACK)
 	spot:SetPoint("LEFT")
 	spot:SetPoint("RIGHT")

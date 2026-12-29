@@ -32,7 +32,7 @@ end
 -- ---------------------------------------------------------------------------
 
 local function settle(self)
-	local focused = self.box:HasFocus()
+	local focused = self.focused
 	local up = (focused or self.box:GetText() ~= "") and 1 or 0
 	-- A hidden field loses its focus too, and must not start to move.
 	if self:IsVisible() then
@@ -134,11 +134,15 @@ function Controls.TextField(parent, options)
 			settle(field)
 		end)
 	end
+	-- HasFocus() can answer with a secret value (seen in the game 2026-12-24), so the two events tell.
+	field.focused = false
 	field.box:SetScript("OnEditFocusGained", function(self)
+		field.focused = true
 		self:HighlightText()
 		settle(field)
 	end)
 	field.box:SetScript("OnEditFocusLost", function(self)
+		field.focused = false
 		self:HighlightText(0, 0)
 		if options.onLeave then
 			options.onLeave(self:GetText())

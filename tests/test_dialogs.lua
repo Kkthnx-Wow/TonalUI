@@ -113,7 +113,7 @@ test("both pages of the guild registrar are readable", function()
 	role(T, env.GuildRegistrarFrameNpcNameText, "onNight")
 	client:registrar("Aldwin Laughlin", true)
 	local box = env.GuildRegistrarFrameEditBox
-	assert(shape(box, "nightLine"), "a ground of its own")
+	assert(shape(box, "nightBand"), "a ground of its own")
 	assert(box:GetTop() <= env.GuildRegistrarCostLabel:GetBottom())
 	beside(w, env.GuildRegistrarFramePurchaseButton, env.GuildRegistrarFrameCancelButton)
 	noErrors(client)

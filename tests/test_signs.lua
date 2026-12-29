@@ -190,6 +190,22 @@ test("what cannot be read or used is not missing", function()
 	noErrors(client)
 end)
 
+-- Some benefits of a camp exclude these buffs, and the aura does not say which it holds.
+test("who has the benefits of a camp lacks nothing", function()
+	local T, client = start(nil, { class = "PRIEST" })
+	client.known, client.spells[1229741] = { [1243] = true }, "Camp Benefits"
+	client:event("SPELLS_CHANGED")
+	client:join("raid", { member("A", { auras = { buff(1229741) } }), member("B") })
+	client:settle()
+	equal(lacks(T, "raid", 1), nil)
+	equal(lacks(T, "raid", 2), "Spell1243")
+	client.units.raid1.auras = {}
+	client:event("UNIT_AURA", "raid1")
+	client:settle()
+	equal(lacks(T, "raid", 1), "Spell1243", "the benefits ended")
+	noErrors(client)
+end)
+
 test("who comes into sight is asked about, who leaves it is not, and range alone asks nothing", function()
 	local T, client = start(nil, { class = "PRIEST" })
 	client.known = { [1243] = true }

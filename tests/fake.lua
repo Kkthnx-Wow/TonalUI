@@ -373,7 +373,7 @@ local function widget(client, kind, name, parent)
 		function w:GetTexture() return self.texture end
 		function w:SetColorTexture(r, g, b, a) self.texture, self.painted = "Color", { r, g, b, clear = a == 0 } end
 		function w:SetAtlas(name) self.texture, self.atlas = name, name; self.painted = { 1, 1, 1 } end
-		function w:SetRotation() end
+		function w:SetRotation(turn) self.turn = turn end
 		-- Kept apart: tests look for fields that were written into the game's pictures.
 		function w:SetTexCoord(...) corners[self] = { ... } end
 		function w:GetTexCoord() return unpack(corners[self] or { 0, 0, 0, 1, 1, 0, 1, 1 }) end
@@ -421,6 +421,7 @@ local function widget(client, kind, name, parent)
 			self:SetText(format:format(unpack(values)))
 		end
 		function w:SetWordWrap(on) self.noWrap = not on; touch() end
+		function w:SetMaxLines(n) self.most = n end
 		function w:GetUnboundedStringWidth() local keep = self.width; self.width = nil; local width = self:GetStringWidth(); self.width = keep; return width end
 		function w:GetStringWidth()
 			-- A cold start: the font files are still being read.
@@ -685,6 +686,7 @@ function Fake.new(options)
 	require("fake_binding")(Fake, client, env, options)
 	require("fake_helpers")(Fake, client, env, options)
 	require("fake_travel")(Fake, client, env, options)
+	require("fake_remind")(Fake, client, env, options)
 	if options.gamepad then require("fake_gamepad")(Fake, client, env, options) end
 	if options.gamepad then require("fake_hints")(Fake, client, env, options) end
 	if options.gamepad then require("fake_chatpad")(Fake, client, env, options) end

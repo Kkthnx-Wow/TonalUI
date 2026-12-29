@@ -13,6 +13,8 @@
 -- With character=gear also pane=sets or titles, and open=flyout or naming, and mood=1 to 3 with or without pane=pet.
 -- about egg=1, warp or end shows the surprise behind the version.
 -- steer=right,down,a uses the controller in a window of ours after it opened.
+-- flyout=1 opens the list of spells of the third button of that bar.
+-- remind=1 shows what the player lacks, and old ranks on the bars; with class=ROGUE, HUNTER and so on.
 -- quick=1 opens quick settings, mail=1, reputation=1 and honor=1 fill the bars.
 -- pad draws the controller buttons in every state, see tests/render_pad.lua. chatpad draws the whole screen with a controller, padall the same with buffs, quests and quick settings, see tests/render_chatpad.lua.
 -- room=0.71 (the game's UI scale) with hud shows the controller buttons as plain boxes and the room that our parts leave them. world=#EEF2F5 is another ground.
@@ -43,6 +45,9 @@ if page == "hud" or page == "bind" then
 	end
 	actions[1].current, actions[2].cooldown, actions[7].range, actions[8].usable, actions[9].usable, actions[9].noMana = true, { start = 995, stop = 1009 }, false, false, false, true
 	actions[11].count = 20
+	if set.flyout then
+		for _, from in ipairs({ 0, 24 }) do actions[from + 3] = { icon = "Icon4", flyout = 1 } end
+	end
 	actions[3].macro, actions[5].macro = "Nova", "Sheep focus"
 	for i = 1, 12 do
 		local key = i < 10 and tostring(i) or ({ "0", "-", "=" })[i - 9]
@@ -51,7 +56,7 @@ if page == "hud" or page == "bind" then
 	end
 end
 
-local client = Fake.new({ actions = actions, keys = keys, locale = set.locale, class = set.class, height = tonumber(set.height), gamepad = (set.room or set.padbags or set.steer) and true, pad = set.room and { scale = (tonumber(set.height) or 1080) * tonumber(set.room) / 768 }, shell = { guild = 8, mail = set.mail ~= nil, friends = { { "Kess", "Westfall" } }, battle = { { "A", "Ilo" } }, honorShown = set.honor ~= nil,
+local client = Fake.new({ flyouts = set.flyout and { { 1, 2, 3, 4 } } or nil, actions = actions, keys = keys, locale = set.locale, class = set.class, height = tonumber(set.height), gamepad = (set.room or set.padbags or set.steer) and true, pad = set.room and { scale = (tonumber(set.height) or 1080) * tonumber(set.room) / 768 }, shell = { guild = 8, mail = set.mail ~= nil, friends = { { "Kess", "Westfall" } }, battle = { { "A", "Ilo" } }, honorShown = set.honor ~= nil,
 	faction = set.reputation and { name = "Stormwind", factionID = 72, reaction = 6, currentReactionThreshold = 9000, nextReactionThreshold = 21000, currentStanding = 16000 } or nil }, addons = page == "conflict" and { KkthnxUI = true } or nil,
 	-- nobar=1: without the status bar.
 	-- kept=1: messages from before a reload, together with talk=1.
@@ -100,6 +105,7 @@ if set.card == "0" then
 	T.Settings.Get = function(key) if key == "tracker.card" then return false end return get(key) end
 end
 if set.window and set.window:find("^layerweaver") then client.weaver = require("fake_layerweaver").add(client) end
+if set.window and set.window:find("^callboard") then client.board = require("fake_callboard").add(client) end
 client:event("PLAYER_LOGIN")
 if set.names then T.Settings.Set("bars.names", true) end
 client:event("PLAYER_ENTERING_WORLD")
@@ -233,6 +239,23 @@ elseif page == "hud" then
 		client:event("READY_CHECK", "Torvald", 30)
 		client:lootToast("Fang of the Wolf")
 		for _ = 1, 10 do client:update(0.1) end
+	end
+	if set.flyout then
+		client:openFlyout(T.Bars.List[tonumber(set.flyout)].buttons[3])
+		for i, button in ipairs(T.Bars.Kit.Flyout.buttons) do button.icon:SetTexture("Icon" .. i) end
+		client:settle()
+	end
+	if set.remind then
+		-- Every spell is known, so each class shows all that it can lack. Two spells on the bars are old ranks.
+		client.env.C_SpellBook.IsSpellKnown = function(id) return id ~= 415370 end
+		client.env.C_Spell.GetSpellName = function(id) return "Spell " .. id end
+		client.env.C_Item.GetItemIconByID = function(id) return "Icon" .. id % 7 + 1 end
+		client.env.C_Spell.GetSpellTexture = client.env.C_Item.GetItemIconByID
+		client.weapons, client.carries, client.place = { [16] = { 900, 15 }, [17] = { 901, 15 } }, { [6947] = 5, [2892] = 5, [12404] = 5, [13701] = 1 }, "party"
+		client.units.player.auras = {}
+		client.knownRanks = { { 4, true }, { 6, true }, { 8, true } }
+		client:event("SPELLS_CHANGED")
+		for _ = 1, 10 do client:update(0.5) end
 	end
 	if set.quick then
 		client:click(client.env.TonalUIQuickToggle)
@@ -682,9 +705,12 @@ table.sort(items, function(a, b)
 end)
 
 local function escape(text)
+	-- The icon of a class in a text, from the same folder as the large ones.
+	text = text:gsub("|T[^|]*Classes\\([%w%-]+)[^|:]*:(%d+):%d+|t", function(class, size) return ("\1%s\2%s\3"):format(class, size) end)
 	return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub("|H.-|h(.-)|h", "%1"):gsub("|cff(%x%x%x%x%x%x)", '<span style="color:#%1">'):gsub("|r", "</span>")
 		-- A disc in place of the icon of a role.
-		:gsub("|T[^|]*Roles[^|]*:(%d+):%d+|t", '<span style="display:inline-block;width:%1px;height:%1px;border-radius:50%%;background:#5BC0A0;vertical-align:middle"></span>'))
+		:gsub("|T[^|]*Roles[^|]*:(%d+):%d+|t", '<span style="display:inline-block;width:%1px;height:%1px;border-radius:50%%;background:#5BC0A0;vertical-align:middle"></span>')
+		:gsub("\1(.-)\2(%d+)\3", "<img src='classes/%1.png' style='width:%2px;height:%2px;vertical-align:middle'>"))
 end
 
 local html = { ([[<!doctype html><meta charset=utf-8><style>
@@ -747,7 +773,7 @@ for _, item in ipairs(items) do
 		-- As PNG in a folder beside the page, like the classes.
 		local role = w.texture:match("Roles\\(%u+%-%d+)")
 		if role then
-			text = ("<img src='roles/%s.png' style='display:block;width:100%%;height:100%%'>"):format(role)
+			text = ("<img src='roles/%s.png' style='display:block;width:100%%;height:100%%%s'>"):format(role, w.gray and ";filter:grayscale(1)" or "")
 			rgb = "transparent"
 		end
 		-- Our quest icons from their drawings, in the color they are given.
@@ -769,6 +795,7 @@ for _, item in ipairs(items) do
 		if w.texture:find("Tail") then
 			css = css:gsub("clip%-path:[^;]*;", "") .. "clip-path:polygon(0 0,100% 0,55% 88%,50% 93%,45% 88%);"
 		end
+		if w.texture:find("Flyout%-") then css = css .. ("clip-path:polygon(50%% 15%%,72%% 88%%,28%% 88%%);transform:rotate(%.3frad);"):format(-(w.turn or 0)) end
 		if w.texture:find("IconShape") then
 			radius = (r - l) * 9 / 64
 		end

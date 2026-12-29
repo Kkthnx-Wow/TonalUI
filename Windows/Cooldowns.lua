@@ -123,7 +123,7 @@ local function paintHeading(header)
 end
 
 local function turn(header, collapsed)
-	Look.Fold(header, not collapsed, header.Name, "nightLine", "nightPrimary")
+	Look.Fold(header, not collapsed, header.Name, "nightBand", "nightPrimary")
 end
 
 local function dressHeading(header, open)
@@ -134,7 +134,7 @@ local function dressHeading(header, open)
 end
 
 local function paintBar(fill)
-	fill:SetVertexColor(Theme.Color(idle[fill] and "nightLine" or "nightFill"))
+	fill:SetVertexColor(Theme.Color(idle[fill] and "nightBand" or "nightFill"))
 end
 
 -- The game has just colored the bar: orange, or gray for a spell the player does not have.

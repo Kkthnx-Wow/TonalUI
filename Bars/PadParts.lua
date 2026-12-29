@@ -235,7 +235,7 @@ local PICTURES = { "NormalTexture", "HoverTexture", "PressedTexture", "ActiveTex
 
 -- The game sets these pictures again for every controller, but never their opacity (InputIconTexture.lua:596-795).
 -- Only the glow gets its own from an animation. Its picture comes from the XML and stays off.
-local function empty(icon)
+function Pad.EmptyIcon(icon)
 	for _, key in ipairs(PICTURES) do
 		icon[key]:SetAlpha(0)
 	end
@@ -260,7 +260,7 @@ local function newSign(parent, at, high, icons)
 	sign.words = Pad.Words(sign, "onNight")
 	sign.words:SetPoint("CENTER")
 	for _, icon in ipairs(icons) do
-		empty(icon)
+		Pad.EmptyIcon(icon)
 	end
 	signs[#signs + 1] = sign
 	HUD.Bind(sign, write)
@@ -271,7 +271,7 @@ end
 local function signOn(frame, high)
 	local first, second = frame.InputIcon1 or frame, frame.InputIcon2
 	if second then
-		empty(frame.IconDivider1)
+		Pad.EmptyIcon(frame.IconDivider1)
 		return newSign(frame, frame.IconDivider1, high, { first, second })
 	end
 	return newSign(frame, first, high, { first })
@@ -334,7 +334,7 @@ local function onTag(tag)
 	light(tag, Pad.IsChosen(tag:GetParent():GetParent()))
 end
 
-local function wipe(texture)
+local function clearTexture(texture)
 	texture:SetTexture(nil)
 end
 
@@ -344,16 +344,16 @@ local dimmed = {}
 
 -- Animations write their opacity, and the upper one gets its picture again with every controller, from a callback
 -- that may run after ours.
-local function dim(icon)
+function Pad.DimIcon(icon)
 	local top, bottom = icon.animatedGlowTop, icon.animatedGlowBottom
 	if top and not dimmed[top] then
 		dimmed[top] = true
-		wipe(top.GlowTopTexture)
-		hooksecurefunc(top.GlowTopTexture, "SetAtlas", wipe)
+		clearTexture(top.GlowTopTexture)
+		hooksecurefunc(top.GlowTopTexture, "SetAtlas", clearTexture)
 	end
 	if bottom and not dimmed[bottom] then
 		dimmed[bottom] = true
-		wipe(bottom.GlowBottomTexture)
+		clearTexture(bottom.GlowBottomTexture)
 	end
 end
 
@@ -362,7 +362,7 @@ local function onGlows(cluster)
 	local tag = cluster.modifierIcon and tags[cluster.modifierIcon]
 	if tag then
 		for _, icon in ipairs(tag.icons) do
-			dim(icon)
+			Pad.DimIcon(icon)
 		end
 	end
 end
@@ -374,7 +374,7 @@ local function takeTag(unit, key)
 	tag:SetScript("OnShow", onTag)
 	onTag(tag)
 	for _, one in ipairs(tag.icons) do
-		dim(one)
+		Pad.DimIcon(one)
 	end
 end
 
@@ -543,7 +543,7 @@ local function onArrow(arrow)
 	paintArrow(arrow)
 end
 
-local function takeArrow(button)
+function Pad.TakeArrow(button)
 	local arrow = button.Arrow
 	hooksecurefunc(arrow, "SetAtlas", onArrow)
 	onArrow(arrow)
@@ -560,7 +560,7 @@ local function takeClass(unit, side)
 	local button = unit[side .. "ClassAction"]
 	Pad.Adopt(button, "round")
 	hooksecurefunc(button, "Update", Pad.WatchUse)
-	takeArrow(button)
+	Pad.TakeArrow(button)
 	local sign = signOn(unit[side .. "InputPrompt"], TAG)
 	sign.close = true
 	write(sign)
@@ -649,9 +649,9 @@ end
 local function onHelper(_, button)
 	local helper = button.AssistedCombatRotationFrame
 	if helper and Pad.Look(button) then
-		wipe(helper.InactiveTexture)
-		wipe(helper.ActiveFrame.Border)
-		wipe(helper.ActiveFrame.Glow)
+		clearTexture(helper.InactiveTexture)
+		clearTexture(helper.ActiveFrame.Border)
+		clearTexture(helper.ActiveFrame.Glow)
 	end
 end
 
@@ -903,7 +903,7 @@ local function takeOver()
 	end
 	try(takeInspect, clusters)
 	Pad.Each(function(button)
-		try(takeArrow, button)
+		try(Pad.TakeArrow, button)
 		try(findHelper, button)
 	end)
 	EventRegistry:RegisterCallback("ActionButton.OnAssistedCombatRotationFrameChanged", onHelper, tags)

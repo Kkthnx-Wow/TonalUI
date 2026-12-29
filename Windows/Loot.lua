@@ -14,7 +14,7 @@ local GetLootSlotInfo = GetLootSlotInfo
 -- RADIUS: for Look.Card, and where the title of the loot window begins. The rest in the units of the
 -- windows. MIDDLE: from the upper edge to the middle of the title.
 local RADIUS, CARD, MIDDLE = 16, 8, 18
-local TITLE, WORDS, SMALL = 14, 12, 10
+local TITLE, WORDS, SMALL = 14, 12, 11
 local CLOSE, BAR = 24, 4
 
 -- What other bars of time share (Windows/Notices.lua, Windows/Toasts.lua).

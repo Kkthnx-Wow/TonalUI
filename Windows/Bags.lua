@@ -288,7 +288,9 @@ local function dressWindow(window)
 
 	local title = window.TitleContainer.TitleText
 	title:SetJustifyH("LEFT")
-	title:SetWordWrap(false)
+	-- The window of one bag is too narrow for "Small Brown Pouch" on one line, and beside others its name counts.
+	title:SetWordWrap(not pad)
+	title:SetMaxLines(pad and 1 or 2)
 	Look.Words(title, "onNight", not pad, pad and PAD_TITLE or TITLE)
 
 	window.CloseButton:SetSize(BUTTON, BUTTON)

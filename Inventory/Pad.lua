@@ -69,11 +69,6 @@ local function buttonOf(record)
 	return slots[record.bag * 1000 + record.slot]
 end
 
--- Outside of a fight, and the game takes calls to its navigation (SecureHelper.lua:26).
-local function calm()
-	return not InCombatLockdown() and not C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType.Combat)
-end
-
 local function mayMove()
 	local first = window.Items[1]
 	return HUD.MayMove(window) and (not first or HUD.MayMove(first))
@@ -173,7 +168,7 @@ local function arrange()
 	wipe(held)
 	wipe(free)
 	local kinds = byKind()
-	plan = kinds and calm() and "sections" or "grid"
+	plan = kinds and T.Steer.MayAsk() and "sections" or "grid"
 	if kinds then
 		for _, section in ipairs((Rules.Sections(bags))) do
 			if plan == "sections" then
@@ -466,7 +461,7 @@ local function freeWalk()
 	if plan ~= "sections" or not window:IsShown() then
 		return
 	end
-	if not calm() then
+	if not T.Steer.MayAsk() then
 		-- The game's grid does until it ends.
 		later()
 		return
@@ -495,7 +490,7 @@ end
 -- grid on, and sections have holes.
 -- Runs before the game looks where its buttons are now (ContainerFrame.lua:2866-2872).
 local function regrid()
-	if plan == "sections" and not loose and window:IsShown() and not calm() and mayMove() then
+	if plan == "sections" and not loose and window:IsShown() and not T.Steer.MayAsk() and mayMove() then
 		plan = nil
 		update()
 		redraw()
@@ -508,7 +503,7 @@ local function afterFight()
 	if not (window:IsShown() and next(slots)) then
 		return
 	end
-	if not calm() then
+	if not T.Steer.MayAsk() then
 		later()
 		return
 	end
@@ -691,7 +686,7 @@ function orderAnew()
 	if not (window:IsVisible() and next(slots)) then
 		return
 	end
-	if not calm() then
+	if not T.Steer.MayAsk() then
 		renew = true
 		later()
 		return

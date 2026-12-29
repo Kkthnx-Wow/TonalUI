@@ -32,14 +32,6 @@ local function place(part, ...)
 	part:SetPoint(...)
 end
 
-local function eachText(frame, fn)
-	for _, region in ipairs({ frame:GetRegions() }) do
-		if region:IsObjectType("FontString") then
-			fn(region)
-		end
-	end
-end
-
 -- Wide enough for its words, also in longer languages.
 local function fit(button, least)
 	button:SetWidth(max(least, button:GetFontString():GetStringWidth() + 2 * SIDE))
@@ -95,7 +87,7 @@ local function dressCheck(button, colored)
 		Look.DrawBox(button:GetCheckedTexture(), button, "nightPrimary", Media.MenuDot)
 	end
 	Look.Relight(button:GetHighlightTexture(), button:GetHeight() / 2, button)
-	eachText(button, function(text)
+	Look.EachText(button, function(text)
 		labels[button] = text
 		space(text, button)
 		if colored then
@@ -203,7 +195,7 @@ local function dressPart(part)
 		dressSwatch(part)
 		return
 	else
-		eachText(part, function(text)
+		Look.EachText(part, function(text)
 			-- Where a channel is missing, its number stands without a box.
 			Look.Words(text, text == part.BlankText and "onNightVariant" or "onNight")
 		end)
@@ -454,7 +446,7 @@ local function dressCombatColors()
 	for _, choice in ipairs({ source, target }) do
 		shrink(labels[choice], 68)
 	end
-	eachText(first, function(text)
+	Look.EachText(first, function(text)
 		Look.Words(text, "onNightVariant", true)
 		place(text, "BOTTOMLEFT", first, "TOPLEFT", 4, 5)
 	end)
@@ -471,7 +463,7 @@ local function dressCombat()
 	for _, name in ipairs({ "Left", "Right", "Misc" }) do
 		local box = _G["CombatConfigMessageTypes" .. name]
 		dressRows(box)
-		eachText(box, function(text)
+		Look.EachText(box, function(text)
 			Look.Words(text, "onNightVariant", true)
 		end)
 	end
@@ -479,7 +471,7 @@ local function dressCombat()
 	dressExample(_G.CombatConfigFormatting, "CombatConfigFormatting")
 
 	local box, save = _G.CombatConfigSettingsNameEditBox, _G.CombatConfigSettingsSaveButton
-	eachText(box, function(text)
+	Look.EachText(box, function(text)
 		if text:GetText() == _G.FILTER_NAME then
 			Look.Words(text, "onNightVariant")
 			place(text, "BOTTOMLEFT", box, "TOPLEFT", -GAP, 7)
@@ -510,7 +502,7 @@ local function dressSlider(part)
 		Look.Shape(slider, role, radius, layer):SetAllPoints(spot)
 		return spot
 	end
-	local track = bar("nightLine", "BACKGROUND", TRACK / 2, TRACK)
+	local track = bar("nightBand", "BACKGROUND", TRACK / 2, TRACK)
 	track:SetPoint("LEFT")
 	track:SetPoint("RIGHT")
 	local filled = bar("nightPrimary", "BORDER", TRACK / 2, TRACK)
@@ -556,10 +548,10 @@ local function dressSpeech(page)
 		sizeText(panel.VoiceOptionsLabel)
 		sizeText(panel.MoreVoicesURLContainer.Text)
 		for _, slider in ipairs({ panel.AdjustRateSlider, panel.AdjustVolumeSlider }) do
-			eachText(slider, sizeText)
+			Look.EachText(slider, sizeText)
 		end
 		for _, button in ipairs({ panel.PlaySampleButton, panel.PlaySampleAlternateButton }) do
-			Look.Button(button, "nightLine", "onNight", Look.SizeOf(_G.UserScaledFontGameHighlight))
+			Look.Button(button, "nightBand", "onNight", Look.SizeOf(_G.UserScaledFontGameHighlight))
 		end
 	end
 	hooksecurefunc("TextToSpeechFrame_UpdateElementsForTextScale", resize)

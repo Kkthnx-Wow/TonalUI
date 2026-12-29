@@ -12,7 +12,7 @@ local Look, Media = T.Look, T.Media
 local ipairs, hooksecurefunc, CreateFrame = ipairs, hooksecurefunc, CreateFrame
 
 -- In the units of the windows. DIALOG, LINE, ICON: corners. RING: a chosen line.
-local DIALOG, LINE, ICON, WORDS, TITLE, RING = 28, 8, 5, 12, 14, 2
+local DIALOG, LINE, ICON, TITLE, RING = 28, 8, 5, 14, 2
 -- Between two buttons.
 local GAP = 8
 

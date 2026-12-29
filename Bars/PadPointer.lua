@@ -66,7 +66,7 @@ local function role()
 	return SpellIsTargeting() and "nightTeal" or "nightYellow"
 end
 
--- The binders let go of what nobody holds.
+-- Both must stay, also the one nobody reads: the binders let go of what nobody holds.
 local windows, parts
 
 HUD.Part(function()

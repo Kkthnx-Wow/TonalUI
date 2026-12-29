@@ -46,7 +46,10 @@ local ROLES = {
 	nightFaint = { "neutral", 50, 50 },
 	-- The edge of what lies empty on the world: the value of outline in the dark theme.
 	nightEdge = { "variant", 60, 60 },
+	-- Lines and the thumbs of scroll bars. More contrast makes them lighter, so no words lie on it.
 	nightLine = { "variant", 30, 30 },
+	-- The same as a ground: buttons, slots, cards on a panel and the empty part of a bar. It stays dark at every contrast.
+	nightBand = { "variant", 30, 30 },
 	nightPrimary = { "primary", 80, 80 },
 	nightContainer = { "primary", 30, 30 },
 	-- What fills a bar with words on it. They stay readable over it and beside it.

@@ -95,17 +95,15 @@ function Talk.Main(button)
 end
 
 function Talk.Side(button)
-	Look.Button(button, "nightLine", "onNight", WORDS)
+	Look.Button(button, "nightBand", "onNight", WORDS)
 end
 
 -- The arrows that turn pages, with the game's words beside them.
 function Talk.Pager(back, forward)
 	for button, icon in pairs({ [back] = "chevron_left", [forward] = "chevron_right" }) do
-		for _, region in ipairs({ button:GetRegions() }) do
-			if region:IsObjectType("FontString") then
-				Look.Words(region, "onNightVariant")
-			end
-		end
+		Look.EachText(button, function(text)
+			Look.Words(text, "onNightVariant")
+		end)
 		Look.IconButton(button, icon, 20)
 	end
 end
@@ -190,7 +188,7 @@ function Talk.Large(button)
 		end
 	end
 	-- The card begins behind the middle of the icon, so only the icon's corners show there.
-	local card = Look.Shape(button, "nightLine", CARD, "BACKGROUND", -1)
+	local card = Look.Shape(button, "nightBand", CARD, "BACKGROUND", -1)
 	local wide = button:GetRight() and icon:GetLeft() and button:GetRight() - icon:GetLeft() or button:GetWidth()
 	local scale = card:GetScale()
 	card:ClearAllPoints()

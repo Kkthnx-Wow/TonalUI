@@ -188,6 +188,8 @@ def bar(size, top, side):
 
 # In our font of signs, as Theme/IconData.lua has them.
 CLOTHES, DELETE, LOCK, MAIL, SEARCH, SHOP, SOUND = 0xF19E, 0xE92E, 0xE899, 0xE159, 0xEF7A, 0xE8CC, 0xE050
+CHAT, CHECK, CLOSE, FLAG, LEAVE, PALETTE, REDO, REFRESH = 0xE0C9, 0xE668, 0xE5CD, 0xF0C6, 0xE9BA, 0xE40A, 0xE15A, 0xF053
+RESTORE, SETTINGS, SWAP, UNDO, ZOOM_IN, ZOOM_OUT = 0xE938, 0xE8B8, 0xE8D4, 0xE166, 0xE8FF, 0xE900
 
 # Where the round buttons of each sheet are: normal, pressed, off and, only in the older one, under the pointer.
 KINDS = ("", "Pressed", "Disabled", "Highlight")
@@ -231,10 +233,15 @@ def glyph(name):
 def button(size, kind, mark=None):
     cover, edge = rounded(size, 4, 60), rounded(size, 4, 60, 4)
     if kind == "Highlight" and not mark:
-        # The game stretches this one with the button, so round ends would not fit. It fades out instead.
-        fade = Image.new("L", size)
-        fade.putdata([round(255 * min(1, min(x, size[0] - 1 - x) / 130) ** 1.5) for _ in range(size[1]) for x in range(size[0])])
-        return paint(size, ("FFFFFF", ImageChops.multiply(cover, fade), 0.14))
+        # The game stretches this one with the button. Its ends are round so that they stay inside
+        # Enter World (250 by 66), the shortest of the large buttons. On longer ones a sliver at each corner stays unlit.
+        end = size[0] * 60 / size[1] * 66 / 250
+        def draw(d, s):
+            top, low = 4 * s, (size[1] - 4) * s - 1
+            d.rectangle((end * s, top, (size[0] - end) * s, low), fill=255)
+            d.ellipse((3 * s, top, 2 * end * s, low), fill=255)
+            d.ellipse(((size[0] - 2 * end) * s, top, (size[0] - 3) * s, low), fill=255)
+        return paint(size, ("FFFFFF", mask(size, draw), 0.1))
     if kind == "Highlight":
         return paint(size, ("FFFFFF", cover, 0.1))
     layers = [({"": BUTTON, "Pressed": PRESSED, "Disabled": OFF}[kind], cover, 0.7 if kind == "Disabled" else 1)]
@@ -266,7 +273,8 @@ def sign(code, size, across):
     """A letter of our font of signs, in the middle of a picture."""
     font = ImageFont.truetype(str(MEDIA / "Fonts" / "Icons-Filled.ttf"), across * 4)
     cover = Image.new("L", (size[0] * 4, size[1] * 4))
-    ImageDraw.Draw(cover).text((size[0] * 2, size[1] * 2), chr(code), font=font, fill=255, anchor="mm")
+    # From the left end of its box: make-media.py makes the font narrower for the game, so by its middle a sign sits too far right.
+    ImageDraw.Draw(cover).text((size[0] * 2 - across * 2, size[1] * 2), chr(code), font=font, fill=255, anchor="lm")
     return cover.resize(size, Image.BOX)
 
 
@@ -438,16 +446,102 @@ def nav(size, side, s):
     return shape(0), ImageChops.subtract(shape(0), shape(s))
 
 
+def moved(cover, x, y):
+    result = Image.new("L", cover.size)
+    result.paste(cover, (round(x), round(y)))
+    return result
+
+
+def badge(what, size, s, hover):
+    """What lies beside a card: mail, a lock, or work going on. The game puts it over the left edge of the card, 28 out
+    and 2 down, and draws disc and sign apart. In its picture both are moved to the middle of the gap between
+    the edge of the list and the card (29 out to 2 in), at the height of the name."""
+    x, y = 14.5 * s, 23 * s
+    if what == "bg":
+        disc = lambda r: mask(size, lambda d, f: d.ellipse(((x - r * s) * f, (y - r * s) * f, (x + r * s) * f - 1, (y + r * s) * f - 1), fill=255))
+        if hover:
+            return paint(size, ("FFFFFF", disc(12), 0.1))
+        return paint(size, (BUTTON, disc(12), 1), (LINE, ImageChops.subtract(disc(12), disc(11)), 1))
+    cover = sign({"mail": MAIL, "lock": LOCK, "inprogress": SETTINGS}[what], size, 16 * s)
+    return paint(size, ("FFFFFF" if hover else TEXT, moved(cover, x - size[0] / 2, y - size[1] / 2), 1))
+
+
+def older_piece(name, size, s):
+    """What only the older sheet of the characters has: groups, empty places, services, and the choice of a game."""
+    w, h = size
+    hover, off, down = name.endswith("hover"), name.endswith("disabled"), name.endswith("pressed")
+    mark = FAINT if off else "FFFFFF" if hover else "C6C6C9" if down else TEXT
+    def cross(arm, upright=True):
+        lines = stroke(size, ((w / 2 - arm * s, h / 2), (w / 2 + arm * s, h / 2)), 2 * s)
+        return ImageChops.lighter(lines, stroke(size, ((w / 2, h / 2 - arm * s), (w / 2, h / 2 + arm * s)), 2 * s)) if upright else lines
+    def circle(across, line=0):
+        x, y = (w - across * s) / 2, (h - across * s) / 2
+        return box(size, (x, y, x, y), across * s / 2, line * s)
+    def fade(cover):
+        """Clear at both ends."""
+        ends = Image.new("L", (w, 1))
+        ends.putdata([round(255 * min(1, 3 * min(x + 0.5, w - x - 0.5) / w)) for x in range(w)])
+        return ImageChops.multiply(cover, ends.resize(size))
+    if name.startswith("card-empty") or name in ("card-camp", "card-camp-hover"):
+        layers = [(BUTTON if hover else PANEL, rounded(size, 2.5 * s, 12 * s), 1), (LINE, rounded(size, 2.5 * s, 12 * s, s), 0.5)]
+        if "empty" in name:
+            layers += [(FAINT, circle(62, 1), 0.5), (FAINT, cross(12), 1)]
+        return paint(size, *layers)
+    if name.startswith("icon-addcard"):
+        return paint(size, (TEXT if name.endswith("glow") else LINE, circle(62, 1), 1), (TEXT if name.endswith("glow") else FAINT, cross(12), 1))
+    if name.startswith("card-camp-bg"):
+        if name.endswith("glow"):
+            return paint(size, (TEXT, glow(rounded(size, 8 * s, 8 * s, 2 * s), 1.5 * s), 0.8))
+        return paint(size, (CARD, rounded(size, 2 * s, 8 * s), 1), (LINE, rounded(size, 2 * s, 8 * s, s), 1))
+    if name in ("card-glow-swap", "card-glow-fx"):
+        return paint(size, (TEXT, glow(rounded(size, (8 if name.endswith("swap") else 17) * s, 12 * s, 3 * s), 2 * s), 0.8))
+    if name.startswith("card-fx-spread"):
+        return paint(size, (TEXT, ImageChops.multiply(rounded(size, 0, 12 * s), Image.radial_gradient("L").resize(size)), 0.3))
+    if name == "icon-fx-plus":
+        return paint(size, (TEXT, glow(ImageChops.lighter(circle(62, 2), cross(12)), 2 * s), 1))
+    if name == "carddivider":
+        return paint(size, (LINE, mask(size, lambda d, f: d.rectangle((0, (h - s) / 2 * f, w * f, (h + s) / 2 * f - 1), fill=255)), 1))
+    if name.startswith(("icon-plus", "icon-minus")):
+        return paint(size, (mark, cross(6, "plus" in name), 1))
+    if name.startswith("button-collapseexpand"):
+        if hover:
+            return paint(size, ("FFFFFF", rounded(size, 3 * s, 6 * s), 0.1))
+        layers = [(PRESSED if down else BUTTON, rounded(size, 3 * s, 6 * s), 0.7 if off else 1), (LINE, rounded(size, 3 * s, 6 * s, s), 0.5 if off else 1)]
+        if off and "small" in name:
+            layers.append((FAINT, chevron(size, "-up-" in name, s), 1))
+        return paint(size, *layers)
+    if name in ("listrealm-bg", "gamemode-txtbg"):
+        return paint(size, (BUTTON, fade(Image.new("L", size, 255)), 0.85))
+    if name == "namebg":
+        return paint(size, (PANEL, fade(Image.linear_gradient("L").resize(size)), 0.7))
+    if name == "icon-restorecharacter-pointer":
+        arrow = mask(size, lambda d, f: d.polygon([(px * s * f, (h / 2 + py * s) * f) for px, py in ((27, -4), (31, 0), (27, 4))], fill=255))
+        return paint(size, (TEXT, ImageChops.lighter(arrow, box(size, (26 * s, 8 * s, 7 * s, 8 * s), 0)), 1))
+    if name == "gamemode-bg":
+        return paint(size, (PANEL, rounded(size, 0, 8 * s), 1), (LINE, rounded(size, 0, 8 * s, s), 1))
+    if name.startswith("gamemode-glw"):
+        light = ImageOps.invert(Image.radial_gradient("L").resize((w, 2 * h)))
+        return paint(size, (TEXT, light.crop((0, 0, w, h) if name.endswith("bottom") else (0, h, w, 2 * h)), 0.2))
+    if name == "gamemode-selectarrow":
+        return paint(size, (TEXT, chevron(size, False, 1.5 * s), 1))
+    # The services for a character: another look, faction or race, and bringing one back.
+    code = {"icon-appearancechange": PALETTE, "icon-factionchange": FLAG, "icon-racechange": SWAP, "icon-restorecharacter": RESTORE}[name.removesuffix("-hover")]
+    return paint(size, (PRESSED if hover else BUTTON, circle(48), 1), (LINE, circle(48, 1), 1), (mark, sign(code, size, 24 * s), 1))
+
+
 def character_piece(name, size, s):
     w, h = size
     hover = name.endswith("-hover")
     if name.startswith("tophud"):
+        if "-line-" in name:
+            return paint(size, (TEXT, box(size, (0, 2 * s, 0, 2 * s), 0), 1))
         if "divider" in name:
-            line = mask(size, lambda d, f: d.rectangle((3 * s * f, 14 * s * f, 4 * s * f - 1, 38 * s * f - 1), fill=255))
+            line = mask(size, lambda d, f: d.rectangle(((w - s) / 2 * f, 14 * s * f, (w + s) / 2 * f - 1, 38 * s * f - 1), fill=255))
             return paint(size, (LINE, line, 0.5 if "dis" in name.split("-") else 1))
         if "selected" in name or hover:
             return paint(size, ("FFFFFF", rounded(size, 4 * s, h // 2 - 4 * s), 0.12))
-        body, line = nav(size, name.split("-")[1], s)
+        side = name.split("-")[1]
+        body, line = nav(size, "middle" if side == "bg" else side, s)
         return paint(size, (CARD, body, 1), (LINE, line, 1))
     if name.startswith("card-selected"):
         body = rounded(size, 15 * s, 12 * s)
@@ -466,7 +560,8 @@ def character_piece(name, size, s):
         soft = rounded(size, 8 * s, 12 * s, 3 * s).filter(ImageFilter.GaussianBlur(2 * s))
         return paint(size, (TEXT, soft, 0.8))
     if name == "card-all-bg":
-        return plain_box(CARD, size)
+        # Behind the news. The game keeps 14 at the sides, 11 at the top and 17 below when it stretches this.
+        return paint(size, (CARD, rounded(size, 0, 12 * s), 1), (LINE, rounded(size, 0, 12 * s, s), 1))
     if name == "divider":
         return paint(size, (LINE, mask(size, lambda d, f: d.rectangle((0, (h / 2 - s / 2) * f, w * f, (h / 2 + s / 2) * f - 1), fill=255)), 1))
     if name.startswith("button-card"):
@@ -477,37 +572,245 @@ def character_piece(name, size, s):
         if off:
             layers.append((FAINT, chevron(size, "-up-" in name, s), 1))
         return paint(size, *layers)
+    if name.startswith("icon-notify"):
+        return badge(name.split("-")[2], size, s, hover)
     if name.startswith("icon-arrow"):
-        return paint(size, ("FFFFFF" if hover else TEXT, chevron(size, "arrowup" in name, s), 1))
+        return paint(size, (FAINT if name.endswith("disabled") else "FFFFFF" if hover else TEXT, chevron(size, "arrowup" in name, s), 1))
     if name.startswith("scroll-arrow"):
         return paint(size, ("A9AFB3", chevron(size, name.endswith("up"), s), 1))
     if name.startswith("scrollbar"):
         bar_ = mask(size, lambda d, f: d.rounded_rectangle((3 * s * f, 0, (w - 3 * s) * f - 1, h * f - 1), 2 * s * f, fill=255))
         return paint(size, (LINE if name == "scrollbar" else BUTTON, bar_, 1))
     if name == "searchbar":
-        # As wide as the list in the end, so nothing round at the sides.
-        line = mask(size, lambda d, f: (d.rectangle((0, 0, w * f, s * f - 1), fill=255), d.rectangle((0, (h - s) * f, w * f, h * f), fill=255)))
-        return Image.alpha_composite(plain_box(PANEL, size), paint(size, (LINE, line, 1)))
-    if name.startswith("icon-faction"):
+        # The game keeps 4 at each side when it stretches this, so that is as round as it can be. The fields for text are too.
+        return paint(size, (CARD, rounded(size, 0, 4 * s), 1), (LINE, rounded(size, 0, 4 * s, s), 1))
+    if name.startswith("icon-faction-"):
         return emblem("Horde" if "horde" in name else "Alliance", size, 38 * s, not (hover or name.endswith("selected")))
     if name == "listlauncher-bg":
         fade = Image.linear_gradient("L").rotate(90).resize(size)
         return paint(size, (CARD, ImageChops.multiply(rounded(size, 2 * s, h // 2), fade), 0.85))
-    code, across = {"icon-search": (SEARCH, 13), "iconshop": (SHOP, 20), "icon-notify-mail": (MAIL, 26)}[name.removesuffix("-hover").removesuffix("-dis")]
+    if not name.startswith(("icon-search", "iconshop")):
+        return older_piece(name, size, s)
+    code, across = {"icon-search": (SEARCH, 13), "iconshop": (SHOP, 20)}[name.removesuffix("-hover").removesuffix("-dis")]
     return paint(size, ("FFFFFF" if hover else FAINT if name.endswith("-dis") else "A9AFB3" if name == "icon-search" else TEXT, sign(code, size, across * s), 1))
+
+
+# The sheet of the modern game, which this one takes for what the other lacks: the disc behind the mail is only here.
+CHARACTERS_OLD = """
+button-card 1797 1209 64 64 / 955 314 32 32
+button-card-down-disabled 1863 1209 64 64 / 989 314 32 32
+button-card-down-disabled-hover 1929 1209 64 64 / 692 537 32 32
+button-card-hover 659 1291 64 64 / 726 537 32 32
+button-card-pressed 659 1357 64 64 / 760 537 32 32
+button-card-up-disabled 659 1423 64 64 / 794 537 32 32
+button-card-up-disabled-hover 659 1489 64 64 / 828 537 32 32
+button-collapseexpand 1903 621 68 68 / 947 409 34 34
+button-collapseexpand-disabled 1973 621 68 68 / 983 409 34 34
+button-collapseexpand-down-small-disabled 1987 987 58 58 / 993 181 29 29
+button-collapseexpand-hover 807 1209 180 68 / 564 537 90 34
+button-collapseexpand-pressed 1727 1209 68 68 / 656 537 34 34
+button-collapseexpand-small 725 1935 58 58 / 317 956 29 29
+button-collapseexpand-small-hover 791 1291 58 58 / 317 987 29 29
+button-collapseexpand-small-pressed 791 1351 58 58 / 350 692 29 29
+button-collapseexpand-up-small-disabled 791 1411 58 58 / 350 723 29 29
+card-all-bg 1903 499 120 120 / 955 252 60 60
+card-camp 1345 253 632 190 / 675 128 316 95
+card-camp-bg 989 1209 80 80 / 734 639 40 40
+card-camp-bg-glow 499 1291 108 108 / 936 576 54 54
+card-camp-hover 1 499 632 190 / 1 252 316 95
+card-drag 635 499 632 190 / 319 252 316 95
+card-empty 1269 499 632 190 / 637 252 316 95
+card-empty-hover 1 691 632 190 / 1 349 316 95
+card-fx-spreada 635 691 624 182 / 319 349 312 91
+card-fx-spreadb 1261 691 624 182 / 633 349 312 91
+card-glow 1381 1 656 214 / 693 1 328 107
+card-glow-fx 1 1 692 250 / 1 1 346 125
+card-glow-swap 687 253 656 214 / 345 128 328 107
+card-selected 695 1 684 244 / 349 1 342 122
+card-selected-hover 1 253 684 244 / 1 128 342 122
+card-singles 1 883 620 178 / 1 446 310 89
+card-singles-hover 623 883 620 178 / 313 446 310 89
+carddivider 687 483 649 5 / 693 110 325 3
+divider 807 1187 784 20 / 625 499 392 10
+gamemode-bg 159 1887 154 154 / 192 852 77 77
+gamemode-glw-bottom 1 1063 378 192 / 1 537 189 96
+gamemode-glw-top 1 1701 302 106 / 1 860 151 53
+gamemode-selectarrow 1907 883 100 100 / 957 446 50 50
+gamemode-txtbg 1 1809 326 76 / 1 915 163 38
+icon-addcard 1887 691 156 156 / 192 692 78 78
+icon-addcard-glow 1 1887 156 156 / 192 772 78 78
+icon-appearancechange 253 1257 116 116 / 947 349 58 58
+icon-appearancechange-hover 253 1375 116 116 / 128 635 58 58
+icon-arrowdown 659 1555 64 64 / 862 537 32 32
+icon-arrowdown-disabled 725 1357 64 64 / 272 986 32 32
+icon-arrowdown-hover 659 1621 64 64 / 896 537 32 32
+icon-arrowdown-pressed 659 1687 64 64 / 930 537 32 32
+icon-arrowdown-pressed-hover 659 1753 64 64 / 964 537 32 32
+icon-arrowdown-small 791 1471 58 58 / 350 754 29 29
+icon-arrowdown-small-hover 791 1531 58 58 / 350 785 29 29
+icon-arrowdown-small-pressed 791 1591 58 58 / 350 816 29 29
+icon-arrowup 659 1819 64 64 / 272 850 32 32
+icon-arrowup-hover 659 1885 64 64 / 272 884 32 32
+icon-arrowup-pressed 659 1951 64 64 / 272 918 32 32
+icon-arrowup-pressed-hover 725 1291 64 64 / 272 952 32 32
+icon-arrowup-small 791 1651 58 58 / 350 847 29 29
+icon-arrowup-small-hover 791 1711 58 58 / 350 878 29 29
+icon-arrowup-small-pressed 791 1771 58 58 / 350 909 29 29
+icon-faction-alliance 305 1701 72 92 / 154 860 36 46
+icon-faction-alliance-hover 499 1629 72 92 / 620 639 36 46
+icon-faction-alliance-selected 499 1401 86 112 / 272 692 43 56
+icon-faction-horde 499 1723 72 92 / 658 639 36 46
+icon-faction-horde-hover 499 1817 72 92 / 696 639 36 46
+icon-faction-horde-selected 499 1515 86 112 / 272 750 43 56
+icon-factionchange 381 1291 116 116 / 128 695 58 58
+icon-factionchange-hover 381 1409 116 116 / 1 955 58 58
+icon-fx-plus 1 1257 250 250 / 1 635 125 125
+icon-minus 725 1423 62 62 / 317 692 31 31
+icon-minus-disabled 725 1487 62 62 / 317 725 31 31
+icon-minus-hover 725 1551 62 62 / 317 758 31 31
+icon-minus-pressed 725 1615 62 62 / 317 791 31 31
+icon-notify-bg 1071 1209 80 80 / 776 639 40 40
+icon-notify-bg-hover 1153 1209 80 80 / 818 639 40 40
+icon-notify-inprogress 1235 1209 80 80 / 860 639 40 40
+icon-notify-inprogress-hover 1317 1209 80 80 / 902 639 40 40
+icon-notify-lock 1399 1209 80 80 / 944 639 40 40
+icon-notify-lock-hover 1481 1209 80 80 / 228 931 40 40
+icon-notify-mail 1563 1209 80 80 / 228 973 40 40
+icon-notify-mail-hover 1645 1209 80 80 / 272 808 40 40
+icon-plus 725 1679 62 62 / 317 824 31 31
+icon-plus-disabled 725 1743 62 62 / 317 857 31 31
+icon-plus-hover 725 1807 62 62 / 317 890 31 31
+icon-plus-pressed 725 1871 62 62 / 317 923 31 31
+icon-racechange 381 1527 116 116 / 61 955 58 58
+icon-racechange-hover 381 1645 116 116 / 121 955 58 58
+icon-restorecharacter 381 1763 116 116 / 816 576 58 58
+icon-restorecharacter-hover 381 1881 116 116 / 876 576 58 58
+icon-restorecharacter-pointer 1979 253 68 172 / 192 931 34 86
+icon-search 1887 849 28 28 / 1007 371 14 14
+iconshop 1959 445 46 46 / 958 225 24 24
+iconshop-dis 329 1809 46 46 / 984 225 24 24
+iconshop-hover 315 1991 46 46 / 166 915 24 24
+listlauncher-bg 1245 987 740 74 / 192 537 370 37
+listrealm-bg 1345 445 562 46 / 675 225 281 23
+namebg 381 1063 388 122 / 192 576 194 61
+scroll-arrow-down 1917 849 32 22 / 1007 387 16 12
+scroll-arrow-up 1951 849 32 22 / 625 519 16 12
+scrollbar 2007 445 20 40 / 1010 225 10 20
+scrollbar-bg 2025 499 20 40 / 1007 349 10 20
+searchbar 1909 445 48 48 / 998 537 24 24
+tophud-bg 1245 883 660 102 / 625 446 330 51
+tophud-bg-divider 2039 1 4 88 / 1017 252 2 44
+tophud-bg-divider-dis 2039 91 4 88 / 1021 252 2 44
+tophud-left-bg 771 1063 424 102 / 388 576 212 51
+tophud-left-dis-bg 1197 1063 424 102 / 602 576 212 51
+tophud-middle-bg 315 1887 60 102 / 993 128 30 51
+tophud-middle-dis-bg 499 1911 60 102 / 992 576 30 51
+tophud-right-bg 1623 1063 424 102 / 192 639 212 51
+tophud-right-dis-bg 381 1187 424 102 / 406 639 212 51
+tophud-selected-left 1 1509 362 94 / 1 762 181 47
+tophud-selected-line-left 1381 217 350 12 / 693 115 175 6
+tophud-selected-line-middle 687 469 348 12 / 625 511 174 6
+tophud-selected-line-right 1381 231 350 12 / 345 237 175 6
+tophud-selected-middle 609 1291 48 94 / 986 639 24 47
+tophud-selected-right 1 1605 362 94 / 1 811 181 47
+"""
 
 
 def characters():
     folder = LOGIN / "Glues" / "CharacterSelect"
     folder.mkdir(parents=True, exist_ok=True)
-    large, small = Image.new("RGBA", (2048, 1024), rgb(CARD) + (0,)), Image.new("RGBA", (1024, 512), rgb(CARD) + (0,))
-    for line in CHARACTERS.strip().split("\n"):
-        first, second = line.split(" / ")
-        for sheet, text, s in ((large, first, 2), (small, first.split()[0] + " " + second, 1)):
-            name, left, top, w, h = next(table(text))
-            put(sheet, character_piece(name, (w, h), s), left, top)
-    bubble.save(fewer(large), folder / "UICharacterSelectGlues2xC60.blp")
-    bubble.save(fewer(small), folder / "UICharacterSelectGluesC60.blp")
+    for text, wide, high, tail in ((CHARACTERS, 1024, 512, "C60"), (CHARACTERS_OLD, 1024, 1024, "")):
+        large, small = Image.new("RGBA", (wide * 2, high * 2), rgb(CARD) + (0,)), Image.new("RGBA", (wide, high), rgb(CARD) + (0,))
+        for line in text.strip().split("\n"):
+            first, second = line.split(" / ")
+            for sheet, place, s in ((large, first, 2), (small, first.split()[0] + " " + second, 1)):
+                name, left, top, w, h = next(table(place))
+                put(sheet, character_piece(name, (w, h), s), left, top)
+        bubble.save(fewer(large), folder / f"UICharacterSelectGlues2x{tail}.blp")
+        bubble.save(fewer(small), folder / f"UICharacterSelectGlues{tail}.blp")
+
+
+# The button that folds the news away: left and top in the large sheet / in the small one, of this game and of the modern one.
+FOLD = """
+down 181 1 / 1 1
+down-disabled 1 1 / 1 32
+down-pressed 1 61 / 32 1
+hover 61 1 / 32 32
+up 61 61 / 63 1
+up-disabled 121 1 / 63 32
+up-pressed 121 61 / 94 1
+"""
+FOLD_OLD = """
+down 1 1 / 1 1
+down-disabled 1 61 / 1 32
+down-pressed 61 1 / 32 1
+hover 181 1 / 94 1
+up 61 61 / 32 32
+up-disabled 121 1 / 63 1
+up-pressed 121 61 / 63 32
+"""
+
+
+def folds():
+    for text, tail in ((FOLD, "C60"), (FOLD_OLD, "")):
+        for s, wide in ((2, "2x"), (1, "")):
+            sheet, size = Image.new("RGBA", (128 * s, 64 * s), rgb(BUTTON) + (0,)), (29 * s, 29 * s)
+            for line in text.strip().split("\n"):
+                name, *places = line.replace(" /", "").split()
+                left, top = map(int, places[:2] if s == 2 else places[2:])
+                off, down = name.endswith("disabled"), name.endswith("pressed")
+                layers = [(PRESSED if down else BUTTON, rounded(size, s, 14 * s), 0.7 if off else 1), (LINE, rounded(size, s, 14 * s, s), 0.5 if off else 1)]
+                layers.append((FAINT if off else TEXT, chevron(size, name.startswith("up"), s), 1))
+                put(sheet, paint(size, ("FFFFFF", rounded(size, s, 14 * s), 0.1)) if name == "hover" else paint(size, *layers), left, top)
+            bubble.save(sheet, LOGIN / "Common" / f"CommonButtonAssets{wide}{tail}.blp")
+
+
+# Signs in one size: arrows in texts and on buttons, turning, zooming, ticks. The game uses them in the world as well.
+SIGNS = """
+backarrow 1 1 256 256
+backarrow-disable 1 259 256 256
+chatlink 103 775 50 50
+chatlink-disable 155 775 50 50
+checkmark 1 517 256 256
+checkmark-yellow 259 1 256 256
+exit 259 259 256 256
+forwardarrow 259 517 256 256
+forwardarrow-disable 517 1 256 256
+offscreen 517 259 256 256
+redx 517 517 256 256
+rotateleft 1 775 100 100
+rotateright 1 877 100 100
+search 1033 259 256 256
+speak 775 1 256 256
+undo 775 259 256 256
+yellowx 1 979 18 18
+yellowx-down 1 999 18 18
+zoomin 775 517 256 256
+zoomin-disable 1033 1 256 256
+zoomout 1291 1 256 256
+zoomout-disable 1549 1 256 256
+"""
+
+
+def signs():
+    sheet = Image.new("RGBA", (2048, 1024), rgb(TEXT) + (0,))
+    codes = {"chatlink": CHAT, "checkmark": CHECK, "exit": LEAVE, "redx": CLOSE, "rotateleft": UNDO, "rotateright": REDO, "search": SEARCH,
+        "speak": CHAT, "undo": REFRESH, "yellowx": CLOSE, "zoomin": ZOOM_IN, "zoomout": ZOOM_OUT}
+    for name, left, top, w, h in table(SIGNS):
+        what, _, kind = name.partition("-")
+        # A tick and a cross keep the colors that say yes and no.
+        color = FAINT if kind == "disable" else "A9AFB3" if kind == "down" else {"checkmark": "6FCF7C", "redx": "E46962"}.get(name, TEXT)
+        if what.endswith("arrow"):
+            # The game shows these 8 wide and 13 high, so they are drawn like that and then stretched.
+            x, d = (6.2, -4) if what == "forwardarrow" else (1.8, 4)
+            cover = stroke((8 * 32, 13 * 32), [(a * 32, b * 32) for a, b in ((x + d, 2.5), (x, 6.5), (x + d, 10.5))], 1.6 * 32).resize((w, h), Image.LANCZOS)
+        elif what == "offscreen":
+            # Alone in the world and turned by the game, so it is filled.
+            cover = mask((w, h), lambda d, f: d.polygon([(x * f, y * f) for x, y in ((74, 128), (188, 32), (188, 224))], fill=255))
+        else:
+            cover = sign(codes[what], (w, h), w)
+        put(sheet, paint((w, h), (color, cover, 1)), left, top)
+    bubble.save(fewer(sheet), LOGIN / "Common" / "CommonIcons.blp")
 
 
 def panels():
@@ -1184,6 +1487,8 @@ if __name__ == "__main__":
     buttons()
     more_buttons()
     characters()
+    folds()
+    signs()
     panels()
     boxes()
     scrollbars()

@@ -41,8 +41,12 @@ return function(Fake, client, env, options)
 	env.GameTooltip_SetDefaultAnchor = nothing
 	env.C_Spell = env.C_Spell or {}
 	env.C_Spell.GetSpellTexture, env.C_Spell.GetSpellLevelLearned = function(id) if client.spells[id] then return "Spell" .. id end end, nothing
-	env.GetNumFlyouts = function() return 0 end
-	env.GetFlyoutID, env.GetFlyoutInfo, env.GetFlyoutSlotInfo = nothing, nothing, nothing
+	-- options.flyouts = { { spell, ... }, ... }: the lists of spells. An action opens one with flyout = 1.
+	local flyouts = options.flyouts or {}
+	env.GetNumFlyouts = function() return #flyouts end
+	env.GetFlyoutID = function(index) return index end
+	env.GetFlyoutInfo = function(id) return "Flyout" .. id, "", #flyouts[id], true end
+	env.GetFlyoutSlotInfo = function(id, i) return flyouts[id][i], nil, true, "Spell" .. flyouts[id][i] end
 	local ticker = env.C_Timer.NewTimer
 	env.C_Timer.NewTicker = function(seconds, fn)
 		local object = ticker(seconds, nothing)
@@ -56,7 +60,7 @@ return function(Fake, client, env, options)
 	local api = {
 		HasAction = function(slot) return at(slot) ~= nil end,
 		GetActionTexture = function(slot) return at(slot) and at(slot).icon end,
-		GetActionInfo = function(slot) if at(slot) then return "spell", at(slot).spell or slot, "spell" end end,
+		GetActionInfo = function(slot) if at(slot) and at(slot).flyout then return "flyout", at(slot).flyout end if at(slot) then return "spell", at(slot).spell or slot, "spell" end end,
 		GetActionText = function(slot) return at(slot) and at(slot).macro end,
 		GetActionCount = function(slot) return at(slot).count or 0 end,
 		GetActionDisplayCount = function(slot) return hide(at(slot).count or "") end,
@@ -87,6 +91,8 @@ return function(Fake, client, env, options)
 		if name == "bar" then return client.page == tonumber(value) end
 		if name == "bonusbar" then return client.form == tonumber(value) end
 		if name == "vehicleui" then return client.vehicle or false end
+		if name == "combat" then return client.combat end
+		if name == "mounted" then return client.riding or false end
 		assert(name == "overridebar" or name == "possessbar" or name == "shapeshift", "unknown condition " .. condition)
 		return false
 	end

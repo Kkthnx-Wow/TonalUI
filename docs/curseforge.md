@@ -12,7 +12,7 @@ It only runs on WoW Forever (interface 16001). Retail and Classic Era aren't sup
 
 ### Your screen in a fight
 
-Player, target, focus, pet and boss cards show health, power, auras and casts. Rogues and druids get combo points on their own card and under the target's nameplate. Shamans see each totem above their card with the time it has left, and druids keep an eye on their mana in a form.
+Player, target, focus, pet and boss cards show health, power, auras and casts. Rogues and druids get combo points on their own card and under the target's nameplate. Shamans see each totem above their card with the time it has left, and druids see their mana while in a form.
 
 Nameplates show your debuffs, crowd control, casts and who they're aimed at, buffs you can remove, and a sign on enemies one of your quests needs. In a group they're colored by threat.
 
@@ -26,15 +26,19 @@ A card is outlined in the color of a debuff *you* can remove, so you see at a gl
 
 ### Bars, map and status bar
 
-There are up to eight action bars, each with its own size, shape and rule for when it shows. `/tonal bind` sets keys by pointing at a button. A status bar along the top holds the time, place, gold, durability, free bag slots, latency and more. Its right end opens quick settings and your notifications. The buttons other addons put around the minimap move onto one small card. While you fly, a card shows how long it still takes, once you have flown that route before.
+There are up to eight action bars, each with its own size, shape and rule for when it shows. `/tonal bind` sets keys by pointing at a button. A status bar along the top holds the time, place, gold, durability, free bag slots, latency and more. Its right end opens quick settings and your notifications. The buttons other addons put around the minimap move onto one small card. While you fly, a card counts down to the landing. It needs one flight on a route to learn its time.
 
 ![Quick settings and notifications](docs/images/quick-settings.jpg)
 
 ### The game's own windows
 
-Character, bags, bank, spellbook, talents, professions, quest log, map, mail, merchant, auction house, guild, group finder, loot and many more keep working as the game made them, in the look of the rest. So does Questie's tracker, if you use Questie. Each window has its own switch.
+Character, bags, bank, spellbook, talents, professions, quest log, map, mail, merchant, auction house, guild, group finder, loot and many more work as before and get the same look. So does Questie's tracker, if you use Questie. Each window has its own switch.
 
 ![Character window and bags](docs/images/windows.jpg)
+
+### With a controller
+
+The game's controller buttons, hints and wheels get the same look, and the chat, map, status bar and quest list make room for them. You walk through TonalUI's own windows with the d-pad.
 
 ## First steps
 

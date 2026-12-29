@@ -85,7 +85,7 @@ choice("groups", "group.stack", { "down", "side" }, { L["Stacked"], L["Side by s
 choice("groups", "group.health", HEALTH, HEALTH_LABELS, L["Health in the party"], L["What the text on party cards shows"], "hud")
 choice("groups", "group.sort", { "group", "role" }, { L["Group"], L["Role"] }, L["Raid order"], L["What the raid cards are sorted by"], "reload")
 
-toggle("groups", "group.target", L["Outline your target"], L["A light line inside the card of the member you have targeted"], "hud")
+toggle("groups", "group.target", L["Outline your target"], L["A light line on the edge of the card of the member you have targeted"], "hud")
 toggle("groups", "raid.fit", L["Fit cards to the raid"], L["Larger cards while the raid is small, and no gaps for empty groups"], "hud")
 slider("groups", "raid.width", 80, 200, 4, 92, L["Width"], L["Of a raid card"])
 slider("groups", "raid.height", 40, 64, 4, 40, L["Height"], L["Of a raid card"])
@@ -133,6 +133,7 @@ toggle("bars", "bars.keys", L["Key texts"], L["Shows the key in the corner of a 
 toggle("bars", "bars.names", L["Macro names"], L["Shows the name of a macro at the bottom"], "hud", false)
 toggle("bars", "bars.counts", L["Counts"], L["Shows how many items or charges are left"], "hud")
 toggle("bars", "bars.empty", L["Empty slots"], L["Shows places without a spell"], "hud")
+toggle("bars", "bars.ranks", L["Old ranks"], L["An arrow on a spell when you know a higher rank that is on none of your bars"], "hud")
 toggle("bars", "bars.seconds", L["Seconds on cooldowns"], L["Counts down in the middle of the icon"], "hud")
 
 -- The game keeps these itself, so they are not part of a profile.
@@ -278,6 +279,10 @@ toggle("minimap", "map.tray", L["Collect buttons of addons"], L["Keeps them on a
 -- Buffs
 -- ---------------------------------------------------------------------------
 
+toggle("buffs", "remind.on", L["Show what you lack"], L["Outside of fights, above the castbar. A click casts or uses it"], "hud")
+toggle("buffs", "remind.buffs", L["Your own buffs"], L["Armor, aspect, aura, blessing, shield and the like"], "hud")
+toggle("buffs", "remind.weapons", L["Weapons"], L["Poisons, imbues, spellstones and firestones. Oils and weapon stones only in dungeons and raids"], "hud")
+toggle("buffs", "remind.pet", L["Pet"], L["For hunters and warlocks: when it is gone or dead"], "hud")
 toggle("buffs", "buffs.on", L["Buffs and debuffs"], L["Beside the minimap. Turn off to use the game's own"], "reload")
 add({ key = "buffs.size", type = "range", min = 24, max = 48, step = 2, default = 32, page = "buffs", name = L["Icon size"], desc = L["Waits until combat ends"], show = plain, late = true, hud = true })
 add({ key = "buffs.row", type = "range", min = 6, max = 16, step = 1, default = 12, page = "buffs", name = L["Icons per row"], desc = L["Further ones go on the next row"], show = plain, late = true, hud = true })
@@ -325,7 +330,7 @@ gameToggle("chat", "chatClassColorOverride", L["Names in class colors"], L["An o
 end, function(on)
 	return on and "0" or "1"
 end)
-toggle("chat", "bubbles.on", L["Speech bubbles"], L["On a card, with our font. Inside dungeons the game keeps its own"], "reload")
+toggle("chat", "bubbles.on", L["Speech bubbles"], L["On a card, with our font. In dungeons and raids the game keeps its own"], "reload")
 
 -- ---------------------------------------------------------------------------
 -- Notifications
@@ -430,6 +435,7 @@ toggle("windows", "recruit.on", L["Recruit a friend"], L["Its rewards, and the l
 toggle("windows", "cooldowns.on", L["Cooldowns and countdowns"], L["The game's own display of cooldowns, its settings and the bar before a match"], "reload")
 toggle("windows", "help.on", L["Help window"], L["The game's support window and its notes"], "reload")
 toggle("windows", "layerweaver.on", L["LayerWeaver"], L["The window, small bar and minimap button of the addon LayerWeaver"], "reload")
+toggle("windows", "callboard.on", L["Callboard"], L["The window of the addon Callboard and its tab at the group finder"], "reload")
 toggle("windows", "editmode.on", L["Edit Mode"], L["The game's window for placing its parts, and the boxes over them"], "reload")
 toggle("windows", "settings.on", L["Game settings"], L["The game's own window for its options and keys"], "reload")
 
@@ -442,7 +448,7 @@ toggle("helpers", "auto.junk", L["Sell gray items"], L["At any merchant. The las
 toggle("helpers", "auto.invite", L["Accept invitations"], L["From friends and your guild, while you are not in a group or a queue"], "live", false)
 toggle("helpers", "auto.revive", L["Accept resurrections"], L["From your group, without resurrection sickness, and once whoever offers it is out of the fight"], "live", false)
 toggle("helpers", "auto.summon", L["Accept summons"], L["After 5 seconds, so that you can still say no"], "live", false)
-toggle("helpers", "auto.accept", L["Accept quests"], L["Not escorts, shared, daily or repeatable quests, those far below your level, or those that turn on PvP. Hold Shift to read one first"], "live", false)
+toggle("helpers", "auto.accept", L["Accept quests"], L["Not escorts or quests that start a fight, nor shared, daily or repeatable ones, those far below your level, or those that turn on PvP. Hold Shift to read one first"], "live", false)
 toggle("helpers", "auto.finish", L["Hand in quests"], L["When there is no reward to choose and no money to pay. Hold Shift to skip it once"], "live", false)
 toggle("helpers", "flight.on", L["Flight time"], L["A card with the time left while you fly, and the time on the flight map. Each route is measured the first time you take it"], "reload")
 toggle("helpers", "auto.quiet", L["Hide errors in combat"], L["The red lines about rage, range and the like. Notifications still tell when your bags are full"], "live", false)

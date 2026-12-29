@@ -22,7 +22,7 @@ local M = T.Messages
 local Select = M.Select
 local L, Controls, Theme, Media, Size, dp = T.L, T.Controls, T.Theme, T.Media, T.Size, T.dp
 local ipairs, pairs, max, min, floor, ceil, sort = ipairs, pairs, math.max, math.min, math.floor, math.ceil, table.sort
-local tremove = table.remove
+local tremove, issecretvalue = table.remove, issecretvalue
 
 local Window = {}
 M.Window = Window
@@ -1168,7 +1168,8 @@ end
 local function follow(key)
 	if current and not M.History:Get(current) and M.Identity.IsFirstName(current, key) and M.Sending:MoveTo(current, key) then
 		if frame:IsShown() then
-			Window.Open(key, field.box:HasFocus())
+			local focus = field.box:HasFocus()
+			Window.Open(key, not issecretvalue(focus) and focus)
 		else
 			current = key
 		end

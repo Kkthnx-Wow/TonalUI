@@ -239,14 +239,22 @@ return function(Fake, client, env, options)
 		function h:ClearBindings() for key, o in pairs(client.overrides) do if o.owner == frame then client.overrides[key] = nil end end end
 		function h:RegisterAutoHide(seconds) assert(type(seconds) == "number"); frame.autoHide, frame.autoHideWith = seconds, {} end
 		function h:AddToAutoHide(other) frame.autoHideWith[#frame.autoHideWith + 1] = frames[other] end
+		function h:GetParent() return handle(frame.parent) end
+		for _, name in ipairs({ "GetAttribute", "SetAttribute", "GetID", "GetName", "GetWidth", "SetWidth", "SetHeight", "ClearAllPoints" }) do
+			h[name] = function(_, ...) return frame[name](frame, ...) end
+		end
+		function h:SetPoint(point, other, ...) frame:SetPoint(point, frames[other], ...) end
 		frames[h] = frame
 		return h
 	end
 	local function snippet(frame, code, owner)
-		local chunk = assert(loadstring("local self, owner = ... " .. code))
-		setfenv(chunk, {})
-		client:asGame(function() chunk(handle(frame), owner and handle(owner)) end)
+		local chunk = assert(loadstring("local self, owner, down = ... " .. code))
+		setfenv(chunk, { tonumber = tonumber, GetActionInfo = env.GetActionInfo or env.C_ActionBar.GetActionInfo })
+		client:asGame(function() chunk(handle(frame), owner and handle(owner), false) end)
 	end
+	-- Opens the list of spells of an action button of ours, or closes it, as a click does.
+	local openers = {}
+	function client:openFlyout(button) snippet(button, openers[button].code, openers[button].owner) end
 	env.SecureHandlerSetFrameRef = function(frame, name, to)
 		assert(not client.combat, "blocked in combat: SecureHandlerSetFrameRef")
 		frame.refs = frame.refs or {}
@@ -255,6 +263,7 @@ return function(Fake, client, env, options)
 	local wrap = env.SecureHandlerWrapScript
 	env.SecureHandlerWrapScript = function(frame, script, header, pre, post)
 		wrap(frame, script, header, pre, post)
+		if script == "OnClick" and pre:find("kit-flyoutdir", 1, true) then openers[frame] = { code = pre, owner = header } end
 		if post == "owner:Hide()" then
 			assert(select(2, header:IsProtected()) and script == "OnClick" and pre == "return nil, true")
 			frame:HookScript("OnClick", function() snippet(frame, post, header) end)

@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 OUT = Path(__file__).resolve().parent.parent / "Media" / "Roles"
-NAMES = {"tank": "TANK", "healer": "HEALER", "damage": "DAMAGER", "newcomer": "NEWCOMER"}
+NAMES = {"tank": "TANK", "healer": "HEALER", "damage": "DAMAGER", "ranged": "RANGED", "newcomer": "NEWCOMER"}
 
 
 def main(folder):

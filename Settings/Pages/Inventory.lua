@@ -25,7 +25,7 @@ T.Pages.Register({
 			T.Window.Toggle()
 			T.Inventory.Browse.Open()
 		end))
-		column:Add(Layout.Text(column, "bodyMedium", "onSurfaceVariant", L["Alt-click an item to make it a favorite, again to mark it as junk, and once more to clear the mark. Marked junk is never sold by TonalUI."]))
+		column:Add(Layout.Text(column, "bodyMedium", "onSurfaceVariant", L["Alt-click an item to make it a favorite, again to mark it as junk, and once more to clear the mark. The junk mark only sorts an item, it does not sell it."]))
 	end,
 	refresh = Layout.RefreshReload,
 })

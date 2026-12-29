@@ -565,15 +565,35 @@ local function dressWindow(window)
 	place(close, "CENTER", window, "TOPRIGHT", -C.EDGE - CLOSE / 2, -TITLE)
 end
 
+-- The rail, and the lowest tab it reaches. Another addon can hang one of its own below those of the game, and may
+-- do so before or after the window is dressed.
+local rail, lowest
+local Finder = {}
+T.Finder = Finder
+
+local function reach()
+	rail:SetPoint("BOTTOM", lowest, "BOTTOM", 2, -4)
+end
+
+-- Dresses a tab that another addon made from the game's template (LargeSideTabButtonTemplate).
+function Finder.AddTab(tab, icon)
+	T.Social.Tab(tab, icon, tab.SelectedTexture, tab.HighlightTexture, 2)
+	lowest = tab
+	if rail then
+		reach()
+	end
+end
+
 local function dressTabs(window)
 	local Social = T.Social
 	local tabs = { [window.ListingTab] = "assignment", [window.BrowsingTab] = "search", [window.WhoListingTab] = "groups" }
 	for tab, icon in pairs(tabs) do
 		Social.Tab(tab, icon, tab.SelectedTexture, tab.HighlightTexture, 2)
 	end
-	local rail = Social.Rail(window)
+	rail = Social.Rail(window)
 	rail:SetPoint("TOP", window.ListingTab, "TOP", 2, 4)
-	rail:SetPoint("BOTTOM", window.WhoListingTab, "BOTTOM", 2, -4)
+	lowest = lowest or window.WhoListingTab
+	reach()
 	rail:Show()
 end
 

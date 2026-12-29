@@ -117,7 +117,7 @@ local function setPicker(self, hex)
 		end
 		placeHandle(self)
 	end
-	if not self.field.box:HasFocus() then
+	if not self.field.focused then
 		self.field:SetProblem(nil)
 		self.field:SetText(hex)
 	end

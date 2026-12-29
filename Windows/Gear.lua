@@ -82,7 +82,7 @@ end
 
 local function dressArrow(arrow, upright)
 	local width, height = upright and 28 or 16, upright and 16 or 28
-	Look.Place(Look.Shape(arrow, "nightLine", 8), width, height, arrow)
+	Look.Place(Look.Shape(arrow, "nightBand", 8), width, height, arrow)
 	local light = Look.Light(arrow, 8)
 	Look.Place(light, width, height, arrow)
 	Look.Press(arrow, light)
@@ -185,7 +185,7 @@ local ON_NIGHT = { danger = "nightDanger", onSurfaceVariant = "onNightVariant", 
 local function dressMood(info)
 	local items = _G.PaperDollItemsFrame
 	info.Texture:SetAlpha(0)
-	Look.Place(Look.Shape(info, "nightLine", 14), 28, 28, info)
+	Look.Place(Look.Shape(info, "nightBand", 14), 28, 28, info)
 	local glyph = Look.Glyph(info, "sentiment_satisfied", 20, "nightPrimary")
 	glyph:SetPoint("CENTER")
 	local function refresh()
@@ -206,7 +206,7 @@ end
 function Gear.ModelButton(button, icon, size)
 	size = size or 24
 	Look.Hide(button)
-	Look.Place(Look.Shape(button, "nightLine", size / 2), size, size, button)
+	Look.Place(Look.Shape(button, "nightBand", size / 2), size, size, button)
 	Look.Glyph(button, icon, size * 2 / 3, "onNight"):SetPoint("CENTER")
 	local light = Look.Light(button, size / 2)
 	Look.Place(light, size, size, button)
@@ -341,7 +341,7 @@ end
 -- The game puts its own colors into some values, such as green for a bonus, and those stay.
 local function refreshStat(row, data, box)
 	if row.Title then
-		Look.Segment(row, "nightLine", CARD, GROUP, true, false)
+		Look.Segment(row, "nightBand", CARD, GROUP, true, false)
 		return
 	end
 	local at = box:FindElementDataIndex(data)
@@ -399,7 +399,7 @@ local function dressSets(sets)
 	Look.Hide(sets)
 	Look.Rows(sets, dressSet, refreshSet)
 	Look.Button(sets.EquipSet, "nightPrimary", "night", 12)
-	Look.Button(sets.SaveSet, "nightLine", "onNight", 12)
+	Look.Button(sets.SaveSet, "nightBand", "onNight", 12)
 	sets.EquipSet:SetSize(100, 28)
 	sets.EquipSet:ClearAllPoints()
 	sets.EquipSet:SetPoint("BOTTOMLEFT", EDGE, 16)
@@ -412,7 +412,7 @@ local function dressSets(sets)
 	new:ClearAllPoints()
 	new:SetPoint("BOTTOMLEFT", EDGE, 52)
 	Look.Hide(new)
-	Look.Shape(new, "nightLine", 17)
+	Look.Shape(new, "nightBand", 17)
 	Look.Press(new, Look.Light(new, 17))
 	Look.Glyph(new, "add", 18, "nightPrimary"):SetPoint("LEFT", 12, 0)
 	for _, region in ipairs({ new:GetRegions() }) do

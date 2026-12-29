@@ -39,7 +39,7 @@ local function paintFill(fill)
 end
 
 local function paintTile(tile)
-	tile:SetVertexColor(Theme.Color("nightLine"))
+	tile:SetVertexColor(Theme.Color("nightBand"))
 end
 
 -- The game sets the picture of the profession again when another one is shown.
@@ -472,8 +472,8 @@ end
 
 local function dressCommands(page)
 	Look.Button(page.CreateButton, "nightPrimary", "night", SUB)
-	Look.Button(page.CreateAllButton, "nightLine", "onNight", SUB)
-	Look.Button(page.ViewGuildCraftersButton, "nightLine", "onNight", SUB)
+	Look.Button(page.CreateAllButton, "nightBand", "onNight", SUB)
+	Look.Button(page.ViewGuildCraftersButton, "nightBand", "onNight", SUB)
 	local amount = page.CreateMultipleInputBox
 	Look.Field(amount, 5, 0)
 	Look.IconButton(amount.DecrementButton, "remove", 16)

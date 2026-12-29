@@ -113,8 +113,12 @@ function Settings.Position(id)
 	end
 end
 
+-- True when that is another place than before.
 function Settings.SetPosition(id, point, x, y)
-	profile[placeKey .. id] = point and ("%s %.2f %.2f"):format(point, x, y) or nil
+	local key, place = placeKey .. id, point and ("%s %.2f %.2f"):format(point, x, y) or nil
+	local moved = profile[key] ~= place
+	profile[key] = place
+	return moved
 end
 
 -- First name and surname of this character.

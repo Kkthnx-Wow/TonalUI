@@ -270,8 +270,8 @@ function methods:SetContent(role)
 end
 
 -- Lets a part of a window move the window. dropped() runs after, to save the place itself, so
--- the game should not keep one too.
-function Controls.Drag(handle, window, dropped)
+-- the game should not keep one too. may(): whether it can be moved now, always when not given.
+function Controls.Drag(handle, window, dropped, may)
 	local moving = false
 	local function stop()
 		if moving then
@@ -284,6 +284,9 @@ function Controls.Drag(handle, window, dropped)
 	handle:EnableMouse(true)
 	handle:RegisterForDrag("LeftButton")
 	handle:SetScript("OnDragStart", function()
+		if may and not may(window) then
+			return
+		end
 		moving = true
 		window:StartMoving()
 	end)

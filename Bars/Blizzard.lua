@@ -362,6 +362,8 @@ function Bars.PlaceGame()
 	EventRegistry:RegisterCallback("EditMode.Exit", later, ours)
 
 	placeAll()
+	-- The card of the chat is made after this, and the bars of pet and stance keep clear of it.
+	later()
 	T.Listen("SizeChanged", rearrange)
 	T.Listen("HudChanged", rearrange)
 	T.Listen("PlacesChanged", soon)

@@ -816,6 +816,22 @@ test("the card of the map does not look out behind the quick settings", function
 	noErrors(client)
 end)
 
+test("quick settings that close do not bring back the card of a hidden map", function()
+	local _, client, env = start()
+	local card = env.TonalUIMinimap
+	env.Minimap:Hide()
+	client:click(env.TonalUIQuickToggle)
+	client:click(env.TonalUIQuickToggle)
+	equal(card.square:GetAlpha(), 0); equal(card.round:GetAlpha(), 0)
+	-- Shown again while they lie over it.
+	client:click(env.TonalUIQuickToggle)
+	env.Minimap:Show()
+	equal(card.square:GetAlpha(), 0)
+	client:click(env.TonalUIQuickToggle)
+	equal(card.square:GetAlpha(), 1)
+	noErrors(client)
+end)
+
 test("the menu presses the game's buttons in the game's order and closes", function()
 	local _, client, env = start()
 	client.combat = true

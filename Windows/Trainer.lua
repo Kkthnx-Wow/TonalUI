@@ -317,7 +317,7 @@ local MOODS = {
 
 local function dressMood(info)
 	Look.Hide(info)
-	Look.Place(Look.Shape(info, "nightLine", MOOD / 2), MOOD, MOOD, info)
+	Look.Place(Look.Shape(info, "nightBand", MOOD / 2), MOOD, MOOD, info)
 	local glyph = Look.Glyph(info, "sentiment_satisfied", 20, "nightPrimary")
 	glyph:SetPoint("CENTER")
 	-- The game picks the picture for the pet it shows, which may be one in the stable.

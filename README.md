@@ -12,7 +12,7 @@ It only runs on WoW Forever (interface 16001). Retail and Classic Era aren't sup
 
 ### Your screen in a fight
 
-Player, target, focus, pet and boss cards show health, power, auras and casts. Rogues and druids get combo points on their own card and under the target's nameplate. Shamans see each totem above their card with the time it has left, and druids keep an eye on their mana in a form.
+Player, target, focus, pet and boss cards show health, power, auras and casts. Rogues and druids get combo points on their own card and under the target's nameplate. Shamans see each totem above their card with the time it has left, and druids see their mana while in a form.
 
 Nameplates show your debuffs, crowd control, casts and who they're aimed at, buffs you can remove, and a sign on enemies one of your quests needs. In a group they're colored by threat.
 
@@ -26,13 +26,13 @@ A card is outlined in the color of a debuff *you* can remove, so you see at a gl
 
 ### Bars, map and status bar
 
-There are up to eight action bars, each with its own size, shape and rule for when it shows. `/tonal bind` sets keys by pointing at a button. A status bar along the top holds the time, place, gold, durability, free bag slots, latency and more. Its right end opens quick settings and your notifications. The buttons other addons put around the minimap move onto one small card.
+There are up to eight action bars, each with its own size, shape and rule for when it shows. `/tonal bind` sets keys by pointing at a button. A status bar along the top holds the time, place, gold, durability, free bag slots, latency and more. Its right end opens quick settings and your notifications. The buttons other addons put around the minimap move onto one small card. While you fly, a card counts down to the landing. It needs one flight on a route to learn its time.
 
 ![Quick settings and notifications](docs/images/quick-settings.jpg)
 
 ### The game's own windows
 
-Character, bags, bank, spellbook, talents, professions, quest log, map, mail, merchant, auction house, guild, group finder, loot and many more keep working as the game made them, in the look of the rest. So does Questie's tracker, if you use Questie. Each window has its own switch.
+Character, bags, bank, spellbook, talents, professions, quest log, map, mail, merchant, auction house, guild, group finder, loot and many more work as before and get the same look. So does Questie's tracker, if you use Questie. Each window has its own switch.
 
 ![Character window and bags](docs/images/windows.jpg)
 
@@ -44,7 +44,7 @@ The game's controller buttons, hints and wheels get the same look, and the chat,
 
 1. Download the zip from [CurseForge](https://www.curseforge.com/wow/addons/tonalui).
 2. Put the `TonalUI` folder into `World of Warcraft\_forever_\Interface\AddOns`.
-3. Start the game. A short setup asks for color, size, chat and which parts you want the first time.
+3. Start the game. The first time, a short setup asks for color, size, chat and which parts you want.
 
 TonalUI covers the same ground as other full interfaces, so turn those off first. If you'd rather keep another addon for one part, say your bags or nameplates, turn that part off in TonalUI.
 
@@ -57,9 +57,9 @@ By hand, copy a folder from this table into `_forever_`, where the game already 
 | Copy | What changes |
 |---|---|
 | `Extras/Interface` | Speech bubbles (`ChatBubble...`), and the game's tooltips and small boxes (`UIFrameTooltip...`), all in `Interface/Tooltips` |
-| `Extras/Login/Interface` | Login screen: buttons, boxes for name and password, check boxes and messages. Character screen: buttons, the bar at the top, and the list of your characters with our signs of both factions. The window with the realms. A new character: panels, flags, icons and lists |
+| `Extras/Login/Interface` | Login screen: buttons, boxes for name and password, check boxes and messages. Character screen: buttons, the bar at the top, the list of your characters with our signs of both factions, and the box with news. The window with the realms. A new character: panels, flags, icons and lists |
 
-The game uses the login pictures in the world too: its big red buttons, check boxes, scroll bars, dropdown lists, tabs and message windows change wherever no addon draws its own. The moving background, the logos and the list of accounts stay as they are.
+The game uses the login pictures in the world too: its big red buttons, check boxes, scroll bars, dropdown lists, tabs, message windows and yellow signs (arrows, ticks, turning and zooming) change wherever no addon draws its own. The moving background, the logos and the list of accounts stay as they are.
 
 Our class icons on the screen for a new character need one more step, because the game keeps them in one picture with Blizzard's portraits. With Python and Pillow installed, run `python Tools/make-class-icons.py`. It reads the picture from your own game and puts our icons in, then `Install pictures.bat` copies it with the rest. Do it again after a patch that adds races, and do not share the result.
 
@@ -71,9 +71,10 @@ To go back, choose 4 in `Install pictures.bat`, or delete the files you copied, 
 |---|---|
 | `/tonal` | Opens the settings |
 | `/tonal setup` | Runs the setup again |
-| `/tonal move` | Move the parts of the screen, with a grid to line them up |
-| `/tonal bind` | Set keys by pointing at a button |
-| `/tonal items` | Look up what your characters own, and where |
+| `/tonal move` | Moves the parts of the screen, with a grid to line them up |
+| `/tonal bind` | Sets keys by pointing at a button |
+| `/tonal hud` | Asks again which unit frames to use when another addon has its own |
+| `/tonal items` | Looks up what your characters own, and where |
 | `/tonal inventory` | Tells whether the one-window inventory is on, `on` and `off` change it |
 | `/tonal messages` | Opens your whispers as conversations, once that's turned on |
 

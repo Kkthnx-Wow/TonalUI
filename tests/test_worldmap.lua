@@ -222,7 +222,7 @@ test("one quest: light texts on the panel, finished objectives apart, rewards wi
 	local items = env.MapQuestInfoRewardsFrame.RewardButtons
 	equal(items[1].NameFrame.alpha, 0)
 	equal(items[1].IconBorder.alpha, 0)
-	equal(shape(items[1], "nightLine") ~= nil, true)
+	equal(shape(items[1], "nightBand") ~= nil, true)
 	-- An item that arrives later brings the game's pictures back for a moment.
 	env.SetItemButtonQuality(items[2], 0.64, 0.21, 0.93)
 	env.SetItemButtonNameFrameVertexColor(items[2], 1, 1, 1)

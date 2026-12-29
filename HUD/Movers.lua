@@ -116,9 +116,11 @@ function HUD.MoveTo(mover, left, bottom)
 	local side, x = nearest(clamp(left, width, wide), width, wide, "LEFT", "RIGHT")
 	local row, y = nearest(clamp(bottom, height, high), height, high, "BOTTOM", "TOP")
 	local point = row .. side
-	Settings.SetPosition(mover.id, point ~= "" and point or "CENTER", x, y)
-	HUD.WhenSafe(mover.update)
-	T.Fire("PlacesChanged")
+	-- While a part is dragged this runs in every frame, also when the pointer rests, and much hangs on the message.
+	if Settings.SetPosition(mover.id, point ~= "" and point or "CENTER", x, y) then
+		HUD.WhenSafe(mover.update)
+		T.Fire("PlacesChanged")
+	end
 end
 
 -- Moves a part by x and y dp, and by a pixel at least.

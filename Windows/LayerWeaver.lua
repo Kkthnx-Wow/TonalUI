@@ -6,7 +6,7 @@
 
 local _, T = ...
 
-local HUD, Look, Talk, Theme, L = T.HUD, T.Look, T.Talk, T.Theme, T.L
+local HUD, Look, Talk, Theme = T.HUD, T.Look, T.Talk, T.Theme
 local pairs, ipairs, max, hooksecurefunc, CreateFrame = pairs, ipairs, math.max, hooksecurefunc, CreateFrame
 
 -- Tops of the layer list and the options, bottom of the options. RIM, TRACK: the empty edge in the game's art for
@@ -83,7 +83,7 @@ function Dress.heading(heading)
 end
 
 function Dress.button(button)
-	Look.Button(button, "nightLine", "onNight", Talk.WORDS, spotIn(button, RIM, 0, -RIM, 0))
+	Look.Button(button, "nightBand", "onNight", Talk.WORDS, spotIn(button, RIM, 0, -RIM, 0))
 	button.Text:ClearAllPoints()
 	button.Text:SetPoint("CENTER", 0, -LOW)
 end
@@ -150,7 +150,7 @@ function Dress.bar(bar)
 	spot:SetPoint("LEFT", bar.FillArea)
 	spot:SetPoint("RIGHT", bar.FillArea)
 	spot:SetHeight(THICK)
-	Look.Shape(bar, "nightLine", THICK / 2, "BACKGROUND", 1):SetAllPoints(spot)
+	Look.Shape(bar, "nightBand", THICK / 2, "BACKGROUND", 1):SetAllPoints(spot)
 	Look.Face(bar.Text, false, SMALL)
 	bar.Text:SetShadowOffset(1, -1)
 end

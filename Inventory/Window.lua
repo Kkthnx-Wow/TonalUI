@@ -17,7 +17,7 @@
 local _, T = ...
 
 local L, HUD, Bars, Shell, Controls, Theme, Media, Size, dp = T.L, T.HUD, T.Bars, T.Shell, T.Controls, T.Theme, T.Media, T.Size, T.dp
-local ipairs, pairs, select, wipe, tostring, max, min, floor, ceil = ipairs, pairs, select, wipe, tostring, math.max, math.min, math.floor, math.ceil
+local ipairs, pairs, wipe, tostring, max, min, floor, ceil = ipairs, pairs, wipe, tostring, math.max, math.min, math.floor, math.ceil
 local CreateFrame, hooksecurefunc = CreateFrame, hooksecurefunc
 local BreakUpLargeNumbers, AbbreviateNumbers, strlenutf8 = BreakUpLargeNumbers, AbbreviateNumbers, strlenutf8
 

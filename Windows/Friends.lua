@@ -57,7 +57,7 @@ local MAIN = { "Accept", "AcceptButton", "OkayButton", "SendButton", "SendReques
 	"ConvertToRaidButton" }
 
 function Social.Button(button, main)
-	Look.Button(button, main and "nightPrimary" or "nightLine", main and "night" or "onNight", Look.SizeOf(button:GetFontString()))
+	Look.Button(button, main and "nightPrimary" or "nightBand", main and "night" or "onNight", Look.SizeOf(button:GetFontString()))
 end
 
 -- Words that can be clicked, without a shape, as Material's text button.

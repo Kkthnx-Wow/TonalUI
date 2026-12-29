@@ -92,6 +92,28 @@ test("a menu with the controller has our ring along its card, below its rows, ho
 	equal(client.errors[1], nil)
 end)
 
+test("the rows of a menu that scrolls lie above our card, however often it is lent", function()
+	for _, gamepad in ipairs({ false, true }) do
+		local client = start(nil, gamepad)
+		for lent = 1, 4 do
+			local menu = client:menu(ROWS, lent == 3 and "MenuStyle2Mixin" or nil, nil, lent ~= 2 and 60 or nil)
+			local card
+			for _, part in ipairs(menu.children) do if part.card then card = part.card end end
+			equal(menu.ScrollBox:IsShown(), lent ~= 2)
+			-- What scrolls is drawn at the level of the box around it.
+			local below = card:GetFrameLevel()
+			if gamepad then
+				menu.FrameGlow:Show()
+				local _, layer = focusRing(menu.FrameGlow)
+				below = math.max(below, layer:GetFrameLevel())
+			end
+			assert(menu.ScrollBox:GetFrameLevel() > below, "the box, lent " .. lent)
+			assert(menu.rows[1]:GetFrameLevel() > below, "the rows, lent " .. lent)
+		end
+		equal(client.errors[1], nil)
+	end
+end)
+
 test("an open submenu has the ring, and the menu it came from has none", function()
 	local client = start(nil, true)
 	local function cardOf(menu)

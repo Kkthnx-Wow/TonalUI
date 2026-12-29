@@ -73,7 +73,7 @@ end
 local function lift(frame)
 	for _, region in ipairs({ frame:GetRegions() }) do
 		if region.role == "nightRaised" then
-			Controls.Paint(region, "nightLine")
+			Controls.Paint(region, "nightBand")
 		end
 	end
 end
@@ -118,7 +118,7 @@ end
 
 local function dressBar(bar, words)
 	Look.Hide(bar)
-	T.Talk.Fill(bar, 6, "nightLine")
+	T.Talk.Fill(bar, 6, "nightBand")
 	Look.Words(words, "onNight")
 end
 
@@ -345,7 +345,7 @@ end
 local dressed = {}
 
 local function paintTile(tile)
-	tile:SetVertexColor(Theme.Color("nightLine"))
+	tile:SetVertexColor(Theme.Color("nightBand"))
 end
 
 local function centered(texture, button, size)
@@ -464,7 +464,7 @@ local function dressSlot(button)
 	local small = size < 30
 	if not small then
 		-- The drawing of the empty slot, as in the character window.
-		local tile = Look.Shape(button, "nightLine", size * 9 / 64)
+		local tile = Look.Shape(button, "nightBand", size * 9 / 64)
 		tile:SetAllPoints(button)
 		local drawing = button.NormalTexture
 		drawing:SetTexture((select(2, C_PaperDollInfo.GetInventorySlotInfo(button.slot))))
@@ -511,7 +511,7 @@ local function dressModel(model)
 		end
 	end
 	model.Border:SetAlpha(0)
-	cards[model] = Look.Shape(model, "nightLine", ROW)
+	cards[model] = Look.Shape(model, "nightBand", ROW)
 	lines[model] = Look.Shape(model, "nightLine", ROW, "OVERLAY", -1)
 	Media.Ring(lines[model], ROW, RING)
 	lines[model]:Hide()

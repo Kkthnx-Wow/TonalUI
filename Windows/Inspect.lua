@@ -80,7 +80,7 @@ local function dressGear(window)
 	level:SetJustifyH("LEFT")
 	Look.Words(level, "onNightVariant", false, C.LEVEL)
 	if doll.ViewButton then
-		Look.Button(doll.ViewButton, "nightLine", "onNight", 11)
+		Look.Button(doll.ViewButton, "nightBand", "onNight", 11)
 	end
 
 	swapLogo()
