@@ -282,7 +282,7 @@ toggle("minimap", "map.tray", L["Collect buttons of addons"], L["Keeps them on a
 toggle("buffs", "remind.on", L["Show what you lack"], L["Outside of fights, above the castbar. A click casts or uses it"], "hud")
 toggle("buffs", "remind.buffs", L["Your own buffs"], L["Armor, aspect, aura, blessing, shield and the like"], "hud")
 toggle("buffs", "remind.weapons", L["Weapons"], L["Poisons, imbues, spellstones and firestones. Oils and weapon stones only in dungeons and raids"], "hud")
-toggle("buffs", "remind.pet", L["Pet"], L["For hunters and warlocks: when it is gone or dead"], "hud")
+toggle("buffs", "remind.pet", L["Pet"], L["When it is dead, and for warlocks when it is gone. Hunters without one see it once a fight begins"], "hud")
 toggle("buffs", "buffs.on", L["Buffs and debuffs"], L["Beside the minimap. Turn off to use the game's own"], "reload")
 add({ key = "buffs.size", type = "range", min = 24, max = 48, step = 2, default = 32, page = "buffs", name = L["Icon size"], desc = L["Waits until combat ends"], show = plain, late = true, hud = true })
 add({ key = "buffs.row", type = "range", min = 6, max = 16, step = 1, default = 12, page = "buffs", name = L["Icons per row"], desc = L["Further ones go on the next row"], show = plain, late = true, hud = true })

@@ -1,7 +1,8 @@
 --[[-----------------------------------------------------------------------------
 	A row of icons for what the player lacks: buffs of their own, a poison, imbue or stone on
 	the weapon, the pet. A click casts or uses it. Only outside of fights: the buttons are
-	protected, and in a fight the game hides auras.
+	protected, and in a fight the game hides auras. A hunter without a pet may want none, so
+	that one has a button of its own, which the game shows once a fight begins.
 -----------------------------------------------------------------------------]]
 
 local _, T = ...
@@ -85,6 +86,8 @@ local MAIN, OFF = INVSLOT_MAINHAND, INVSLOT_OFFHAND
 -- ---------------------------------------------------------------------------
 
 local class, row, card
+-- For a hunter: what shows in a fight without a pet, its button, and whether the game may show it.
+local alarm, caller, armed
 local buttons, wanted = {}, {}
 local events = CreateFrame("Frame")
 -- on: whether anything is looked for now. gone: since when the pet is away. died: whether it was dead when last seen.
@@ -267,12 +270,8 @@ local function lookForPet()
 	if GetTime() - gone < PET then
 		return
 	elseif class == "HUNTER" then
-		if knows(LONE_WOLF) then
-			return
-		elseif died and knows(REVIVE_PET) then
+		if died and knows(REVIVE_PET) and not knows(LONE_WOLF) then
 			add("spell", REVIVE_PET, L["Your pet is dead"])
-		elseif knows(CALL_PET) then
-			add("spell", CALL_PET, L["You have no pet"])
 		end
 	elseif HUD.AreAurasReadable() and has(SACRIFICED) == false then
 		local id = chooseDemon()
@@ -334,6 +333,26 @@ local function fill()
 	end
 end
 
+-- Only outside of fights. on: whether the game shows the alarm once one begins without a pet.
+local function arm(now)
+	if now then
+		if died and knows(REVIVE_PET) then
+			set(caller, { kind = "spell", id = REVIVE_PET, why = L["Your pet is dead"] })
+		else
+			set(caller, { kind = "spell", id = CALL_PET, why = L["You have no pet"] })
+		end
+	end
+	if armed ~= now then
+		armed = now
+		if now then
+			RegisterStateDriver(alarm, "visibility", "[mounted][vehicleui][possessbar][overridebar] hide; [combat,nopet] show; hide")
+		else
+			UnregisterStateDriver(alarm, "visibility")
+			alarm:Hide()
+		end
+	end
+end
+
 local function look()
 	asked = false
 	if not on or InCombatLockdown() then
@@ -354,6 +373,9 @@ local function look()
 	else
 		-- After a flight and after death too the pet comes back a little later.
 		gone = nil
+	end
+	if alarm then
+		arm(T.Settings.Get("remind.pet") and knows(CALL_PET) and not knows(LONE_WOLF))
 	end
 	fill()
 end
@@ -441,6 +463,9 @@ local function sync()
 		else
 			UnregisterStateDriver(row, "visibility")
 			row:Hide()
+			if alarm then
+				arm(false)
+			end
 		end
 	end
 	listen(false)
@@ -452,11 +477,15 @@ local function arrange()
 		button:SetSize(dp(SIZE), dp(SIZE))
 		button:SetPoint("LEFT", card, "LEFT", dp(PAD) + (i - 1) * (dp(SIZE) + dp(GAP)), 0)
 	end
+	if alarm then
+		alarm:SetSize(widthOf(1), widthOf(1))
+		caller:SetSize(dp(SIZE), dp(SIZE))
+	end
 end
 
-local function create()
-	local button = Shell.Presser(row)
-	button:SetFrameLevel(row:GetFrameLevel() + 3)
+local function create(parent)
+	local button = Shell.Presser(parent)
+	button:SetFrameLevel(parent:GetFrameLevel() + 3)
 	Bars.Tile(button)
 	button.icon = button:CreateTexture(nil, "ARTWORK")
 	button.icon:SetAllPoints(button)
@@ -468,8 +497,17 @@ local function create()
 		Shell.ShowTip(self, tell)
 	end)
 	button:SetScript("OnLeave", Shell.HideTip)
-	button:Hide()
 	return button
+end
+
+-- In the middle of the row, which the game hides in a fight.
+local function createAlarm()
+	alarm = CreateFrame("Frame", nil, HUD.Root)
+	alarm:Hide()
+	alarm:SetPoint("CENTER", row)
+	HUD.Backdrop(alarm, RADIUS)
+	caller = create(alarm)
+	caller:SetPoint("CENTER")
 end
 
 local function offered(id, list, aura)
@@ -498,9 +536,13 @@ HUD.Part(function()
 	card:SetFrameLevel(row:GetFrameLevel() + 1)
 	HUD.Backdrop(card, RADIUS)
 	for i = 1, COUNT do
-		buttons[i] = create()
+		buttons[i] = create(row)
+		buttons[i]:Hide()
 	end
-	Shell.Reminders = { row = row, card = card, buttons = buttons }
+	if class == "HUNTER" then
+		createAlarm()
+	end
+	Shell.Reminders = { row = row, card = card, buttons = buttons, alarm = alarm, caller = caller }
 	HUD.Movable(row, {
 		id = "reminders",
 		words = L["Reminders"],

@@ -494,7 +494,7 @@ Do `/reload` first.
 1. Outside of a fight, end one of your own buffs (armor, aspect, aura, shield). After a moment its icon stands above the castbar. Click it: the buff is on you, also with a friendly target, and the icon goes.
 2. Start a fight while the row shows: it goes at once, without a "blocked" message. It also goes on a mount and on a flight.
 3. Rogue: carry poisons and have none on the weapons. One icon for each hand; a click puts the poison on the right one.
-4. Hunter: dismiss the pet. After about three seconds the icon calls it. Let it die: the icon revives it. Warlock: the demon you summoned last is offered.
+4. Hunter: dismiss the pet. Nothing shows until a fight begins, then one icon calls it, also with a click in the fight, and goes once the pet is there. Let the pet die: after the fight the icon revives it. Warlock: the demon you summoned last is offered.
 5. In a dungeon with a sharpening stone or oil in your bags and nothing on the weapon: its icon shows, outside it does not.
 6. Move the row in move mode, and turn each part off under Buffs.
 7. Put an old rank of a spell on a bar: a small arrow stands in its lower left corner, and the tooltip says that you know a higher rank. Put the highest rank on any bar: the arrow goes.

@@ -2,7 +2,7 @@
 ## Title: TonalUI
 ## Notes: A full interface for WoW Forever with rounded cards, a dark and a grey theme, and every color made from the one you pick.
 ## Author: Josh "Kkthnx" Russell
-## Version: 1.4.0
+## Version: 1.4.1
 ## Category: Kkthnx's AddOns
 ## Category-enUS: Kkthnx's AddOns
 ## X-License: All Rights Reserved

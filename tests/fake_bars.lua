@@ -86,7 +86,11 @@ return function(Fake, client, env, options)
 
 	-- State drivers
 	local drivers = {}
-	local function matches(condition)
+	local matches
+	function matches(condition)
+		local first, rest = condition:match("^(.-),(.+)$")
+		if first then return matches(first) and matches(rest) end
+		if condition == "nopet" then return client.units.pet == nil end
 		local name, value = condition:match("^(%a+):?(%d*)$")
 		if name == "bar" then return client.page == tonumber(value) end
 		if name == "bonusbar" then return client.form == tonumber(value) end

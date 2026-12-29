@@ -172,16 +172,39 @@ test("stones and oils only in dungeons and raids, and the right kind of stone", 
 	noErrors(client)
 end)
 
-test("a hunter is reminded of the pet after a while, not at once, and not with Lone Wolf", function()
+-- The button for a fight without a pet: what it casts, or nothing.
+local function alarm(T)
+	return T.Shell.Reminders.alarm:IsVisible() and T.Shell.Reminders.caller:GetAttribute("spell") or ""
+end
+local function fight(client, on)
+	client.combat = on
+	client:event(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
+	client:drive()
+	wait(client)
+end
+
+test("a hunter without a pet is reminded only in a fight, and not with Lone Wolf", function()
 	local pet = { name = "Ashpaw", class = "WARRIOR", level = 60, health = 80, most = 100, power = 1, mostPower = 100, kind = "FOCUS", reaction = 5 }
 	local T, client = start("HUNTER", { 883, 982 }, { pet = pet })
 	equal(offers(T), "")
 	client.units.pet = nil
 	client:event("UNIT_PET", "player")
-	wait(client, 1)
-	equal(offers(T), "", "it may only be late")
-	wait(client, 4)
-	equal(offers(T), "Call Pet")
+	wait(client, 5)
+	equal(offers(T), "", "maybe they want none")
+	equal(alarm(T), "")
+	fight(client, true)
+	equal(alarm(T), "Call Pet")
+	equal(offers(T), "")
+	client.units.pet = pet
+	client:drive()
+	equal(alarm(T), "", "it is there")
+	client.units.pet = nil
+	client.riding = true
+	client:drive()
+	equal(alarm(T), "", "on a mount")
+	client.riding = false
+	fight(client, false)
+	equal(alarm(T), "")
 	client.units.pet = pet
 	pet.dead = true
 	client:event("UNIT_PET", "player")
@@ -192,10 +215,21 @@ test("a hunter is reminded of the pet after a while, not at once, and not with L
 	client:event("UNIT_PET", "player")
 	wait(client, 5)
 	equal(offers(T), "Revive Pet")
+	fight(client, true)
+	equal(alarm(T), "Revive Pet")
+	fight(client, false)
 	client.known[415370] = true
 	client:event("SPELLS_CHANGED")
 	wait(client)
 	equal(offers(T), "")
+	fight(client, true)
+	equal(alarm(T), "", "Lone Wolf")
+	fight(client, false)
+	client.known[415370] = nil
+	T.Settings.Set("remind.on", false)
+	wait(client)
+	fight(client, true)
+	equal(alarm(T), "", "switched off")
 	noErrors(client)
 end)
 

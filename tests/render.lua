@@ -14,7 +14,7 @@
 -- about egg=1, warp or end shows the surprise behind the version.
 -- steer=right,down,a uses the controller in a window of ours after it opened.
 -- flyout=1 opens the list of spells of the third button of that bar.
--- remind=1 shows what the player lacks, and old ranks on the bars; with class=ROGUE, HUNTER and so on.
+-- remind=1 shows what the player lacks, and old ranks on the bars; with class=ROGUE, HUNTER and so on. fight=1 shows what a hunter without a pet sees in a fight.
 -- quick=1 opens quick settings, mail=1, reputation=1 and honor=1 fill the bars.
 -- pad draws the controller buttons in every state, see tests/render_pad.lua. chatpad draws the whole screen with a controller, padall the same with buffs, quests and quick settings, see tests/render_chatpad.lua.
 -- room=0.71 (the game's UI scale) with hud shows the controller buttons as plain boxes and the room that our parts leave them. world=#EEF2F5 is another ground.
@@ -256,6 +256,12 @@ elseif page == "hud" then
 		client.knownRanks = { { 4, true }, { 6, true }, { 8, true } }
 		client:event("SPELLS_CHANGED")
 		for _ = 1, 10 do client:update(0.5) end
+		-- fight=1: a hunter without a pet, in a fight.
+		if set.fight then
+			client.combat, client.units.pet = true, nil
+			client:drive()
+			client:settle()
+		end
 	end
 	if set.quick then
 		client:click(client.env.TonalUIQuickToggle)

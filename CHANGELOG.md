@@ -1,3 +1,7 @@
+# TonalUI 1.4.1
+
+- Reminders: a hunter without a pet is no longer reminded all the time, only once a fight begins. The icon can be clicked in the fight and goes when the pet is there. A dead pet still shows after the fight.
+
 # TonalUI 1.4.0
 
 - Reminders: outside of fights, a row above the castbar shows what you lack. It covers your own buffs, poisons, imbues, spellstones and firestones on your weapons, and a pet that is gone or dead. Oils and weapon stones only in dungeons and raids, when you carry some. A click casts or uses it. When there is a choice, such as an aspect or a demon, it offers what you had last. Turn it off under Buffs, all of it or a part, and move it in move mode.
